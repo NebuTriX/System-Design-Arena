@@ -29,21 +29,41 @@ type Edge struct {
 	To   string
 }
 
-// Design is a player's architecture. Node and edge order are part of the input.
-type Design struct {
-	Nodes []Node
-	Edges []Edge
+// Resilience holds the 3 v1 resilience settings.
+//
+//   - Failover shortens a node crash, and a DB primary failure when the DB has
+//     a replica (Replicas >= 2), to a few ticks.
+//   - RetryBackoff re-sends half of the overload drops two ticks later, up to a
+//     cap, at the cost of extra load and latency.
+//   - CircuitBreaker sheds traffic to a node that dropped over half its load,
+//     for a few ticks, so a failing dependency does not drag its callers down.
+type Resilience struct {
+	Failover       bool
+	RetryBackoff   bool
+	CircuitBreaker bool
 }
 
-// Scenario describes the traffic a design is tested against. One tick is one
-// simulated second. Offered load ramps linearly from BaseRPS to PeakRPS and is
-// then jittered by up to ±JitterPct percent using the seeded traffic stream.
+// Design is a player's architecture. Node and edge order are part of the input.
+type Design struct {
+	Nodes      []Node
+	Edges      []Edge
+	Resilience Resilience
+}
+
+// Scenario describes the traffic and chaos a design is tested against. One
+// tick is one simulated second. Offered load ramps linearly from BaseRPS to
+// PeakRPS and is then jittered by up to ±JitterPct percent using the seeded
+// traffic stream. Chaos lists the events to schedule; when and where they hit
+// is derived from the seed.
 type Scenario struct {
 	Ticks     int
 	BaseRPS   int
 	PeakRPS   int
 	JitterPct int
+	Chaos     []ChaosKind
 }
+
+const MaxChaosEvents = 12
 
 func invalid(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, args...))
@@ -57,6 +77,13 @@ func (s Scenario) validate() error {
 		return invalid("rps out of range 0..%d", MaxRPS)
 	case s.JitterPct < 0 || s.JitterPct > 50:
 		return invalid("jitter %d out of range 0..50", s.JitterPct)
+	case len(s.Chaos) > MaxChaosEvents:
+		return invalid("%d chaos events exceeds the maximum of %d", len(s.Chaos), MaxChaosEvents)
+	}
+	for _, k := range s.Chaos {
+		if _, ok := chaosDurations[k]; !ok {
+			return invalid("unknown chaos kind %q", k)
+		}
 	}
 	return nil
 }

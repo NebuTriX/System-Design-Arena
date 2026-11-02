@@ -1,9 +1,11 @@
 {
  "Seed": 42,
+ "Events": null,
  "Ticks": [
   {
    "T": 0,
    "Offered": 200,
+   "Retried": 0,
    "Completed": 200,
    "Dropped": 0,
    "AvgLatencyMs": 29,
@@ -61,6 +63,7 @@
   {
    "T": 1,
    "Offered": 207,
+   "Retried": 0,
    "Completed": 207,
    "Dropped": 0,
    "AvgLatencyMs": 29,
@@ -118,6 +121,7 @@
   {
    "T": 2,
    "Offered": 218,
+   "Retried": 0,
    "Completed": 218,
    "Dropped": 0,
    "AvgLatencyMs": 30,
@@ -175,6 +179,7 @@
   {
    "T": 3,
    "Offered": 234,
+   "Retried": 0,
    "Completed": 234,
    "Dropped": 0,
    "AvgLatencyMs": 31,
@@ -232,6 +237,7 @@
   {
    "T": 4,
    "Offered": 265,
+   "Retried": 0,
    "Completed": 265,
    "Dropped": 0,
    "AvgLatencyMs": 32,
@@ -289,6 +295,7 @@
   {
    "T": 5,
    "Offered": 273,
+   "Retried": 0,
    "Completed": 273,
    "Dropped": 0,
    "AvgLatencyMs": 32,
@@ -346,6 +353,7 @@
   {
    "T": 6,
    "Offered": 274,
+   "Retried": 0,
    "Completed": 274,
    "Dropped": 0,
    "AvgLatencyMs": 32,
@@ -403,6 +411,7 @@
   {
    "T": 7,
    "Offered": 310,
+   "Retried": 0,
    "Completed": 310,
    "Dropped": 0,
    "AvgLatencyMs": 34,
@@ -460,6 +469,7 @@
   {
    "T": 8,
    "Offered": 325,
+   "Retried": 0,
    "Completed": 325,
    "Dropped": 0,
    "AvgLatencyMs": 35,
@@ -517,6 +527,7 @@
   {
    "T": 9,
    "Offered": 315,
+   "Retried": 0,
    "Completed": 315,
    "Dropped": 0,
    "AvgLatencyMs": 35,
@@ -574,6 +585,7 @@
   {
    "T": 10,
    "Offered": 334,
+   "Retried": 0,
    "Completed": 334,
    "Dropped": 0,
    "AvgLatencyMs": 36,
@@ -631,6 +643,7 @@
   {
    "T": 11,
    "Offered": 361,
+   "Retried": 0,
    "Completed": 361,
    "Dropped": 0,
    "AvgLatencyMs": 38,
@@ -688,6 +701,7 @@
   {
    "T": 12,
    "Offered": 362,
+   "Retried": 0,
    "Completed": 362,
    "Dropped": 0,
    "AvgLatencyMs": 38,
@@ -745,6 +759,7 @@
   {
    "T": 13,
    "Offered": 397,
+   "Retried": 0,
    "Completed": 397,
    "Dropped": 0,
    "AvgLatencyMs": 40,
@@ -802,6 +817,7 @@
   {
    "T": 14,
    "Offered": 393,
+   "Retried": 0,
    "Completed": 393,
    "Dropped": 0,
    "AvgLatencyMs": 40,
@@ -859,6 +875,7 @@
   {
    "T": 15,
    "Offered": 390,
+   "Retried": 0,
    "Completed": 390,
    "Dropped": 0,
    "AvgLatencyMs": 39,
@@ -916,6 +933,7 @@
   {
    "T": 16,
    "Offered": 436,
+   "Retried": 0,
    "Completed": 436,
    "Dropped": 0,
    "AvgLatencyMs": 43,
@@ -973,6 +991,7 @@
   {
    "T": 17,
    "Offered": 430,
+   "Retried": 0,
    "Completed": 430,
    "Dropped": 0,
    "AvgLatencyMs": 42,
@@ -1030,6 +1049,7 @@
   {
    "T": 18,
    "Offered": 440,
+   "Retried": 0,
    "Completed": 440,
    "Dropped": 0,
    "AvgLatencyMs": 44,
@@ -1087,6 +1107,7 @@
   {
    "T": 19,
    "Offered": 471,
+   "Retried": 0,
    "Completed": 471,
    "Dropped": 0,
    "AvgLatencyMs": 46,
@@ -1144,6 +1165,7 @@
   {
    "T": 20,
    "Offered": 479,
+   "Retried": 0,
    "Completed": 479,
    "Dropped": 0,
    "AvgLatencyMs": 47,
@@ -1201,6 +1223,7 @@
   {
    "T": 21,
    "Offered": 485,
+   "Retried": 0,
    "Completed": 485,
    "Dropped": 0,
    "AvgLatencyMs": 47,
@@ -1258,6 +1281,7 @@
   {
    "T": 22,
    "Offered": 518,
+   "Retried": 0,
    "Completed": 518,
    "Dropped": 0,
    "AvgLatencyMs": 51,
@@ -1315,6 +1339,7 @@
   {
    "T": 23,
    "Offered": 502,
+   "Retried": 0,
    "Completed": 502,
    "Dropped": 0,
    "AvgLatencyMs": 49,
@@ -1372,6 +1397,7 @@
   {
    "T": 24,
    "Offered": 531,
+   "Retried": 0,
    "Completed": 531,
    "Dropped": 0,
    "AvgLatencyMs": 53,
@@ -1429,6 +1455,7 @@
   {
    "T": 25,
    "Offered": 523,
+   "Retried": 0,
    "Completed": 523,
    "Dropped": 0,
    "AvgLatencyMs": 52,
@@ -1486,6 +1513,7 @@
   {
    "T": 26,
    "Offered": 585,
+   "Retried": 0,
    "Completed": 585,
    "Dropped": 0,
    "AvgLatencyMs": 58,
@@ -1543,6 +1571,7 @@
   {
    "T": 27,
    "Offered": 600,
+   "Retried": 0,
    "Completed": 600,
    "Dropped": 0,
    "AvgLatencyMs": 60,
@@ -1600,6 +1629,7 @@
   {
    "T": 28,
    "Offered": 615,
+   "Retried": 0,
    "Completed": 615,
    "Dropped": 0,
    "AvgLatencyMs": 61,
@@ -1657,6 +1687,7 @@
   {
    "T": 29,
    "Offered": 576,
+   "Retried": 0,
    "Completed": 576,
    "Dropped": 0,
    "AvgLatencyMs": 58,
@@ -1717,6 +1748,7 @@
   "Offered": 12049,
   "Completed": 12049,
   "Dropped": 0,
+  "Retries": 0,
   "AvailabilityPermille": 1000,
   "AvgLatencyMs": 45,
   "Score": 1000

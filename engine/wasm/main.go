@@ -1,18 +1,23 @@
 // Command wasm is the TinyGo build of the simulator for instant web previews.
 // Previews are never ranked; the server result is authoritative.
 //
-// Build: tinygo build -o sim.wasm -target wasm .
+// For now it prints the fingerprint of the sample run so check.mjs can prove
+// the WASM build matches the native one. Browser exports come with the API.
+//
+// Build: tinygo build -o sim.wasm -target wasip1 .
 package main
 
-import "arena/engine/sim"
+import (
+	"fmt"
+
+	"arena/engine/sim"
+)
 
 func main() {
-	design := sim.Design{
-		Nodes: []sim.Node{
-			{ID: "client", Kind: sim.KindClient, Replicas: 1},
-			{ID: "app", Kind: sim.KindAppServer, Replicas: 1},
-		},
-		Edges: []sim.Edge{{From: "client", To: "app"}},
+	res, err := sim.Run(sim.SampleSeed, sim.SampleScenario(), sim.SampleDesign())
+	if err != nil {
+		fmt.Println("error:", err)
+		return
 	}
-	_, _ = sim.Run(1, sim.Scenario{Ticks: 1, BaseRPS: 1, PeakRPS: 1}, design)
+	fmt.Printf("%016x\n", res.Fingerprint())
 }

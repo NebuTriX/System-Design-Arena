@@ -4,6 +4,7 @@ type: 'application'
 dependsOn:
   - 'sim'
 
+# Needs tinygo and binaryen's wasm-opt on PATH (or WASMOPT set).
 tasks:
   build:
     command: 'tinygo build -o sim.wasm -target wasm .'
@@ -12,3 +13,11 @@ tasks:
       - 'go.mod'
     outputs:
       - 'sim.wasm'
+  # Proves the WASM build gives the same result as native Go.
+  check:
+    command: 'tinygo build -o sim-wasi.wasm -target wasip1 . && node check.mjs sim-wasi.wasm ../sim/testdata/sample_fingerprint.txt'
+    inputs:
+      - '**/*.go'
+      - 'check.mjs'
+      - 'go.mod'
+      - '../sim/**/*'

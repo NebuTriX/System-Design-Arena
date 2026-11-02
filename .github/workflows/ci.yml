@@ -68,8 +68,17 @@ jobs:
       - run: go test ./engine/sim/... ./engine/worker/...
       - uses: acifani/setup-tinygo@v2
         with:
-          tinygo-version: '0.37.0'
-      - run: tinygo build -o /tmp/sim.wasm -target wasm ./engine/wasm
+          tinygo-version: '0.41.1'
+      # TinyGo shells out to wasm-opt from binaryen.
+      - run: sudo apt-get update && sudo apt-get install -y binaryen
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Browser target must compile; the WASI build must print the same
+      # fingerprint as the native run pinned in engine/sim/testdata.
+      - run: tinygo build -o /tmp/sim-browser.wasm -target wasm ./engine/wasm
+      - run: tinygo build -o /tmp/sim.wasm -target wasip1 ./engine/wasm
+      - run: node engine/wasm/check.mjs /tmp/sim.wasm engine/sim/testdata/sample_fingerprint.txt
 
   api:
     needs: changes

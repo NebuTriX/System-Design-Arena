@@ -9,6 +9,7 @@ type rng struct{ state uint64 }
 // (for example chaos events later) never shifts another (traffic).
 const (
 	streamTraffic uint64 = 1
+	streamChaos   uint64 = 2
 )
 
 func newRNG(seed, stream uint64) *rng {

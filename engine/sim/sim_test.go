@@ -96,6 +96,7 @@ func TestGoldenReplay(t *testing.T) {
 	}{
 		{"baseline", 42, rampScenario, baseline()},
 		{"overloaded", 7, flatHeavy, overloaded()},
+		{"sample", SampleSeed, SampleScenario(), SampleDesign()},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -130,8 +131,8 @@ func TestConservation(t *testing.T) {
 	for name, d := range map[string]Design{"baseline": baseline(), "overloaded": overloaded()} {
 		res := mustRun(t, 9, flatHeavy, d)
 		for _, tk := range res.Ticks {
-			if tk.Offered != tk.Completed+tk.Dropped {
-				t.Fatalf("%s tick %d: offered %d != completed %d + dropped %d", name, tk.T, tk.Offered, tk.Completed, tk.Dropped)
+			if tk.Offered+tk.Retried != tk.Completed+tk.Dropped {
+				t.Fatalf("%s tick %d: offered %d + retried %d != completed %d + dropped %d", name, tk.T, tk.Offered, tk.Retried, tk.Completed, tk.Dropped)
 			}
 			sum := 0
 			for _, nt := range tk.Nodes {
