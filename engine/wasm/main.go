@@ -7,5 +7,12 @@ package main
 import "arena/engine/sim"
 
 func main() {
-	_ = sim.Run(1, sim.Design{})
+	design := sim.Design{
+		Nodes: []sim.Node{
+			{ID: "client", Kind: sim.KindClient, Replicas: 1},
+			{ID: "app", Kind: sim.KindAppServer, Replicas: 1},
+		},
+		Edges: []sim.Edge{{From: "client", To: "app"}},
+	}
+	_, _ = sim.Run(1, sim.Scenario{Ticks: 1, BaseRPS: 1, PeakRPS: 1}, design)
 }

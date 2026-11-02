@@ -1,0 +1,145 @@
+package sim
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrInvalid wraps every validation failure of a Scenario or Design.
+var ErrInvalid = errors.New("sim: invalid input")
+
+const (
+	MaxTicks    = 3600
+	MaxRPS      = 1_000_000
+	MaxNodes    = 64
+	MaxReplicas = 10
+)
+
+// Node is one placed component. Replicas multiplies its capacity.
+type Node struct {
+	ID       string
+	Kind     Kind
+	Replicas int
+}
+
+// Edge is a directed connection. Edge order is significant: it fixes how load
+// is split among a node's outgoing edges (evenly, remainder to earlier edges).
+type Edge struct {
+	From string
+	To   string
+}
+
+// Design is a player's architecture. Node and edge order are part of the input.
+type Design struct {
+	Nodes []Node
+	Edges []Edge
+}
+
+// Scenario describes the traffic a design is tested against. One tick is one
+// simulated second. Offered load ramps linearly from BaseRPS to PeakRPS and is
+// then jittered by up to ±JitterPct percent using the seeded traffic stream.
+type Scenario struct {
+	Ticks     int
+	BaseRPS   int
+	PeakRPS   int
+	JitterPct int
+}
+
+func invalid(format string, args ...any) error {
+	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, args...))
+}
+
+func (s Scenario) validate() error {
+	switch {
+	case s.Ticks < 1 || s.Ticks > MaxTicks:
+		return invalid("ticks %d out of range 1..%d", s.Ticks, MaxTicks)
+	case s.BaseRPS < 0 || s.BaseRPS > MaxRPS || s.PeakRPS < 0 || s.PeakRPS > MaxRPS:
+		return invalid("rps out of range 0..%d", MaxRPS)
+	case s.JitterPct < 0 || s.JitterPct > 50:
+		return invalid("jitter %d out of range 0..50", s.JitterPct)
+	}
+	return nil
+}
+
+// graph is a validated, indexed design. order is a topological order that is
+// stable for a given Design (Kahn's algorithm, ties broken by node order).
+type graph struct {
+	nodes  []Node
+	out    [][]int
+	order  []int
+	client int
+}
+
+func (d Design) compile() (*graph, error) {
+	n := len(d.Nodes)
+	if n == 0 || n > MaxNodes {
+		return nil, invalid("node count %d out of range 1..%d", n, MaxNodes)
+	}
+	// Maps below are only used for lookup, never iterated.
+	index := make(map[string]int, n)
+	client := -1
+	for i, nd := range d.Nodes {
+		if nd.ID == "" {
+			return nil, invalid("node %d has an empty id", i)
+		}
+		if _, dup := index[nd.ID]; dup {
+			return nil, invalid("duplicate node id %q", nd.ID)
+		}
+		if _, ok := specs[nd.Kind]; !ok {
+			return nil, invalid("node %q has unknown kind %q", nd.ID, nd.Kind)
+		}
+		if nd.Replicas < 1 || nd.Replicas > MaxReplicas {
+			return nil, invalid("node %q replicas %d out of range 1..%d", nd.ID, nd.Replicas, MaxReplicas)
+		}
+		if nd.Kind == KindClient {
+			if client >= 0 {
+				return nil, invalid("design must have exactly one client")
+			}
+			client = i
+		}
+		index[nd.ID] = i
+	}
+	if client < 0 {
+		return nil, invalid("design must have exactly one client")
+	}
+
+	out := make([][]int, n)
+	indeg := make([]int, n)
+	seen := make(map[Edge]bool, len(d.Edges))
+	for _, e := range d.Edges {
+		from, okF := index[e.From]
+		to, okT := index[e.To]
+		switch {
+		case !okF || !okT:
+			return nil, invalid("edge %s -> %s references an unknown node", e.From, e.To)
+		case from == to:
+			return nil, invalid("edge %s -> %s is a self loop", e.From, e.To)
+		case to == client:
+			return nil, invalid("edge %s -> %s points into the client", e.From, e.To)
+		case seen[e]:
+			return nil, invalid("duplicate edge %s -> %s", e.From, e.To)
+		}
+		seen[e] = true
+		out[from] = append(out[from], to)
+		indeg[to]++
+	}
+
+	order := make([]int, 0, n)
+	for i := 0; i < n; i++ {
+		if indeg[i] == 0 {
+			order = append(order, i)
+		}
+	}
+	for head := 0; head < len(order); head++ {
+		for _, to := range out[order[head]] {
+			indeg[to]--
+			if indeg[to] == 0 {
+				order = append(order, to)
+			}
+		}
+	}
+	if len(order) != n {
+		return nil, invalid("design contains a cycle")
+	}
+	return &graph{nodes: d.Nodes, out: out, order: order, client: client}, nil
+}

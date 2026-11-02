@@ -1,0 +1,678 @@
+{
+ "Seed": 7,
+ "Ticks": [
+  {
+   "T": 0,
+   "Offered": 1000,
+   "Completed": 400,
+   "Dropped": 600,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 1000,
+     "Served": 1000,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 1000,
+     "Served": 400,
+     "Dropped": 600,
+     "UtilPct": 250,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 1,
+   "Offered": 980,
+   "Completed": 400,
+   "Dropped": 580,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 980,
+     "Served": 980,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 980,
+     "Served": 400,
+     "Dropped": 580,
+     "UtilPct": 245,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 2,
+   "Offered": 970,
+   "Completed": 400,
+   "Dropped": 570,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 970,
+     "Served": 970,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 970,
+     "Served": 400,
+     "Dropped": 570,
+     "UtilPct": 242,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 3,
+   "Offered": 1040,
+   "Completed": 400,
+   "Dropped": 640,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 1040,
+     "Served": 1040,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 1040,
+     "Served": 400,
+     "Dropped": 640,
+     "UtilPct": 260,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 4,
+   "Offered": 1000,
+   "Completed": 400,
+   "Dropped": 600,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 1000,
+     "Served": 1000,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 1000,
+     "Served": 400,
+     "Dropped": 600,
+     "UtilPct": 250,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 5,
+   "Offered": 1000,
+   "Completed": 400,
+   "Dropped": 600,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 1000,
+     "Served": 1000,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 1000,
+     "Served": 400,
+     "Dropped": 600,
+     "UtilPct": 250,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 6,
+   "Offered": 990,
+   "Completed": 400,
+   "Dropped": 590,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 990,
+     "Served": 990,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 990,
+     "Served": 400,
+     "Dropped": 590,
+     "UtilPct": 247,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 7,
+   "Offered": 970,
+   "Completed": 400,
+   "Dropped": 570,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 970,
+     "Served": 970,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 970,
+     "Served": 400,
+     "Dropped": 570,
+     "UtilPct": 242,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 8,
+   "Offered": 960,
+   "Completed": 400,
+   "Dropped": 560,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 960,
+     "Served": 960,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 960,
+     "Served": 400,
+     "Dropped": 560,
+     "UtilPct": 240,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 9,
+   "Offered": 1010,
+   "Completed": 400,
+   "Dropped": 610,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 1010,
+     "Served": 1010,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 1010,
+     "Served": 400,
+     "Dropped": 610,
+     "UtilPct": 252,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 10,
+   "Offered": 1040,
+   "Completed": 400,
+   "Dropped": 640,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 1040,
+     "Served": 1040,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 1040,
+     "Served": 400,
+     "Dropped": 640,
+     "UtilPct": 260,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 11,
+   "Offered": 970,
+   "Completed": 400,
+   "Dropped": 570,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 970,
+     "Served": 970,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 970,
+     "Served": 400,
+     "Dropped": 570,
+     "UtilPct": 242,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 12,
+   "Offered": 950,
+   "Completed": 400,
+   "Dropped": 550,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 950,
+     "Served": 950,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 950,
+     "Served": 400,
+     "Dropped": 550,
+     "UtilPct": 237,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 13,
+   "Offered": 960,
+   "Completed": 400,
+   "Dropped": 560,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 960,
+     "Served": 960,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 960,
+     "Served": 400,
+     "Dropped": 560,
+     "UtilPct": 240,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 14,
+   "Offered": 970,
+   "Completed": 400,
+   "Dropped": 570,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 970,
+     "Served": 970,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 970,
+     "Served": 400,
+     "Dropped": 570,
+     "UtilPct": 242,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 15,
+   "Offered": 970,
+   "Completed": 400,
+   "Dropped": 570,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 970,
+     "Served": 970,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 970,
+     "Served": 400,
+     "Dropped": 570,
+     "UtilPct": 242,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 16,
+   "Offered": 1050,
+   "Completed": 400,
+   "Dropped": 650,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 1050,
+     "Served": 1050,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 1050,
+     "Served": 400,
+     "Dropped": 650,
+     "UtilPct": 262,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 17,
+   "Offered": 990,
+   "Completed": 400,
+   "Dropped": 590,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 990,
+     "Served": 990,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 990,
+     "Served": 400,
+     "Dropped": 590,
+     "UtilPct": 247,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 18,
+   "Offered": 1000,
+   "Completed": 400,
+   "Dropped": 600,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 1000,
+     "Served": 1000,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 1000,
+     "Served": 400,
+     "Dropped": 600,
+     "UtilPct": 250,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  },
+  {
+   "T": 19,
+   "Offered": 1050,
+   "Completed": 400,
+   "Dropped": 650,
+   "AvgLatencyMs": 98,
+   "Nodes": [
+    {
+     "ID": "client",
+     "Load": 1050,
+     "Served": 1050,
+     "Dropped": 0,
+     "UtilPct": 0,
+     "Health": "ok"
+    },
+    {
+     "ID": "app",
+     "Load": 1050,
+     "Served": 400,
+     "Dropped": 650,
+     "UtilPct": 262,
+     "Health": "fail"
+    },
+    {
+     "ID": "db",
+     "Load": 400,
+     "Served": 400,
+     "Dropped": 0,
+     "UtilPct": 66,
+     "Health": "ok"
+    }
+   ]
+  }
+ ],
+ "Failure": {
+  "Tick": 0,
+  "NodeID": "app",
+  "Reason": "overload"
+ },
+ "Summary": {
+  "Offered": 19870,
+  "Completed": 8000,
+  "Dropped": 11870,
+  "AvailabilityPermille": 402,
+  "AvgLatencyMs": 98,
+  "Score": 402
+ }
+}
