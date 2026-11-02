@@ -69,6 +69,15 @@ func invalid(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, args...))
 }
 
+// Validate reports whether the design is well formed, without running it.
+func (d Design) Validate() error {
+	_, err := d.compile()
+	return err
+}
+
+// Validate reports whether the scenario is well formed.
+func (s Scenario) Validate() error { return s.validate() }
+
 func (s Scenario) validate() error {
 	switch {
 	case s.Ticks < 1 || s.Ticks > MaxTicks:

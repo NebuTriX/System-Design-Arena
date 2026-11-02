@@ -232,6 +232,21 @@ func TestSplitRemainderGoesToEarlierEdges(t *testing.T) {
 	}
 }
 
+func TestExportedValidate(t *testing.T) {
+	if err := baseline().Validate(); err != nil {
+		t.Fatalf("baseline design: %v", err)
+	}
+	if err := (Design{}).Validate(); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("empty design: err = %v, want ErrInvalid", err)
+	}
+	if err := rampScenario.Validate(); err != nil {
+		t.Fatalf("ramp scenario: %v", err)
+	}
+	if err := (Scenario{}).Validate(); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("empty scenario: err = %v, want ErrInvalid", err)
+	}
+}
+
 func TestValidation(t *testing.T) {
 	good := overloaded()
 	with := func(mut func(*Design)) Design {
