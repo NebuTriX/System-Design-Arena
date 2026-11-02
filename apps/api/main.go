@@ -1,15 +1,92 @@
 // Command api is the Go API and WebSocket gateway.
+//
+// Configuration (environment):
+//
+//	ADDR             listen address, default :8080
+//	DATABASE_URL     Postgres URL; unset uses an in-memory store
+//	SQS_QUEUE_URL    SQS queue URL; unset uses an in-memory queue
+//	AWS_ENDPOINT_URL override for LocalStack, e.g. http://localhost:4566
+//
+// With SQS_QUEUE_URL unset the queue is in memory, so a worker runs inside this
+// process and a single `go run` is a complete dev environment. With it set, run
+// the real worker (engine/worker) separately.
 package main
 
 import (
-	"log"
+	"context"
+	"errors"
+	"log/slog"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"arena/apps/api/gen/arena/v1/arenav1connect"
+	"arena/apps/api/internal/server"
+	"arena/apps/api/pkg/queue"
+	"arena/apps/api/pkg/runner"
+	"arena/apps/api/pkg/store"
 )
 
 func main() {
+	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	if err := run(log); err != nil {
+		log.Error("api stopped", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(log *slog.Logger) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	var st store.Store = store.NewMemory()
+	if url := os.Getenv("DATABASE_URL"); url != "" {
+		pg, err := store.NewPostgres(ctx, url)
+		if err != nil {
+			return err
+		}
+		defer pg.Close()
+		st = pg
+	}
+	var q queue.Queue = queue.NewMemory()
+	if url := os.Getenv("SQS_QUEUE_URL"); url != "" {
+		sq, err := queue.NewSQS(ctx, url, os.Getenv("AWS_ENDPOINT_URL"))
+		if err != nil {
+			return err
+		}
+		q = sq
+	}
+	if os.Getenv("SQS_QUEUE_URL") == "" {
+		// An in-memory queue can only be drained inside this process.
+		log.Warn("no SQS_QUEUE_URL: using an in-memory queue with an in-process worker (dev only)")
+		go func() { _ = runner.Loop(ctx, q, st, log) }()
+	}
+
+	svc := server.New(st, q, log)
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	})
-	log.Fatal(http.ListenAndServe(":8080", mux))
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	opts := connect.WithHandlerOptions(connect.WithReadMaxBytes(server.MaxRequestBytes))
+	mux.Handle(arenav1connect.NewMatchServiceHandler(svc, opts))
+	mux.Handle(arenav1connect.NewPreviewServiceHandler(svc, opts))
+
+	addr := os.Getenv("ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	go func() {
+		<-ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shutdown)
+	}()
+	log.Info("api listening", "addr", addr)
+	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }

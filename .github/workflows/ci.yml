@@ -32,6 +32,7 @@ jobs:
             api:
               - 'apps/api/**'
               - 'engine/sim/**'
+              - 'engine/worker/**'
               - 'proto/**'
               - 'go.work'
             site:
@@ -63,9 +64,10 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.work
-      - run: go vet ./engine/sim/... ./engine/worker/...
+      # Workspace mode wants module import paths, not ./engine/... across modules.
+      - run: go vet arena/engine/sim/... arena/engine/wasm/...
       # Includes determinism tests: same seed + same design must give the same result.
-      - run: go test ./engine/sim/... ./engine/worker/...
+      - run: go test arena/engine/sim/...
       - uses: acifani/setup-tinygo@v2
         with:
           tinygo-version: '0.41.1'
@@ -84,14 +86,36 @@ jobs:
     needs: changes
     if: needs.changes.outputs.api == 'true'
     runs-on: ubuntu-latest
+    # Real Postgres for the store contract tests. The SQS contract test is
+    # skipped here (it needs ElasticMQ with a queue config); run it locally.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: arena
+          POSTGRES_PASSWORD: arena-ci
+          POSTGRES_DB: arena
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U arena"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ARENA_TEST_DATABASE_URL: postgres://arena:arena-ci@localhost:5432/arena
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.work
-      - run: go vet ./apps/api/...
-      - run: go test ./apps/api/...
-      - run: go build ./apps/api/...
+      # Generated code is not committed; buf's remote plugins are version-pinned.
+      - uses: bufbuild/buf-setup-action@v1
+      - run: buf generate
+        working-directory: proto
+      - run: go vet arena/apps/api/... arena/engine/worker/...
+      - run: go test arena/apps/api/... arena/engine/worker/...
+      - run: go build arena/apps/api arena/engine/worker
 
   site:
     needs: changes

@@ -1,4 +1,10 @@
 # Local dev infrastructure only. Not used in production.
+#
+# SQS is emulated by ElasticMQ (open source, no account needed). The current
+# LocalStack image refuses to start without an auth token. S3 has no emulator
+# here yet; add one when the first S3 code lands.
+#
+# Queue URL: http://localhost:9324/000000000000/arena-simulations
 services:
   postgres:
     image: postgres:17
@@ -16,12 +22,12 @@ services:
     ports:
       - "6379:6379"
 
-  localstack:
-    image: localstack/localstack:latest
-    environment:
-      SERVICES: sqs,s3
+  sqs:
+    image: softwaremill/elasticmq-native:latest
     ports:
-      - "4566:4566"
+      - "9324:9324"
+    volumes:
+      - ./infra/local/elasticmq.conf:/opt/elasticmq.conf
 
 volumes:
   pgdata:

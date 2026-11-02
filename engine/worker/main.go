@@ -1,13 +1,52 @@
-// Command worker reads simulation jobs from SQS and runs them with sim.
+// Command worker reads simulation jobs from SQS, runs them with sim and
+// stores the authoritative result.
+//
+// Configuration (environment): DATABASE_URL and SQS_QUEUE_URL are required;
+// AWS_ENDPOINT_URL points at LocalStack for local dev.
 package main
 
 import (
-	"fmt"
+	"context"
+	"errors"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
 
-	"arena/engine/sim"
+	"arena/apps/api/pkg/queue"
+	"arena/apps/api/pkg/runner"
+	"arena/apps/api/pkg/store"
 )
 
 func main() {
-	res, err := sim.Run(sim.SampleSeed, sim.SampleScenario(), sim.SampleDesign())
-	fmt.Printf("worker stub: sample fingerprint %016x score %d err %v\n", res.Fingerprint(), res.Summary.Score, err)
+	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	if err := run(log); err != nil {
+		log.Error("worker stopped", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(log *slog.Logger) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	dbURL, queueURL := os.Getenv("DATABASE_URL"), os.Getenv("SQS_QUEUE_URL")
+	if dbURL == "" || queueURL == "" {
+		return errors.New("DATABASE_URL and SQS_QUEUE_URL are required")
+	}
+	st, err := store.NewPostgres(ctx, dbURL)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	q, err := queue.NewSQS(ctx, queueURL, os.Getenv("AWS_ENDPOINT_URL"))
+	if err != nil {
+		return err
+	}
+
+	log.Info("worker started")
+	if err := runner.Loop(ctx, q, st, log); !errors.Is(err, context.Canceled) {
+		return err
+	}
+	return nil
 }

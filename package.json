@@ -4,9 +4,9 @@
   "packageManager": "pnpm@12.16.1",
   "engines": { "node": ">=22" },
   "scripts": {
-    "gen": "buf generate proto",
+    "gen": "cd proto && buf generate",
     "lint:proto": "buf lint proto",
-    "test:go": "go test ./apps/api/... ./engine/sim/... ./engine/worker/...",
+    "test:go": "go test arena/apps/api/... arena/engine/sim/... arena/engine/worker/...",
     "test": "pnpm -r --if-present test"
   }
 }

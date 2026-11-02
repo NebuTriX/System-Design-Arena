@@ -3,6 +3,7 @@ type: 'application'
 
 dependsOn:
   - 'sim'
+  - 'api'
 
 tasks:
   test:
