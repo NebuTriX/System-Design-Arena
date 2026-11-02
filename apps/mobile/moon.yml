@@ -1,0 +1,12 @@
+language: 'typescript'
+type: 'application'
+
+dependsOn:
+  - 'core'
+  - 'replay'
+
+tasks:
+  lint:
+    command: 'pnpm run lint'
+  typecheck:
+    command: 'pnpm exec tsc --noEmit'

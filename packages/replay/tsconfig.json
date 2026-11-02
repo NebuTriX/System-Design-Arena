@@ -1,0 +1,4 @@
+{
+  "extends": "@arena/config/tsconfig.base.json",
+  "include": ["src"]
+}

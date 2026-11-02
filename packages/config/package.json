@@ -1,0 +1,10 @@
+{
+  "name": "@arena/config",
+  "version": "0.0.0",
+  "private": true,
+  "files": ["tsconfig.base.json", "tokens"],
+  "exports": {
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./tokens.json": "./tokens/tokens.json"
+  }
+}

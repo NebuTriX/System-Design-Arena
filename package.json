@@ -1,0 +1,12 @@
+{
+  "name": "arena",
+  "private": true,
+  "packageManager": "pnpm@12.16.1",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "gen": "buf generate proto",
+    "lint:proto": "buf lint proto",
+    "test:go": "go test ./apps/api/... ./engine/sim/... ./engine/worker/...",
+    "test": "pnpm -r --if-present test"
+  }
+}

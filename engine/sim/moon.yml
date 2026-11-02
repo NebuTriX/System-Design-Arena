@@ -1,0 +1,9 @@
+language: 'go'
+type: 'library'
+
+tasks:
+  test:
+    command: 'go test ./...'
+    inputs:
+      - '**/*.go'
+      - 'go.mod'

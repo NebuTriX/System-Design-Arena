@@ -1,0 +1,11 @@
+language: 'typescript'
+type: 'application'
+
+dependsOn:
+  - 'core'
+
+tasks:
+  build:
+    command: 'pnpm run build'
+    outputs:
+      - 'dist'

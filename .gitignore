@@ -1,0 +1,38 @@
+node_modules/
+dist/
+build/
+.expo/
+.astro/
+.moon/cache/
+.moon/docker/
+*.tsbuildinfo
+coverage/
+
+# Go
+bin/
+*.test
+*.out
+
+# WASM build output
+engine/wasm/*.wasm
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Claude local settings
+.claude/settings.local.json

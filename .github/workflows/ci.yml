@@ -1,0 +1,168 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      engine: ${{ steps.f.outputs.engine }}
+      api: ${{ steps.f.outputs.api }}
+      site: ${{ steps.f.outputs.site }}
+      play: ${{ steps.f.outputs.play }}
+      mobile: ${{ steps.f.outputs.mobile }}
+      infra: ${{ steps.f.outputs.infra }}
+      proto: ${{ steps.f.outputs.proto }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: f
+        with:
+          filters: |
+            engine:
+              - 'engine/**'
+              - 'go.work'
+            api:
+              - 'apps/api/**'
+              - 'engine/sim/**'
+              - 'proto/**'
+              - 'go.work'
+            site:
+              - 'apps/site/**'
+              - 'packages/**'
+              - 'proto/**'
+              - 'pnpm-lock.yaml'
+            play:
+              - 'apps/play/**'
+              - 'packages/**'
+              - 'proto/**'
+              - 'pnpm-lock.yaml'
+            mobile:
+              - 'apps/mobile/**'
+              - 'packages/**'
+              - 'proto/**'
+              - 'pnpm-lock.yaml'
+            infra:
+              - 'infra/**'
+            proto:
+              - 'proto/**'
+
+  engine:
+    needs: changes
+    if: needs.changes.outputs.engine == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
+      - run: go vet ./engine/sim/... ./engine/worker/...
+      # Includes determinism tests: same seed + same design must give the same result.
+      - run: go test ./engine/sim/... ./engine/worker/...
+      - uses: acifani/setup-tinygo@v2
+        with:
+          tinygo-version: '0.37.0'
+      - run: tinygo build -o /tmp/sim.wasm -target wasm ./engine/wasm
+
+  api:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
+      - run: go vet ./apps/api/...
+      - run: go test ./apps/api/...
+      - run: go build ./apps/api/...
+
+  site:
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @arena/site exec astro check
+      - run: pnpm --filter @arena/site build
+
+  play:
+    needs: changes
+    if: needs.changes.outputs.play == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @arena/play lint
+      - run: pnpm --filter @arena/play build
+
+  mobile:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @arena/mobile lint
+      - run: pnpm --filter @arena/mobile exec tsc --noEmit
+      - run: pnpm --filter @arena/mobile exec expo-doctor
+      # TODO when EAS is configured: on main, `eas update` for JS-only changes and
+      # `eas build` when native config changes (needs EXPO_TOKEN secret).
+
+  infra:
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform -chdir=infra fmt -check -recursive
+      - run: terraform -chdir=infra init -backend=false
+      - run: terraform -chdir=infra validate
+
+  proto:
+    needs: changes
+    if: needs.changes.outputs.proto == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: bufbuild/buf-setup-action@v1
+      - run: buf lint proto
+      - run: buf breaking proto --against '.git#branch=origin/main,subdir=proto'
+        if: github.event_name == 'pull_request'
+
+  # Single required check for branch protection.
+  ci-ok:
+    if: always()
+    needs: [engine, api, site, play, mobile, infra, proto]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          if [ "${{ contains(needs.*.result, 'failure') }}" = "true" ] || [ "${{ contains(needs.*.result, 'cancelled') }}" = "true" ]; then
+            echo "A required job failed or was cancelled"; exit 1
+          fi

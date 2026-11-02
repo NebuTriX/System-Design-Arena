@@ -1,0 +1,14 @@
+language: 'go'
+type: 'application'
+
+dependsOn:
+  - 'sim'
+
+tasks:
+  build:
+    command: 'tinygo build -o sim.wasm -target wasm .'
+    inputs:
+      - '**/*.go'
+      - 'go.mod'
+    outputs:
+      - 'sim.wasm'

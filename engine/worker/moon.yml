@@ -1,0 +1,12 @@
+language: 'go'
+type: 'application'
+
+dependsOn:
+  - 'sim'
+
+tasks:
+  test:
+    command: 'go test ./...'
+    inputs:
+      - '**/*.go'
+      - 'go.mod'

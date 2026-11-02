@@ -1,0 +1,6 @@
+language: 'typescript'
+type: 'library'
+
+tasks:
+  typecheck:
+    command: 'pnpm exec tsc --noEmit'

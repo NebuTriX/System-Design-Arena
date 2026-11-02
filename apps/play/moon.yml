@@ -1,0 +1,14 @@
+language: 'typescript'
+type: 'application'
+
+dependsOn:
+  - 'core'
+  - 'replay'
+
+tasks:
+  lint:
+    command: 'pnpm run lint'
+  build:
+    command: 'pnpm run build'
+    outputs:
+      - 'dist'

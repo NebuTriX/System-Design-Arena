@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package arena.v1;
+
+enum Format {
+  FORMAT_UNSPECIFIED = 0;
+  FORMAT_BLITZ = 1;
+  FORMAT_QUICK_BUILD = 2;
+}
+
+message Match {
+  string id = 1;
+  Format format = 2;
+  uint64 seed = 3;
+}
+
+message GetMatchRequest {
+  string id = 1;
+}
+
+message GetMatchResponse {
+  Match match = 1;
+}
+
+service MatchService {
+  rpc GetMatch(GetMatchRequest) returns (GetMatchResponse);
+}
