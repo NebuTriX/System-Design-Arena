@@ -1,14 +1,22 @@
 version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: arena/apps/api/gen
+# Plugin versions are pinned so codegen is reproducible. The connect-go plugin
+# stays on v1: v2 generates code for connectrpc.com/connect/v2, which needs a
+# newer Go than the one this repo is pinned to.
 plugins:
-  - remote: buf.build/protocolbuffers/go
+  - remote: buf.build/protocolbuffers/go:v1.36.12
     out: ../apps/api/gen
     opt: paths=source_relative
-  - remote: buf.build/connectrpc/go
+  - remote: buf.build/connectrpc/go:v1.19.1
     out: ../apps/api/gen
     opt: paths=source_relative
-  - remote: buf.build/bufbuild/es
+  - remote: buf.build/bufbuild/es:v2.16.0
     out: ../packages/core/src/gen
     opt: target=ts
-  - remote: buf.build/connectrpc/es
+  - remote: buf.build/connectrpc/es:v1.6.1
     out: ../packages/core/src/gen
     opt: target=ts

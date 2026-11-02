@@ -13,6 +13,10 @@ bin/
 *.test
 *.out
 
+# Generated from proto/ by `pnpm gen` (buf generate); CI regenerates them.
+apps/api/gen/
+packages/core/src/gen/
+
 # WASM build output
 engine/wasm/*.wasm
 

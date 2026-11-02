@@ -2,6 +2,9 @@ syntax = "proto3";
 
 package arena.v1;
 
+import "arena/v1/sim.proto";
+import "google/protobuf/timestamp.proto";
+
 enum Format {
   FORMAT_UNSPECIFIED = 0;
   FORMAT_BLITZ = 1;
@@ -12,6 +15,37 @@ message Match {
   string id = 1;
   Format format = 2;
   uint64 seed = 3;
+  // The traffic and chaos both players face. Chaos is derived from the seed.
+  Scenario scenario = 4;
+}
+
+enum SubmissionStatus {
+  SUBMISSION_STATUS_UNSPECIFIED = 0;
+  SUBMISSION_STATUS_QUEUED = 1;
+  SUBMISSION_STATUS_SIMULATING = 2;
+  SUBMISSION_STATUS_SCORED = 3;
+  SUBMISSION_STATUS_FAILED = 4;
+}
+
+message Submission {
+  string id = 1;
+  string match_id = 2;
+  string player_id = 3;
+  Design design = 4;
+  SubmissionStatus status = 5;
+  // Set when status is SCORED. This is the authoritative, ranked result.
+  SimResult result = 6;
+  // Set when status is FAILED.
+  string error = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message CreateMatchRequest {
+  Format format = 1;
+}
+
+message CreateMatchResponse {
+  Match match = 1;
 }
 
 message GetMatchRequest {
@@ -22,6 +56,46 @@ message GetMatchResponse {
   Match match = 1;
 }
 
+message SubmitDesignRequest {
+  string match_id = 1;
+  Design design = 2;
+}
+
+message SubmitDesignResponse {
+  Submission submission = 1;
+}
+
+message GetSubmissionRequest {
+  string id = 1;
+}
+
+message GetSubmissionResponse {
+  Submission submission = 1;
+}
+
+message PreviewRequest {
+  uint64 seed = 1;
+  Scenario scenario = 2;
+  Design design = 3;
+}
+
+message PreviewResponse {
+  // Same engine and inputs as ranked runs, but a preview is never ranked.
+  SimResult result = 1;
+}
+
 service MatchService {
+  // Creates a match with a fresh seed and the built-in scenario for the format.
+  // Stand-in for matchmaking and content, which come later.
+  rpc CreateMatch(CreateMatchRequest) returns (CreateMatchResponse);
   rpc GetMatch(GetMatchRequest) returns (GetMatchResponse);
+  // Queues the design for a ranked simulation on a worker.
+  rpc SubmitDesign(SubmitDesignRequest) returns (SubmitDesignResponse);
+  rpc GetSubmission(GetSubmissionRequest) returns (GetSubmissionResponse);
+}
+
+service PreviewService {
+  // Runs a small design synchronously. Never ranked; the limits are tighter
+  // than for ranked runs.
+  rpc Preview(PreviewRequest) returns (PreviewResponse);
 }

@@ -1,0 +1,127 @@
+syntax = "proto3";
+
+package arena.v1;
+
+// Wire types for the simulator (engine/sim). Field meanings are documented in
+// engine/sim; the server-side simulator is authoritative.
+
+enum ComponentKind {
+  COMPONENT_KIND_UNSPECIFIED = 0;
+  COMPONENT_KIND_CLIENT = 1;
+  COMPONENT_KIND_CDN = 2;
+  COMPONENT_KIND_LOAD_BALANCER = 3;
+  COMPONENT_KIND_APP_SERVER = 4;
+  COMPONENT_KIND_CACHE = 5;
+  COMPONENT_KIND_SQL_DB = 6;
+  COMPONENT_KIND_NOSQL_DB = 7;
+  COMPONENT_KIND_QUEUE = 8;
+}
+
+enum ChaosKind {
+  CHAOS_KIND_UNSPECIFIED = 0;
+  CHAOS_KIND_TRAFFIC_SPIKE = 1;
+  CHAOS_KIND_NODE_CRASH = 2;
+  CHAOS_KIND_DB_PRIMARY_FAILURE = 3;
+  CHAOS_KIND_CACHE_FLUSH = 4;
+  CHAOS_KIND_HOT_KEY = 5;
+  CHAOS_KIND_SLOW_DEPENDENCY = 6;
+}
+
+enum Health {
+  HEALTH_UNSPECIFIED = 0;
+  HEALTH_OK = 1;
+  HEALTH_WARN = 2;
+  HEALTH_FAIL = 3;
+}
+
+enum FailureReason {
+  FAILURE_REASON_UNSPECIFIED = 0;
+  FAILURE_REASON_OVERLOAD = 1;
+  FAILURE_REASON_DEAD_END = 2;
+}
+
+message Node {
+  string id = 1;
+  ComponentKind kind = 2;
+  int32 replicas = 3;
+}
+
+message Edge {
+  string from = 1;
+  string to = 2;
+}
+
+message Resilience {
+  bool failover = 1;
+  bool retry_backoff = 2;
+  bool circuit_breaker = 3;
+}
+
+// Node and edge order are part of the input.
+message Design {
+  repeated Node nodes = 1;
+  repeated Edge edges = 2;
+  Resilience resilience = 3;
+}
+
+message Scenario {
+  int32 ticks = 1;
+  int32 base_rps = 2;
+  int32 peak_rps = 3;
+  int32 jitter_pct = 4;
+  repeated ChaosKind chaos = 5;
+}
+
+message ChaosEvent {
+  ChaosKind kind = 1;
+  int32 start_tick = 2;
+  int32 duration = 3;
+  // Empty when the event has nothing to hit or targets no single node.
+  string target_id = 4;
+  // Traffic multiplier in percent for a spike, otherwise 0.
+  int32 magnitude = 5;
+}
+
+message NodeTick {
+  string id = 1;
+  int32 load = 2;
+  int32 served = 3;
+  int32 dropped = 4;
+  int32 util_pct = 5;
+  Health health = 6;
+}
+
+message Tick {
+  int32 t = 1;
+  int32 offered = 2;
+  int32 retried = 3;
+  int32 completed = 4;
+  int32 dropped = 5;
+  int32 avg_latency_ms = 6;
+  repeated NodeTick nodes = 7;
+}
+
+message FailureMoment {
+  int32 tick = 1;
+  string node_id = 2;
+  FailureReason reason = 3;
+}
+
+message Summary {
+  int64 offered = 1;
+  int64 completed = 2;
+  int64 dropped = 3;
+  int64 retries = 4;
+  int32 availability_permille = 5;
+  int32 avg_latency_ms = 6;
+  int32 score = 7;
+}
+
+message SimResult {
+  uint64 seed = 1;
+  repeated ChaosEvent events = 2;
+  repeated Tick ticks = 3;
+  // Unset when the design never failed.
+  FailureMoment failure = 4;
+  Summary summary = 5;
+}
