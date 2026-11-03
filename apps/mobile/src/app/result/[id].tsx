@@ -5,12 +5,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { ReplayView } from '@/components/replay-view';
-import { Button, Card, Heading, Muted, Num, Screen } from '@/components/ui';
+import { Button, Card, Heading, Meter, Muted, Num, Screen } from '@/components/ui';
 import { matches } from '@/lib/api';
-import { failureReasonLabel } from '@/lib/labels';
+import { haptics } from '@/lib/haptics';
+import { describe, tipText } from '@/lib/review';
+import { settleScore } from '@/lib/session';
+import { useCountUp } from '@/lib/use-count-up';
 
 const POLL_MS = 700;
 const MAX_POLLS = 60;
+
+const TONE_TEXT = { good: 'text-ok', bad: 'text-fail', neutral: 'text-text-muted' } as const;
 
 export default function Result() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -43,12 +48,26 @@ export default function Result() {
     };
   }, [id]);
 
-  const replay = useMemo(
-    () => (sub?.status === SubmissionStatus.SCORED && sub.result ? buildReplay(sub.result, sub.design) : undefined),
-    [sub],
+  const result = sub?.status === SubmissionStatus.SCORED ? sub.result : undefined;
+  const replay = useMemo(() => (result ? buildReplay(result, sub?.design) : undefined), [result, sub?.design]);
+  const matchId = sub?.matchId ?? '';
+  const score = result?.summary?.score;
+  const before = useMemo(
+    () => (score === undefined ? undefined : settleScore(id, matchId, score)),
+    [id, matchId, score],
   );
+  const held = !!result && !result.failure;
 
-  async function rematch() {
+  // Land the result with a haptic.
+  useEffect(() => {
+    if (!result) return;
+    if (held) haptics.victory();
+    else haptics.defeat();
+  }, [result, held]);
+
+  const shown = useCountUp(result?.summary?.score);
+
+  async function newMatch() {
     setRematching(true);
     try {
       const r = await matches.createMatch({ format: Format.QUICK_BUILD });
@@ -61,7 +80,11 @@ export default function Result() {
   }
 
   const failed = sub?.status === SubmissionStatus.FAILED;
-  const sum = sub?.result?.summary;
+  const sum = result?.summary;
+  const review = result?.review;
+  const headline = review?.headline ? describe(review.headline) : undefined;
+  const tip = review ? tipText(review.tip) : '';
+  const improved = before !== undefined && sum !== undefined && sum.score > before;
 
   return (
     <Screen>
@@ -88,33 +111,94 @@ export default function Result() {
 
         {replay && sum && (
           <>
-            <Card className="gap-2">
-              <Muted>Ranked result</Muted>
-              <Num className="text-5xl">{replay.score}</Num>
+            <Card className={`gap-3 ${held ? 'border-ok' : 'border-fail'}`}>
+              <View className="flex-row items-baseline justify-between">
+                <Text className={`font-sans-semibold text-base ${held ? 'text-ok' : 'text-fail'}`}>
+                  {held ? '✓ Held' : '✕ Fell'}
+                </Text>
+                <Muted>Ranked result</Muted>
+              </View>
+              <Num className="text-6xl">{shown}</Num>
+              {before !== undefined && (
+                <Muted>
+                  {improved ? `▲ Up ${sum.score - before} on your best of ` : `Your best is `}
+                  <Num className="text-sm">{improved ? before : Math.max(before, sum.score)}</Num>
+                </Muted>
+              )}
+
+              <View className="gap-2">
+                {[
+                  { label: 'Reliability', value: sum.reliabilityPoints, max: 700 },
+                  { label: 'Latency', value: sum.latencyPoints, max: 200 },
+                  { label: 'Efficiency', value: sum.efficiencyPoints, max: 100 },
+                ].map((p) => (
+                  <View key={p.label} className="gap-1">
+                    <View className="flex-row justify-between">
+                      <Muted>{p.label}</Muted>
+                      <Num className="text-sm">
+                        {p.value} / {p.max}
+                      </Num>
+                    </View>
+                    <Meter value={p.value} max={p.max} tone={p.value >= p.max * 0.8 ? 'ok' : p.value >= p.max * 0.4 ? 'warn' : 'fail'} label={`${p.label} ${p.value} of ${p.max}`} />
+                  </View>
+                ))}
+              </View>
               <View className="flex-row justify-between">
                 <Muted>
-                  Availability <Num className="text-sm">{(replay.availabilityPermille / 10).toFixed(1)}%</Num>
+                  Availability <Num className="text-sm">{(sum.availabilityPermille / 10).toFixed(1)}%</Num>
                 </Muted>
                 <Muted>
                   Latency <Num className="text-sm">{sum.avgLatencyMs}ms</Num>
                 </Muted>
+                <Muted>
+                  Cost{' '}
+                  <Num className="text-sm">
+                    {sum.cost}/{sum.budget || '–'}
+                  </Num>
+                </Muted>
               </View>
-              <Muted>
-                {replay.failure
-                  ? `✕ Failed at tick ${replay.failure.tick}: ${replay.failure.nodeId} ${failureReasonLabel[replay.failure.reason] ?? ''}`
-                  : '● Held for the whole run'}
-              </Muted>
-              <Muted>
-                Dropped <Num className="text-sm">{String(sum.dropped)}</Num> of{' '}
-                <Num className="text-sm">{String(sum.offered)}</Num> requests
-              </Muted>
             </Card>
+
+            {headline && (
+              <Card className="gap-3">
+                <View className="gap-1">
+                  <Text className={`font-sans-semibold text-lg ${TONE_TEXT[headline.tone]}`}>
+                    {headline.symbol} {headline.title}
+                  </Text>
+                  <Muted>{headline.body}</Muted>
+                </View>
+                {review?.decisions.map((d, i) => {
+                  const line = describe(d);
+                  return (
+                    <View key={i} className="gap-0.5 rounded-xl bg-surface-2 p-3">
+                      <Text className={`font-sans-semibold ${TONE_TEXT[line.tone]}`}>
+                        {line.symbol} {line.title}
+                      </Text>
+                      <Muted>{line.body}</Muted>
+                    </View>
+                  );
+                })}
+                {tip !== '' && (
+                  <View className="rounded-xl border border-accent p-3">
+                    <Text className="font-sans-medium text-sm text-text">Try this: {tip}</Text>
+                  </View>
+                )}
+              </Card>
+            )}
 
             <ReplayView replay={replay} />
           </>
         )}
 
-        <Button label={rematching ? 'Starting…' : 'Rematch'} onPress={rematch} disabled={rematching} />
+        <View className="gap-2">
+          {matchId !== '' && (
+            <Button
+              label="Try this match again"
+              onPress={() => router.replace({ pathname: '/match/[id]', params: { id: matchId } })}
+            />
+          )}
+          <Button variant="secondary" label={rematching ? 'Starting…' : 'New match'} onPress={newMatch} disabled={rematching} />
+        </View>
       </ScrollView>
     </Screen>
   );

@@ -1,7 +1,7 @@
 // Quick Build is a fixed path with slots: client, optional CDN, optional load balancer, app tier,
 // optional cache, database. This turns the slot choices into the wire Design the server simulates.
 import { create } from '@bufbuild/protobuf';
-import { ComponentKind, DesignSchema, type Design } from '@arena/core';
+import { ComponentKind, DesignSchema, type Design, type Prices } from '@arena/core';
 
 export interface Slots {
   cdn: boolean;
@@ -36,6 +36,22 @@ export function clampSlots(s: Slots): Slots {
     appReplicas: Math.min(Math.max(Math.trunc(s.appReplicas), 1), MAX_APP_REPLICAS),
     dbReplicas: Math.min(Math.max(Math.trunc(s.dbReplicas), 1), MAX_DB_REPLICAS),
   };
+}
+
+/** What a part costs per replica, from the server's price list. 0 when unlisted. */
+export function priceOf(prices: Prices | undefined, kind: ComponentKind): number {
+  return prices?.components.find((c) => c.kind === kind)?.perReplica ?? 0;
+}
+
+/** Budget spent by a design: every replica plus each resilience setting. Mirrors sim.Cost. */
+export function designCost(design: Design, prices: Prices | undefined): number {
+  if (!prices) return 0;
+  let total = 0;
+  for (const n of design.nodes) total += priceOf(prices, n.kind) * n.replicas;
+  if (design.resilience?.failover) total += prices.failover;
+  if (design.resilience?.retryBackoff) total += prices.retryBackoff;
+  if (design.resilience?.circuitBreaker) total += prices.circuitBreaker;
+  return total;
 }
 
 export function buildDesign(input: Slots): Design {

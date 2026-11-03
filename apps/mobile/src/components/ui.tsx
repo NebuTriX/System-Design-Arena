@@ -53,12 +53,49 @@ export function Button({
   );
 }
 
+/** A horizontal bar for a value out of a maximum. The numbers carry the meaning; colour is a hint. */
+export function Meter({
+  value,
+  max,
+  tone = 'accent',
+  label,
+}: {
+  value: number;
+  max: number;
+  tone?: 'accent' | 'ok' | 'warn' | 'fail';
+  label: string;
+}) {
+  const pct = max > 0 ? Math.min(Math.max(value / max, 0), 1) * 100 : 0;
+  const fill = { accent: 'bg-accent', ok: 'bg-ok', warn: 'bg-warn', fail: 'bg-fail' }[tone];
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 0, max, now: value }}
+      className="h-2 overflow-hidden rounded-full bg-border">
+      <View className={`h-2 rounded-full ${fill}`} style={{ width: `${pct}%` }} />
+    </View>
+  );
+}
+
 /** A selectable option. Selection shows a check mark as well as the accent border. */
-export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+export function Chip({
+  label,
+  selected,
+  onPress,
+  price,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  /** Budget units this option costs; omitted when free. */
+  price?: number;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={price ? `${label}, costs ${price}` : label}
       accessibilityState={{ selected }}
       onPress={onPress}
       className={`min-h-11 flex-row items-center gap-1.5 rounded-xl border px-4 active:opacity-80 ${
@@ -66,6 +103,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
       }`}>
       {selected && <Text className="font-sans-semibold text-accent">✓</Text>}
       <Text className={`font-sans-medium text-sm ${selected ? 'text-text' : 'text-text-muted'}`}>{label}</Text>
+      {price ? <Text className="font-mono text-xs text-text-muted">{price}</Text> : null}
     </Pressable>
   );
 }

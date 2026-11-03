@@ -33,7 +33,8 @@ if (process.argv.includes("--check")) {
   try {
     current = readFileSync(out, "utf8");
   } catch {}
-  if (current !== css) {
+  // Git may check the file out with CRLF on Windows; the content is what matters.
+  if (current.replace(/\r\n/g, "\n") !== css) {
     console.error("tokens.css is stale; run `pnpm --filter @arena/config build`.");
     process.exit(1);
   }

@@ -6,9 +6,10 @@ import {
   type Replay,
 } from '@arena/replay';
 import { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, Pressable, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Pressable, Text, View } from 'react-native';
 
 import { Button, Card, Heading, Muted, Num } from '@/components/ui';
+import { haptics } from '@/lib/haptics';
 import { chaosLabel, healthDisplay, kindLabel } from '@/lib/labels';
 
 const TICK_MS = 200;
@@ -17,11 +18,17 @@ export function ReplayView({ replay }: { replay: Replay }) {
   const last = replay.frames.length - 1;
   const [tick, setTick] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(true);
+  const [shake] = useState(() => new Animated.Value(0));
 
   // Autoplay only when the user has not asked for reduced motion.
   useEffect(() => {
     let live = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => live && setPlaying(!reduce));
+    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+      if (!live) return;
+      setReduceMotion(reduce);
+      setPlaying(!reduce);
+    });
     return () => {
       live = false;
     };
@@ -44,11 +51,27 @@ export function ReplayView({ replay }: { replay: Replay }) {
   const frame = frameAt(replay, tick);
   const drops = useMemo(() => dropSeries(replay), [replay]);
   const kinds = useMemo(() => new Map(replay.nodes.map((n) => [n.id, n.kind])), [replay]);
-  if (!frame) return <Muted>This run has no ticks.</Muted>;
 
   const starting = startingEvents(replay, tick);
   const active = activeEvents(replay, tick);
   const atFailure = replay.failure?.tick === tick;
+  const hit = starting.length > 0 || atFailure;
+
+  // Drama is reserved for chaos hits and the failure moment: a haptic, and a
+  // short shake of the node panel unless the user asked for reduced motion.
+  useEffect(() => {
+    if (!hit || !playing) return;
+    haptics.chaos();
+    if (reduceMotion || !atFailure) return;
+    Animated.sequence([
+      Animated.timing(shake, { toValue: 8, duration: 50, useNativeDriver: true }),
+      Animated.timing(shake, { toValue: -8, duration: 50, useNativeDriver: true }),
+      Animated.timing(shake, { toValue: 5, duration: 50, useNativeDriver: true }),
+      Animated.timing(shake, { toValue: 0, duration: 50, useNativeDriver: true }),
+    ]).start();
+  }, [tick, hit, playing, atFailure, reduceMotion, shake]);
+
+  if (!frame) return <Muted>This run has no ticks.</Muted>;
 
   return (
     <View className="gap-3">
@@ -65,6 +88,7 @@ export function ReplayView({ replay }: { replay: Replay }) {
         </View>
       )}
 
+      <Animated.View style={{ transform: [{ translateX: shake }] }}>
       <Card className="gap-3">
         <View className="flex-row items-baseline justify-between">
           <Heading>Tick</Heading>
@@ -116,6 +140,7 @@ export function ReplayView({ replay }: { replay: Replay }) {
           );
         })}
       </Card>
+      </Animated.View>
 
       <Card className="gap-2">
         <Muted>Timeline: bar height is the share of requests dropped.</Muted>
