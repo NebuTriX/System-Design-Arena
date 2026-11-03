@@ -191,7 +191,9 @@ jobs:
       - run: pnpm --filter @arena/mobile test
       - run: pnpm --filter @arena/mobile lint
       - run: pnpm --filter @arena/mobile exec tsc --noEmit
-      - run: pnpm --filter @arena/mobile exec expo-doctor
+      # expo-doctor is not a dependency; run it from the registry.
+      - run: npx --yes expo-doctor
+        working-directory: apps/mobile
       # TODO when EAS is configured: on main, `eas update` for JS-only changes and
       # `eas build` when native config changes (needs EXPO_TOKEN secret).
 
