@@ -5,12 +5,16 @@
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
+  "scripts": {
+    "test": "vitest run"
+  },
   "devDependencies": {
     "@arena/config": "workspace:*",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.16.0",
-    "@connectrpc/connect": "^1.7.0"
+    "@connectrpc/connect": "^2.1.0"
   }
 }

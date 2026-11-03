@@ -4,6 +4,11 @@ packages:
   - apps/play
   - packages/*
 
+# esbuild's postinstall only verifies the binary that its platform package already ships.
+allowBuilds:
+  esbuild: false
+
 # One TypeScript version for every package; Expo SDK 58 pins ~6.0.
 catalog:
   typescript: ~6.0.3
+  vitest: ^3.2.4

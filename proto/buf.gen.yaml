@@ -17,6 +17,5 @@ plugins:
   - remote: buf.build/bufbuild/es:v2.16.0
     out: ../packages/core/src/gen
     opt: target=ts
-  - remote: buf.build/connectrpc/es:v1.6.1
-    out: ../packages/core/src/gen
-    opt: target=ts
+# No connectrpc/es plugin: with protobuf-es v2, service descriptors are emitted by protoc-gen-es
+# (MatchService, PreviewService in match_pb.ts) and used directly by @connectrpc/connect v2.
