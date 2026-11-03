@@ -1,10 +1,14 @@
 // What the app remembers about each match while it is open, so "try again" can
 // start from the design you just submitted and show the score to beat. In memory
 // only: a restart forgets it, and the server stays the record of results.
+import type { Graph } from '@arena/core';
+
 import type { Slots } from '@/lib/design';
 
+/** A match is played either in the slot builder (Quick Build) or the free-form one (Blitz); only one of these is set. */
 interface Memory {
-  slots: Slots;
+  slots?: Slots;
+  graph?: Graph;
   bestScore?: number;
   attempts: number;
 }
@@ -18,6 +22,11 @@ export function recallMatch(matchId: string): Memory | undefined {
 export function rememberSubmission(matchId: string, slots: Slots): void {
   const prev = byMatch.get(matchId);
   byMatch.set(matchId, { slots, bestScore: prev?.bestScore, attempts: (prev?.attempts ?? 0) + 1 });
+}
+
+export function rememberGraph(matchId: string, graph: Graph): void {
+  const prev = byMatch.get(matchId);
+  byMatch.set(matchId, { graph, bestScore: prev?.bestScore, attempts: (prev?.attempts ?? 0) + 1 });
 }
 
 const settled = new Map<string, number | undefined>();

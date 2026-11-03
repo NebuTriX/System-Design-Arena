@@ -9,7 +9,7 @@ import { Button, Card, Heading, Meter, Muted, Num, Screen } from '@/components/u
 import { matches } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { describe, tipText } from '@/lib/review';
-import { settleScore } from '@/lib/session';
+import { recallMatch, settleScore } from '@/lib/session';
 import { useCountUp } from '@/lib/use-count-up';
 
 const POLL_MS = 700;
@@ -67,11 +67,15 @@ export default function Result() {
 
   const shown = useCountUp(result?.summary?.score);
 
+  // A match played in the free-form builder is a Blitz one; rematches stay in it.
+  const freeForm = recallMatch(matchId)?.graph !== undefined;
+  const builderRoute = freeForm ? '/blitz/[id]' : '/match/[id]';
+
   async function newMatch() {
     setRematching(true);
     try {
-      const r = await matches.createMatch({ format: Format.QUICK_BUILD });
-      if (r.match) router.replace({ pathname: '/match/[id]', params: { id: r.match.id } });
+      const r = await matches.createMatch({ format: freeForm ? Format.BLITZ : Format.QUICK_BUILD });
+      if (r.match) router.replace({ pathname: builderRoute, params: { id: r.match.id } });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -194,7 +198,7 @@ export default function Result() {
           {matchId !== '' && (
             <Button
               label="Try this match again"
-              onPress={() => router.replace({ pathname: '/match/[id]', params: { id: matchId } })}
+              onPress={() => router.replace({ pathname: builderRoute, params: { id: matchId } })}
             />
           )}
           <Button variant="secondary" label={rematching ? 'Starting…' : 'New match'} onPress={newMatch} disabled={rematching} />

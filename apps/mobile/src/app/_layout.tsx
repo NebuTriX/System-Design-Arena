@@ -43,6 +43,7 @@ export default function RootLayout() {
         }}>
         <Stack.Screen name="index" options={{ title: 'Arena' }} />
         <Stack.Screen name="match/[id]" options={{ title: 'Quick Build' }} />
+        <Stack.Screen name="blitz/[id]" options={{ title: 'Blitz' }} />
         <Stack.Screen name="result/[id]" options={{ title: 'Result' }} />
       </Stack>
     </>

@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
+import { MatchBrief } from '@/components/match-brief';
 import { Button, Card, Chip, Heading, Meter, Muted, Num, Screen, Stepper } from '@/components/ui';
 import { matches, previews } from '@/lib/api';
 import {
@@ -16,7 +17,7 @@ import {
   type Slots,
 } from '@/lib/design';
 import { haptics } from '@/lib/haptics';
-import { chaosBlurb, chaosLabel, failureReasonLabel } from '@/lib/labels';
+import { failureReasonLabel } from '@/lib/labels';
 import { recallMatch, rememberSubmission } from '@/lib/session';
 
 function Slot({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -123,25 +124,7 @@ export default function Build() {
           </Card>
         )}
 
-        <Card className="gap-3">
-          <Heading>This match</Heading>
-          {sc ? (
-            <>
-              <Muted>
-                <Num className="text-sm">{sc.baseRps}</Num> → <Num className="text-sm">{sc.peakRps}</Num> requests/s over{' '}
-                <Num className="text-sm">{sc.ticks}</Num> ticks, <Num className="text-sm">{sc.writePct}%</Num> writes
-              </Muted>
-              {sc.chaos.map((c) => (
-                <View key={c} className="gap-0.5 rounded-xl bg-surface-2 p-3">
-                  <Text className="font-sans-semibold text-warn">⚡ {chaosLabel[c] ?? 'Chaos'}</Text>
-                  <Muted>{chaosBlurb[c] ?? ''}</Muted>
-                </View>
-              ))}
-            </>
-          ) : (
-            <Muted>{error ? 'Could not load the match.' : 'Loading…'}</Muted>
-          )}
-        </Card>
+        <MatchBrief scenario={sc} failed={!!error} />
 
         <Slot title="Edge" hint="Answers repeat reads at the edge. Writes still pass through.">
           <View className="flex-row flex-wrap gap-2">

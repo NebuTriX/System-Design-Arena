@@ -22,11 +22,18 @@ const NODE_NAMES: Record<string, string> = {
   app: 'The app servers',
   cache: 'The cache',
   db: 'The database',
+  sql: 'The SQL database',
+  nosql: 'The NoSQL database',
+  queue: 'The queue',
 };
 
-/** A friendly name for a node id from the slot builder; falls back to the id. */
+/** A friendly name for a node id from either builder (the free-form one numbers repeats: app2); falls back to the id. */
 export function nodeName(id: string): string {
-  return NODE_NAMES[id] ?? id;
+  const exact = NODE_NAMES[id];
+  if (exact) return exact;
+  const m = /^([a-z]+)(\d+)$/.exec(id);
+  const base = m?.[1] ? NODE_NAMES[m[1]] : undefined;
+  return base && m?.[2] ? `${base} (${m[2]})` : id;
 }
 
 function lower(s: string): string {

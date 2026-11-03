@@ -12,6 +12,29 @@ export const kindLabel: Partial<Record<ComponentKind, string>> = {
   [ComponentKind.QUEUE]: 'Queue',
 };
 
+/** What each part does, shown when you select it in the builder. */
+export const kindBlurb: Partial<Record<ComponentKind, string>> = {
+  [ComponentKind.CLIENT]: 'Where the traffic starts. Connect it to whatever should receive requests first.',
+  [ComponentKind.CDN]: 'Answers repeat reads at the edge. Writes still pass through.',
+  [ComponentKind.LOAD_BALANCER]: 'Spreads traffic evenly over the servers behind it, so extra servers add their full capacity.',
+  [ComponentKind.APP_SERVER]: 'Does the work. Each replica handles a fixed load. Without a balancer in front, extra replicas add only part of that.',
+  [ComponentKind.CACHE]: 'Answers repeat reads before they reach the database. Writes skip it.',
+  [ComponentKind.SQL_DB]: 'Cheap, with one primary. It goes dark if it fails unless failover and a replica are in place.',
+  [ComponentKind.NOSQL_DB]: 'Faster and spreads over replicas, so it survives losing some of them.',
+  [ComponentKind.QUEUE]: 'Takes the write share of traffic and nothing else. Reads need another path, or they have nowhere to go.',
+};
+
+/** Why a connection was refused. */
+export const editErrorText: Record<string, string> = {
+  client: 'The client is fixed. You cannot add or remove it.',
+  too_many: 'That is the most parts a design can have.',
+  unknown: 'That part is not in the design.',
+  self: 'A part cannot send traffic to itself.',
+  into_client: 'Nothing sends traffic back to the client.',
+  duplicate: 'Those two are already connected.',
+  cycle: 'That would make a loop. Traffic only flows forward.',
+};
+
 export const chaosLabel: Partial<Record<ChaosKind, string>> = {
   [ChaosKind.TRAFFIC_SPIKE]: 'Traffic spike',
   [ChaosKind.NODE_CRASH]: 'Node crash',
