@@ -202,6 +202,45 @@ func split(f flow, n int) []flow {
 	return parts
 }
 
+// route divides what node i forwards across its outgoing edges. Without a queue
+// among them it is an even split, so parallel branches share the load. A queue
+// only takes writes: the write share of the traffic goes to the queue edges and
+// the reads are split across the other edges. Reads with no other edge to go to
+// come back as lost, a dead end.
+func (g *graph) route(i int, f flow, writePct int) (parts []flow, lost flow) {
+	edges := g.out[i]
+	queues := 0
+	for _, c := range edges {
+		if g.nodes[c].Kind == KindQueue {
+			queues++
+		}
+	}
+	if queues == 0 {
+		return split(f, len(edges)), flow{}
+	}
+	writes := f.portion(f.count * writePct / 100)
+	reads := flow{count: f.count - writes.count, lat: f.lat - writes.lat}
+	var toQueues, toReads []flow
+	toQueues = split(writes, queues)
+	if others := len(edges) - queues; others > 0 {
+		toReads = split(reads, others)
+	} else {
+		lost = reads
+	}
+	parts = make([]flow, len(edges))
+	qi, ri := 0, 0
+	for k, c := range edges {
+		if g.nodes[c].Kind == KindQueue {
+			parts[k] = toQueues[qi]
+			qi++
+		} else {
+			parts[k] = toReads[ri]
+			ri++
+		}
+	}
+	return parts, lost
+}
+
 // state carries what one tick leaves for the next.
 type state struct {
 	open  []int // circuit breaker: ticks left that traffic to the node is shed
@@ -399,7 +438,9 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool,
 				deadEnd = forward.count
 			} else {
 				sent[i] = make([]int, len(g.out[i]))
-				for k, part := range split(forward, len(g.out[i])) {
+				parts, lost := g.route(i, forward, writePct)
+					deadEnd += lost.count
+					for k, part := range parts {
 					c := g.out[i][k]
 					if breaker && st.open[c] > 0 {
 						// Half-open: most traffic is failed fast, the rest probes

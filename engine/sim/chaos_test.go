@@ -186,8 +186,11 @@ func TestEventWithNothingToHitIsHarmless(t *testing.T) {
 			t.Errorf("%s has target %q in a design without candidates", ev.Kind, ev.TargetID)
 		}
 	}
-	if res.Summary.AvailabilityPermille != 1000 {
-		t.Fatalf("availability %d, want 1000", res.Summary.AvailabilityPermille)
+	// Nothing was hit, so the run matches one without any chaos. (The client
+	// feeds a queue directly, which takes writes only; that is the same either way.)
+	calm := mustRun(t, 8, flat(100, 40), d)
+	if res.Summary.AvailabilityPermille != calm.Summary.AvailabilityPermille {
+		t.Fatalf("availability %d with harmless chaos, %d without", res.Summary.AvailabilityPermille, calm.Summary.AvailabilityPermille)
 	}
 }
 
@@ -247,6 +250,7 @@ func TestCircuitBreakerProtectsCallers(t *testing.T) {
 		}
 	}
 	sc := flat(700, 60, ChaosDBFailure)
+	sc.WritePct = 50 // a queue takes writes only: half the traffic goes to it
 	// The healthy path is app -> queue. Without the breaker, calls stuck on
 	// the dead db eat the app's capacity and the healthy path suffers too.
 	healthyServed := func(r Result) (sum int) {
