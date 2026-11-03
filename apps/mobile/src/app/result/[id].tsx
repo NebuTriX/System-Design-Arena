@@ -190,7 +190,7 @@ export default function Result() {
               </Card>
             )}
 
-            <ReplayView replay={replay} />
+            <ReplayView replay={replay} design={sub?.design} />
           </>
         )}
 

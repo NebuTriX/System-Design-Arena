@@ -5,16 +5,18 @@ import {
   startingEvents,
   type Replay,
 } from '@arena/replay';
+import { fromDesign, type Design } from '@arena/core';
 import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Animated, Pressable, Text, View } from 'react-native';
 
+import { GraphView } from '@/components/graph-view';
 import { Button, Card, Heading, Muted, Num } from '@/components/ui';
 import { haptics } from '@/lib/haptics';
 import { chaosLabel, healthDisplay, kindLabel } from '@/lib/labels';
 
 const TICK_MS = 200;
 
-export function ReplayView({ replay }: { replay: Replay }) {
+export function ReplayView({ replay, design }: { replay: Replay; design?: Design }) {
   const last = replay.frames.length - 1;
   const [tick, setTick] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -71,6 +73,12 @@ export function ReplayView({ replay }: { replay: Replay }) {
     ]).start();
   }, [tick, hit, playing, atFailure, reduceMotion, shake]);
 
+  const graph = useMemo(() => (design ? fromDesign(design) : undefined), [design]);
+  const health = useMemo(
+    () => Object.fromEntries((frame?.nodes ?? []).map((n) => [n.id, { health: n.health, utilPct: n.utilPct }])),
+    [frame],
+  );
+
   if (!frame) return <Muted>This run has no ticks.</Muted>;
 
   return (
@@ -108,6 +116,8 @@ export function ReplayView({ replay }: { replay: Replay }) {
           </Muted>
         </View>
         {active.length > 0 && <Muted>Active: {active.map((e) => chaosLabel[e.kind] ?? 'Chaos').join(', ')}</Muted>}
+
+        {graph && <GraphView graph={graph} health={health} />}
 
         {frame.nodes.map((n) => {
           const h = healthDisplay[n.health];

@@ -22,11 +22,12 @@ import {
 } from '@arena/core';
 import { buildReplay } from '@arena/replay';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { GraphView } from '@/components/graph-view';
 import { MatchBrief } from '@/components/match-brief';
+import { DragGhost, TrayItem, type DragPoint } from '@/components/tray-item';
 import { Button, Card, Chip, Heading, Meter, Muted, Num, Screen, Stepper } from '@/components/ui';
 import { matches, previews } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
@@ -68,6 +69,11 @@ export default function Builder() {
   const [preview, setPreview] = useState<SimResult>();
   const [busy, setBusy] = useState<'preview' | 'submit'>();
   const [error, setError] = useState<string>();
+  const [drag, setDrag] = useState<{ kind: ComponentKind; point: DragPoint }>();
+  const [hoverId, setHoverId] = useState<string>();
+  const hover = useRef<{ id?: string; inside: boolean }>({ inside: false });
+  const root = useRef<ComponentRef<typeof View>>(null);
+  const [rootAt, setRootAt] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
     let live = true;
@@ -96,18 +102,29 @@ export default function Builder() {
     setNote(undefined);
   };
 
-  function add(kind: ComponentKind) {
+  /** Adds a part, wired after `parentId` when given. A tap passes the selected part; a drop passes the part it landed on. */
+  function place(kind: ComponentKind, parentId?: string) {
     const r = addNode(graph, kind);
     if (!r.ok || !r.id) {
       setNote(editErrorText[r.ok ? 'unknown' : r.error]);
       return;
     }
     haptics.place();
-    // The new part hangs off whatever is selected, so a chain builds one tap at a time.
-    const wired = selected ? connect(r.graph, selected.id, r.id) : undefined;
+    const wired = parentId ? connect(r.graph, parentId, r.id) : undefined;
     change(wired?.ok ? wired.graph : r.graph);
     setSelectedId(r.id);
     setLinkFrom(undefined);
+  }
+
+  const onDrag = (kind: ComponentKind, point?: DragPoint) => setDrag(point ? { kind, point } : undefined);
+  const onHover = useCallback((id: string | undefined, inside: boolean) => {
+    hover.current = { id, inside };
+    setHoverId((prev) => (prev === id ? prev : id));
+  }, []);
+  function onDrop(kind: ComponentKind) {
+    const { id: onto, inside } = hover.current;
+    if (onto) place(kind, onto);
+    else if (inside) place(kind); // dropped on empty diagram: a loose part to wire up
   }
 
   function pick(target: string) {
@@ -167,6 +184,11 @@ export default function Builder() {
 
   return (
     <Screen>
+      <View
+        ref={root}
+        collapsable={false}
+        className="flex-1"
+        onLayout={() => root.current?.measureInWindow((x, y) => setRootAt({ x, y }))}>
       <View className="gap-1.5 border-b border-border bg-surface px-4 py-3">
         <View className="flex-row items-baseline justify-between">
           <Text className="font-sans-medium text-sm text-text-muted">Budget</Text>
@@ -194,11 +216,19 @@ export default function Builder() {
 
         <Card className="gap-3">
           <Heading>Your design</Heading>
-          <GraphView graph={graph} selectedId={selectedId} linkFrom={linkFrom} onPick={pick} />
+          <GraphView
+            graph={graph}
+            selectedId={selectedId}
+            linkFrom={linkFrom}
+            hoverId={hoverId}
+            dragPoint={drag?.point}
+            onHover={onHover}
+            onPick={pick}
+          />
           <Muted>
             {linkFrom
               ? `Tap the part that ${nodeName(linkFrom).toLowerCase()} should send traffic to.`
-              : 'Tap a part to select it. A part you add connects to the one selected.'}
+              : 'Drag a part from below onto the part it should follow, or tap to add it after the selected one.'}
           </Muted>
           {note && (
             <Text accessibilityLiveRegion="polite" className="font-sans-medium text-sm text-warn">
@@ -211,7 +241,15 @@ export default function Builder() {
           <Heading>Add a part</Heading>
           <View className="flex-row flex-wrap gap-2">
             {TRAY.map((k) => (
-              <Chip key={k} label={kindLabel[k] ?? 'Part'} price={priceOf(k)} selected={false} onPress={() => add(k)} />
+              <TrayItem
+                key={k}
+                kind={k}
+                label={kindLabel[k] ?? 'Part'}
+                price={priceOf(k)}
+                onTap={() => place(k, selected?.id)}
+                onDrag={onDrag}
+                onDrop={onDrop}
+              />
             ))}
           </View>
         </Card>
@@ -332,6 +370,16 @@ export default function Builder() {
           />
         </View>
       </ScrollView>
+
+      {drag && (
+        <View
+          pointerEvents="none"
+          className="absolute"
+          style={{ left: drag.point.x - rootAt.x - 56, top: drag.point.y - rootAt.y - 64 }}>
+          <DragGhost kind={drag.kind} label={kindLabel[drag.kind] ?? 'Part'} />
+        </View>
+      )}
+      </View>
     </Screen>
   );
 }
