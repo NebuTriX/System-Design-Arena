@@ -1,0 +1,36 @@
+/* Generated from tokens/tokens.json by scripts/build-tokens.mjs. Do not edit. */
+:root,
+:root[data-theme="dark"] {
+  --color-bg: #0B0D12;
+  --color-surface: #13161D;
+  --color-surface-2: #1B1F28;
+  --color-border: #272C37;
+  --color-text: #E7E9EE;
+  --color-text-muted: #9AA3B2;
+  --color-accent: #8B5CF6;
+  --color-accent-hover: #7C3AED;
+  --color-ok: #22C55E;
+  --color-warn: #F59E0B;
+  --color-fail: #EF4444;
+  --color-flow: #22D3EE;
+}
+
+:root[data-theme="light"] {
+  --color-bg: #F7F8FA;
+  --color-surface: #FFFFFF;
+  --color-surface-2: #EEF0F4;
+  --color-border: #D9DDE5;
+  --color-text: #12151C;
+  --color-text-muted: #5B6472;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --color-bg: #F7F8FA;
+    --color-surface: #FFFFFF;
+    --color-surface-2: #EEF0F4;
+    --color-border: #D9DDE5;
+    --color-text: #12151C;
+    --color-text-muted: #5B6472;
+  }
+}

@@ -1,0 +1,4 @@
+/* Geist Sans for interface text, Geist Mono for every number. Self-hosted (OFL) via Fontsource;
+   web apps import this once. Mobile loads the same families with expo-font in apps/mobile. */
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";

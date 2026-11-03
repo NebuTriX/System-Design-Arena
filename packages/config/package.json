@@ -2,9 +2,29 @@
   "name": "@arena/config",
   "version": "0.0.0",
   "private": true,
-  "files": ["tsconfig.base.json", "tokens"],
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "files": ["tsconfig.base.json", "tokens", "tokens.css", "fonts.css", "tailwind-preset.mjs", "src"],
   "exports": {
+    ".": "./src/index.ts",
     "./tsconfig.base.json": "./tsconfig.base.json",
-    "./tokens.json": "./tokens/tokens.json"
+    "./tokens.json": "./tokens/tokens.json",
+    "./tokens.css": "./tokens.css",
+    "./fonts.css": "./fonts.css",
+    "./tailwind-preset": "./tailwind-preset.mjs"
+  },
+  "scripts": {
+    "build": "node scripts/build-tokens.mjs",
+    "check": "node scripts/build-tokens.mjs --check",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.2.8",
+    "@fontsource-variable/geist-mono": "^5.2.7"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   }
 }
