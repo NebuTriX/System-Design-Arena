@@ -63,7 +63,7 @@ func simulate(ctx context.Context, st store.Store, submissionID string) (*arenav
 	if err != nil {
 		return nil, err
 	}
-	return simconv.ResultToProto(res), nil
+	return simconv.ResultToProto(res, scenario, design), nil
 }
 
 // Loop receives jobs until ctx is done, processing each and acknowledging the

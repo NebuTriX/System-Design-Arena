@@ -17,14 +17,30 @@ var chaosKinds = []arenav1.ChaosKind{
 	arenav1.ChaosKind_CHAOS_KIND_SLOW_DEPENDENCY,
 }
 
+// Quick Build numbers come from the balance sweep in engine/sim
+// (balance_sweep_test.go): at this traffic and budget a bare design fails, a
+// design with a CDN and a cache holds most seeds, and different chaos events
+// favour different parts. Re-run the sweep before changing them.
+const (
+	quickBuildTicks  = 60
+	quickBuildBase   = 300
+	quickBuildPeak   = 1000
+	quickBuildWrites = 15
+	quickBuildBudget = 22
+)
+
 // ForFormat returns the scenario for a format. Both players in a match get the
 // same one, because it depends only on the format and the match seed.
 func ForFormat(f arenav1.Format, seed uint64) (*arenav1.Scenario, error) {
 	switch f {
 	case arenav1.Format_FORMAT_QUICK_BUILD:
-		return build(60, 300, 900, 2, seed), nil
+		s := build(quickBuildTicks, quickBuildBase, quickBuildPeak, 2, seed)
+		s.WritePct, s.Budget = quickBuildWrites, quickBuildBudget
+		return s, nil
 	case arenav1.Format_FORMAT_BLITZ:
-		return build(120, 400, 1600, 3, seed), nil
+		s := build(120, 400, 1600, 3, seed)
+		s.WritePct = quickBuildWrites
+		return s, nil
 	}
 	return nil, fmt.Errorf("no scenario for format %v", f)
 }

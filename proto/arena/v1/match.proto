@@ -17,6 +17,8 @@ message Match {
   uint64 seed = 3;
   // The traffic and chaos both players face. Chaos is derived from the seed.
   Scenario scenario = 4;
+  // What parts cost, for showing the budget while building.
+  Prices prices = 5;
 }
 
 enum SubmissionStatus {

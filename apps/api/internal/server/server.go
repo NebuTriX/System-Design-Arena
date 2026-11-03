@@ -82,7 +82,10 @@ func (s *Server) CreateMatch(ctx context.Context, req *connect.Request[arenav1.C
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	match := &arenav1.Match{Id: s.NewID("mch"), Format: req.Msg.GetFormat(), Seed: seed, Scenario: scenario}
+	match := &arenav1.Match{
+		Id: s.NewID("mch"), Format: req.Msg.GetFormat(), Seed: seed, Scenario: scenario,
+		Prices: simconv.PricesToProto(),
+	}
 	if err := s.Store.CreateMatch(ctx, match); err != nil {
 		return nil, s.internal(err)
 	}
@@ -108,6 +111,14 @@ func (s *Server) SubmitDesign(ctx context.Context, req *connect.Request[arenav1.
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	// Reject an over-budget design now, so the player hears about it at once
+	// instead of finding a failed submission later.
+	if scenario, err := simconv.ScenarioFromProto(match.GetScenario()); err == nil {
+		if cost := sim.Cost(design); scenario.Budget > 0 && cost > scenario.Budget {
+			return nil, connect.NewError(connect.CodeInvalidArgument,
+				fmt.Errorf("design costs %d, over the budget of %d", cost, scenario.Budget))
+		}
 	}
 
 	player := req.Header().Get(playerHeader)
@@ -165,7 +176,7 @@ func (s *Server) Preview(_ context.Context, req *connect.Request[arenav1.Preview
 		}
 		return nil, s.internal(err)
 	}
-	return connect.NewResponse(&arenav1.PreviewResponse{Result: simconv.ResultToProto(res)}), nil
+	return connect.NewResponse(&arenav1.PreviewResponse{Result: simconv.ResultToProto(res, scenario, design)}), nil
 }
 
 func tooBig(what string, got, max int) error {

@@ -78,6 +78,8 @@ func ScenarioFromProto(s *arenav1.Scenario) (sim.Scenario, error) {
 		BaseRPS:   int(s.GetBaseRps()),
 		PeakRPS:   int(s.GetPeakRps()),
 		JitterPct: int(s.GetJitterPct()),
+		WritePct:  int(s.GetWritePct()),
+		Budget:    int(s.GetBudget()),
 	}
 	for _, c := range s.GetChaos() {
 		k, ok := chaosFromProto(c)
@@ -96,6 +98,8 @@ func ScenarioToProto(s sim.Scenario) *arenav1.Scenario {
 		BaseRps:   int32(s.BaseRPS),
 		PeakRps:   int32(s.PeakRPS),
 		JitterPct: int32(s.JitterPct),
+		WritePct:  int32(s.WritePct),
+		Budget:    int32(s.Budget),
 	}
 	for _, c := range s.Chaos {
 		out.Chaos = append(out.Chaos, chaosToProto(c))
@@ -103,11 +107,14 @@ func ScenarioToProto(s sim.Scenario) *arenav1.Scenario {
 	return out
 }
 
-// ResultToProto converts a simulator result to its wire form.
-func ResultToProto(r sim.Result) *arenav1.SimResult {
+// ResultToProto converts a simulator result to its wire form, including the
+// post-match review the engine derives from it. The scenario and design are the
+// ones the result was run with.
+func ResultToProto(r sim.Result, s sim.Scenario, d sim.Design) *arenav1.SimResult {
 	out := &arenav1.SimResult{
-		Seed:  r.Seed,
-		Ticks: make([]*arenav1.Tick, 0, len(r.Ticks)),
+		Seed:   r.Seed,
+		Ticks:  make([]*arenav1.Tick, 0, len(r.Ticks)),
+		Review: reviewToProto(sim.BuildReview(r, s, d)),
 		Summary: &arenav1.Summary{
 			Offered:              int64(r.Summary.Offered),
 			Completed:            int64(r.Summary.Completed),
@@ -116,6 +123,11 @@ func ResultToProto(r sim.Result) *arenav1.SimResult {
 			AvailabilityPermille: int32(r.Summary.AvailabilityPermille),
 			AvgLatencyMs:         int32(r.Summary.AvgLatencyMs),
 			Score:                int32(r.Summary.Score),
+			ReliabilityPoints:    int32(r.Summary.ReliabilityPts),
+			LatencyPoints:        int32(r.Summary.LatencyPts),
+			EfficiencyPoints:     int32(r.Summary.EfficiencyPts),
+			Cost:                 int32(r.Summary.Cost),
+			Budget:               int32(r.Summary.Budget),
 		},
 	}
 	for _, e := range r.Events {
@@ -151,6 +163,69 @@ func ResultToProto(r sim.Result) *arenav1.SimResult {
 	}
 	if f := r.Failure; f != nil {
 		out.Failure = &arenav1.FailureMoment{Tick: int32(f.Tick), NodeId: f.NodeID, Reason: reasonToProto(f.Reason)}
+	}
+	return out
+}
+
+// PricesToProto is the engine's price list in wire form, in a fixed component
+// order, so clients can show the cost of a design while it is being built.
+func PricesToProto() *arenav1.Prices {
+	out := &arenav1.Prices{}
+	for _, e := range kinds {
+		out.Components = append(out.Components, &arenav1.ComponentPrice{Kind: e.wire, PerReplica: int32(sim.PriceOf(e.sim))})
+	}
+	f, r, b := sim.ResiliencePrices()
+	out.Failover, out.RetryBackoff, out.CircuitBreaker = int32(f), int32(r), int32(b)
+	return out
+}
+
+var reviewCodes = []struct {
+	wire arenav1.ReviewCode
+	sim  sim.ReviewCode
+}{
+	{arenav1.ReviewCode_REVIEW_CODE_HELD, sim.ReviewHeld},
+	{arenav1.ReviewCode_REVIEW_CODE_FELL_TO_TRAFFIC, sim.ReviewFellToTraffic},
+	{arenav1.ReviewCode_REVIEW_CODE_FELL_TO_CHAOS, sim.ReviewFellToChaos},
+	{arenav1.ReviewCode_REVIEW_CODE_NO_CDN, sim.ReviewNoCDN},
+	{arenav1.ReviewCode_REVIEW_CODE_NO_CACHE, sim.ReviewNoCache},
+	{arenav1.ReviewCode_REVIEW_CODE_NO_LOAD_BALANCER, sim.ReviewNoLoadBalancer},
+	{arenav1.ReviewCode_REVIEW_CODE_DB_NO_REPLICA, sim.ReviewDBNoReplica},
+	{arenav1.ReviewCode_REVIEW_CODE_NO_FAILOVER, sim.ReviewNoFailover},
+	{arenav1.ReviewCode_REVIEW_CODE_NO_BREAKER, sim.ReviewNoBreaker},
+	{arenav1.ReviewCode_REVIEW_CODE_RETRY_STORM, sim.ReviewRetryStorm},
+	{arenav1.ReviewCode_REVIEW_CODE_APP_SATURATED, sim.ReviewAppSaturated},
+	{arenav1.ReviewCode_REVIEW_CODE_OVERSPENT, sim.ReviewOverspent},
+	{arenav1.ReviewCode_REVIEW_CODE_FAILOVER_PAID_OFF, sim.ReviewFailoverPaidOff},
+	{arenav1.ReviewCode_REVIEW_CODE_BREAKER_PAID_OFF, sim.ReviewBreakerPaidOff},
+	{arenav1.ReviewCode_REVIEW_CODE_CHEAP_AND_STEADY, sim.ReviewCheapAndSteady},
+	{arenav1.ReviewCode_REVIEW_CODE_TIP_REPLAY_FAILURE, sim.ReviewTipReplayFailure},
+	{arenav1.ReviewCode_REVIEW_CODE_TIP_TRY_CHEAPER, sim.ReviewTipTryCheaper},
+	{arenav1.ReviewCode_REVIEW_CODE_TIP_PERFECT, sim.ReviewTipPerfect},
+}
+
+func reviewCodeToProto(c sim.ReviewCode) arenav1.ReviewCode {
+	for _, e := range reviewCodes {
+		if e.sim == c {
+			return e.wire
+		}
+	}
+	return arenav1.ReviewCode_REVIEW_CODE_UNSPECIFIED
+}
+
+func reviewItemToProto(it sim.ReviewItem) *arenav1.ReviewItem {
+	return &arenav1.ReviewItem{
+		Code:   reviewCodeToProto(it.Code),
+		NodeId: it.NodeID,
+		Tick:   int32(it.Tick),
+		Chaos:  chaosToProto(it.Chaos),
+		Value:  int32(it.Value),
+	}
+}
+
+func reviewToProto(rv sim.Review) *arenav1.Review {
+	out := &arenav1.Review{Headline: reviewItemToProto(rv.Headline), Tip: reviewCodeToProto(rv.Tip)}
+	for _, d := range rv.Decisions {
+		out.Decisions = append(out.Decisions, reviewItemToProto(d))
 	}
 	return out
 }

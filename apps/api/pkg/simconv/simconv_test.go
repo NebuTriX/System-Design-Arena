@@ -28,7 +28,7 @@ func wireSample() (*arenav1.Design, *arenav1.Scenario) {
 		Resilience: &arenav1.Resilience{Failover: true, RetryBackoff: true, CircuitBreaker: true},
 	}
 	s := &arenav1.Scenario{
-		Ticks: 60, BaseRps: 800, PeakRps: 2000, JitterPct: 8,
+		Ticks: 60, BaseRps: 800, PeakRps: 2000, JitterPct: 8, WritePct: 15, Budget: 60,
 		Chaos: []arenav1.ChaosKind{
 			arenav1.ChaosKind_CHAOS_KIND_TRAFFIC_SPIKE,
 			arenav1.ChaosKind_CHAOS_KIND_NODE_CRASH,
@@ -71,7 +71,15 @@ func TestResultToProto(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := ResultToProto(res)
+	p := ResultToProto(res, sim.SampleScenario(), sim.SampleDesign())
+	if p.GetReview().GetHeadline().GetCode() == arenav1.ReviewCode_REVIEW_CODE_UNSPECIFIED {
+		t.Fatal("the review headline did not convert")
+	}
+	sm := p.GetSummary()
+	if int(sm.GetReliabilityPoints()+sm.GetLatencyPoints()+sm.GetEfficiencyPoints()) != res.Summary.Score ||
+		int(sm.GetCost()) != res.Summary.Cost || int(sm.GetBudget()) != res.Summary.Budget {
+		t.Fatalf("score breakdown did not convert: %+v vs %+v", sm, res.Summary)
+	}
 	if p.GetSeed() != res.Seed || len(p.GetTicks()) != len(res.Ticks) || len(p.GetEvents()) != len(res.Events) {
 		t.Fatalf("shape mismatch: seed %d ticks %d events %d", p.GetSeed(), len(p.GetTicks()), len(p.GetEvents()))
 	}
@@ -96,6 +104,36 @@ func TestResultToProto(t *testing.T) {
 		if n.GetHealth() == arenav1.Health_HEALTH_UNSPECIFIED {
 			t.Fatalf("node %s health did not convert", n.GetId())
 		}
+	}
+}
+
+// The price list a client builds its budget meter from must agree with what
+// the engine charges.
+func TestPricesMatchTheEngineCost(t *testing.T) {
+	p := PricesToProto()
+	design := sim.SampleDesign()
+	total := 0
+	for _, n := range design.Nodes {
+		for _, c := range p.GetComponents() {
+			if k, _ := kindFromProto(c.GetKind()); k == n.Kind {
+				total += int(c.GetPerReplica()) * n.Replicas
+			}
+		}
+	}
+	if design.Resilience.Failover {
+		total += int(p.GetFailover())
+	}
+	if design.Resilience.RetryBackoff {
+		total += int(p.GetRetryBackoff())
+	}
+	if design.Resilience.CircuitBreaker {
+		total += int(p.GetCircuitBreaker())
+	}
+	if want := sim.Cost(design); total != want {
+		t.Fatalf("client-side cost %d, engine cost %d", total, want)
+	}
+	if len(p.GetComponents()) != len(sim.Kinds()) {
+		t.Fatalf("%d prices for %d component kinds", len(p.GetComponents()), len(sim.Kinds()))
 	}
 }
 

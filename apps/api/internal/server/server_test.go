@@ -152,7 +152,7 @@ func TestSubmitDesignEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := simconv.ResultToProto(direct); !proto.Equal(got.GetResult(), want) {
+	if want := simconv.ResultToProto(direct, scenario, design); !proto.Equal(got.GetResult(), want) {
 		t.Fatal("stored result differs from a direct engine run with the match seed")
 	}
 }
@@ -199,6 +199,56 @@ func TestSubmitDesignValidation(t *testing.T) {
 	}
 }
 
+func TestQuickBuildHasABudgetAndRejectsOverspending(t *testing.T) {
+	e := newEnv(t)
+	m := e.createMatch(t)
+	if m.GetScenario().GetBudget() == 0 || m.GetScenario().GetWritePct() == 0 {
+		t.Fatalf("Quick Build should set a budget and a write share: %v", m.GetScenario())
+	}
+	// The good design fits; widening the app tier past the budget does not.
+	if cost := sim.Cost(mustDesign(t, goodDesign())); int32(cost) > m.GetScenario().GetBudget() {
+		t.Fatalf("goodDesign costs %d, over the budget of %d; fix the fixture", cost, m.GetScenario().GetBudget())
+	}
+	dear := goodDesign()
+	dear.Nodes[2].Replicas = 10
+	req := connect.NewRequest(&arenav1.SubmitDesignRequest{MatchId: m.GetId(), Design: dear})
+	if _, err := e.match.SubmitDesign(context.Background(), req); code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("over-budget submit: code %v, want InvalidArgument", code(err))
+	}
+	// Receive blocks on an empty queue, so give it a moment and expect nothing.
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	if msgs, _ := e.queue.Receive(ctx); len(msgs) != 0 {
+		t.Fatal("an over-budget design was queued")
+	}
+}
+
+func TestScoredResultCarriesAReview(t *testing.T) {
+	e := newEnv(t)
+	m := e.createMatch(t)
+	sub := e.submit(t, m.GetId(), goodDesign())
+	e.drain(t)
+	res := e.get(t, sub.GetId()).GetResult()
+	if res.GetReview().GetHeadline().GetCode() == arenav1.ReviewCode_REVIEW_CODE_UNSPECIFIED {
+		t.Fatal("scored result has no review headline")
+	}
+	if n := len(res.GetReview().GetDecisions()); n > 3 {
+		t.Fatalf("%d review decisions, want at most 3", n)
+	}
+	if res.GetSummary().GetBudget() != m.GetScenario().GetBudget() || res.GetSummary().GetCost() == 0 {
+		t.Fatalf("summary should carry cost and budget: %v", res.GetSummary())
+	}
+}
+
+func mustDesign(t *testing.T, d *arenav1.Design) sim.Design {
+	t.Helper()
+	out, err := simconv.DesignFromProto(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
 func TestPreviewMatchesTheEngine(t *testing.T) {
 	e := newEnv(t)
 	scenario := &arenav1.Scenario{Ticks: 60, BaseRps: 300, PeakRps: 900, JitterPct: 8, Chaos: []arenav1.ChaosKind{arenav1.ChaosKind_CHAOS_KIND_DB_PRIMARY_FAILURE}}
@@ -209,7 +259,7 @@ func TestPreviewMatchesTheEngine(t *testing.T) {
 	design, _ := simconv.DesignFromProto(goodDesign())
 	sc, _ := simconv.ScenarioFromProto(scenario)
 	direct, _ := sim.Run(99, sc, design)
-	if !proto.Equal(res.Msg.GetResult(), simconv.ResultToProto(direct)) {
+	if !proto.Equal(res.Msg.GetResult(), simconv.ResultToProto(direct, sc, design)) {
 		t.Fatal("preview differs from a direct engine run")
 	}
 }

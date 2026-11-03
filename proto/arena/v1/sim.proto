@@ -70,6 +70,24 @@ message Scenario {
   int32 peak_rps = 3;
   int32 jitter_pct = 4;
   repeated ChaosKind chaos = 5;
+  // Share of requests that are writes (caches and CDNs cannot answer them).
+  int32 write_pct = 6;
+  // Most a design may spend (see Summary.cost); 0 means no cap.
+  int32 budget = 7;
+}
+
+// What each part costs against Scenario.budget. The server is the only place
+// these numbers live; clients use them to show the cost while building.
+message ComponentPrice {
+  ComponentKind kind = 1;
+  int32 per_replica = 2;
+}
+
+message Prices {
+  repeated ComponentPrice components = 1;
+  int32 failover = 2;
+  int32 retry_backoff = 3;
+  int32 circuit_breaker = 4;
 }
 
 message ChaosEvent {
@@ -114,7 +132,62 @@ message Summary {
   int64 retries = 4;
   int32 availability_permille = 5;
   int32 avg_latency_ms = 6;
+  // 0..1000: reliability_points + latency_points + efficiency_points.
   int32 score = 7;
+  int32 reliability_points = 8;  // 0..700
+  int32 latency_points = 9;      // 0..200
+  int32 efficiency_points = 10;  // 0..100, share of the budget left unspent
+  int32 cost = 11;
+  int32 budget = 12;
+}
+
+enum ReviewCode {
+  REVIEW_CODE_UNSPECIFIED = 0;
+
+  // Headline: what happened.
+  REVIEW_CODE_HELD = 1;
+  REVIEW_CODE_FELL_TO_TRAFFIC = 2;
+  REVIEW_CODE_FELL_TO_CHAOS = 3;
+
+  // Decisions that cost points. node_id, chaos and value say where and how much.
+  REVIEW_CODE_NO_CDN = 10;
+  REVIEW_CODE_NO_CACHE = 11;
+  REVIEW_CODE_NO_LOAD_BALANCER = 12;
+  REVIEW_CODE_DB_NO_REPLICA = 13;
+  REVIEW_CODE_NO_FAILOVER = 14;
+  REVIEW_CODE_NO_BREAKER = 15;
+  REVIEW_CODE_RETRY_STORM = 16;
+  REVIEW_CODE_APP_SATURATED = 17;
+  REVIEW_CODE_OVERSPENT = 18;
+
+  // Decisions that paid off.
+  REVIEW_CODE_FAILOVER_PAID_OFF = 100;
+  REVIEW_CODE_BREAKER_PAID_OFF = 101;
+  REVIEW_CODE_CHEAP_AND_STEADY = 102;
+
+  // Tips when no single decision stands out.
+  REVIEW_CODE_TIP_REPLAY_FAILURE = 200;
+  REVIEW_CODE_TIP_TRY_CHEAPER = 201;
+  REVIEW_CODE_TIP_PERFECT = 202;
+}
+
+message ReviewItem {
+  ReviewCode code = 1;
+  string node_id = 2;
+  int32 tick = 3;
+  // The chaos event involved, when there is one.
+  ChaosKind chaos = 4;
+  // A number the text can quote: a percentage, a count or a tick.
+  int32 value = 5;
+}
+
+// The post-match review, derived from the structured result by the engine.
+message Review {
+  ReviewItem headline = 1;
+  // One to three decisions, most important first.
+  repeated ReviewItem decisions = 2;
+  // What to try next: the top decision's code, or a general tip.
+  ReviewCode tip = 3;
 }
 
 message SimResult {
@@ -124,4 +197,5 @@ message SimResult {
   // Unset when the design never failed.
   FailureMoment failure = 4;
   Summary summary = 5;
+  Review review = 6;
 }
