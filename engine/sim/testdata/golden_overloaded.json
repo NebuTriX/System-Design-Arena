@@ -8,7 +8,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 600,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 339,
    "Nodes": [
     {
      "ID": "client",
@@ -42,7 +42,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 580,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 335,
    "Nodes": [
     {
      "ID": "client",
@@ -76,7 +76,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 570,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 334,
    "Nodes": [
     {
      "ID": "client",
@@ -110,7 +110,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 640,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 345,
    "Nodes": [
     {
      "ID": "client",
@@ -144,7 +144,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 600,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 339,
    "Nodes": [
     {
      "ID": "client",
@@ -178,7 +178,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 600,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 339,
    "Nodes": [
     {
      "ID": "client",
@@ -212,7 +212,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 590,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 337,
    "Nodes": [
     {
      "ID": "client",
@@ -246,7 +246,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 570,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 334,
    "Nodes": [
     {
      "ID": "client",
@@ -280,7 +280,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 560,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 332,
    "Nodes": [
     {
      "ID": "client",
@@ -314,7 +314,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 610,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 340,
    "Nodes": [
     {
      "ID": "client",
@@ -348,7 +348,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 640,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 345,
    "Nodes": [
     {
      "ID": "client",
@@ -382,7 +382,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 570,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 334,
    "Nodes": [
     {
      "ID": "client",
@@ -416,7 +416,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 550,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 330,
    "Nodes": [
     {
      "ID": "client",
@@ -450,7 +450,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 560,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 332,
    "Nodes": [
     {
      "ID": "client",
@@ -484,7 +484,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 570,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 334,
    "Nodes": [
     {
      "ID": "client",
@@ -518,7 +518,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 570,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 334,
    "Nodes": [
     {
      "ID": "client",
@@ -552,7 +552,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 650,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 346,
    "Nodes": [
     {
      "ID": "client",
@@ -586,7 +586,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 590,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 337,
    "Nodes": [
     {
      "ID": "client",
@@ -620,7 +620,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 600,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 339,
    "Nodes": [
     {
      "ID": "client",
@@ -654,7 +654,7 @@
    "Retried": 0,
    "Completed": 400,
    "Dropped": 650,
-   "AvgLatencyMs": 98,
+   "AvgLatencyMs": 346,
    "Nodes": [
     {
      "ID": "client",
@@ -694,7 +694,12 @@
   "Dropped": 11870,
   "Retries": 0,
   "AvailabilityPermille": 402,
-  "AvgLatencyMs": 98,
-  "Score": 402
+  "AvgLatencyMs": 338,
+  "Score": 100,
+  "ReliabilityPts": 0,
+  "LatencyPts": 0,
+  "EfficiencyPts": 100,
+  "Cost": 6,
+  "Budget": 0
  }
 }

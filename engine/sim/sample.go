@@ -7,7 +7,7 @@ package sim
 const SampleSeed uint64 = 42
 
 func SampleScenario() Scenario {
-	return Scenario{Ticks: 60, BaseRPS: 800, PeakRPS: 2000, JitterPct: 8, Chaos: ChaosKinds()}
+	return Scenario{Ticks: 60, BaseRPS: 800, PeakRPS: 2000, JitterPct: 8, WritePct: 15, Budget: 60, Chaos: ChaosKinds()}
 }
 
 func SampleDesign() Design {

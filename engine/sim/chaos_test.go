@@ -92,12 +92,21 @@ func TestNodeCrashAndFailover(t *testing.T) {
 	}
 }
 
-func TestNodeCrashLosesOnlyOneReplica(t *testing.T) {
-	d := roomy(Resilience{})
-	d.Nodes[1].Replicas = 3 // 1200 capacity, 800 after losing one; load is 500
-	res := mustRun(t, 1, flat(500, 40, ChaosNodeCrash), d)
+// A crash takes out half the replicas (rounded up), so a wide tier rides it out
+// and a thin one does not.
+func TestNodeCrashLosesHalfTheReplicas(t *testing.T) {
+	wide := roomy(Resilience{})
+	wide.Nodes[1].Replicas = 10 // 5 left, still far above the load of 500
+	res := mustRun(t, 1, flat(500, 40, ChaosNodeCrash), wide)
 	if res.Failure != nil || res.Summary.AvailabilityPermille != 1000 {
-		t.Fatalf("losing 1 of 10 replicas should be survivable: availability %d, failure %+v", res.Summary.AvailabilityPermille, res.Failure)
+		t.Fatalf("losing 5 of 10 replicas should be survivable: availability %d, failure %+v", res.Summary.AvailabilityPermille, res.Failure)
+	}
+
+	thin := roomy(Resilience{})
+	thin.Nodes[1].Replicas = 2 // 1 left: 400 capacity against a load of 500
+	res = mustRun(t, 1, flat(500, 40, ChaosNodeCrash), thin)
+	if res.Failure == nil {
+		t.Fatal("losing 1 of 2 replicas should drop requests")
 	}
 }
 
@@ -169,7 +178,8 @@ func TestSlowDependencyRaisesLatency(t *testing.T) {
 }
 
 func TestEventWithNothingToHitIsHarmless(t *testing.T) {
-	d := Design{Nodes: []Node{node("client", KindClient, 1), node("db", KindNoSQLDB, 1)}, Edges: []Edge{{"client", "db"}}}
+	// A queue is a candidate for none of the three events.
+	d := Design{Nodes: []Node{node("client", KindClient, 1), node("db", KindQueue, 1)}, Edges: []Edge{{"client", "db"}}}
 	res := mustRun(t, 8, flat(100, 40, ChaosCacheFlush, ChaosNodeCrash, ChaosDBFailure), d)
 	for _, ev := range res.Events {
 		if ev.TargetID != "" {
@@ -229,15 +239,15 @@ func TestCircuitBreakerProtectsCallers(t *testing.T) {
 	d := func(cb bool) Design {
 		return Design{
 			Nodes: []Node{
-				node("client", KindClient, 1), node("app", KindAppServer, 2),
-				node("nosql", KindNoSQLDB, 5), node("db", KindSQLDB, 1),
+				node("client", KindClient, 1), node("app", KindAppServer, 3),
+				node("queue", KindQueue, 5), node("db", KindSQLDB, 1),
 			},
-			Edges:      []Edge{{"client", "app"}, {"app", "nosql"}, {"app", "db"}},
+			Edges:      []Edge{{"client", "app"}, {"app", "queue"}, {"app", "db"}},
 			Resilience: Resilience{CircuitBreaker: cb},
 		}
 	}
 	sc := flat(700, 60, ChaosDBFailure)
-	// The healthy path is app -> nosql. Without the breaker, calls stuck on
+	// The healthy path is app -> queue. Without the breaker, calls stuck on
 	// the dead db eat the app's capacity and the healthy path suffers too.
 	healthyServed := func(r Result) (sum int) {
 		for _, tk := range r.Ticks {
@@ -248,7 +258,7 @@ func TestCircuitBreakerProtectsCallers(t *testing.T) {
 	off := mustRun(t, 9, sc, d(false))
 	on := mustRun(t, 9, sc, d(true))
 	if healthyServed(on) <= healthyServed(off) {
-		t.Fatalf("nosql served %d with the breaker, %d without; want more with", healthyServed(on), healthyServed(off))
+		t.Fatalf("queue served %d with the breaker, %d without; want more with", healthyServed(on), healthyServed(off))
 	}
 }
 

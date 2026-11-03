@@ -41,7 +41,10 @@ func (r Result) Fingerprint() uint64 {
 		h.str(r.Failure.Reason)
 	}
 	s := r.Summary
-	for _, v := range []int{s.Offered, s.Completed, s.Dropped, s.Retries, s.AvailabilityPermille, s.AvgLatencyMs, s.Score} {
+	for _, v := range []int{
+		s.Offered, s.Completed, s.Dropped, s.Retries, s.AvailabilityPermille, s.AvgLatencyMs, s.Score,
+		s.ReliabilityPts, s.LatencyPts, s.EfficiencyPts, s.Cost, s.Budget,
+	} {
 		h.int(v)
 	}
 	return h.state

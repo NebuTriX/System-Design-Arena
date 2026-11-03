@@ -55,15 +55,25 @@ type Design struct {
 // PeakRPS and is then jittered by up to ±JitterPct percent using the seeded
 // traffic stream. Chaos lists the events to schedule; when and where they hit
 // is derived from the seed.
+//
+// WritePct is the share of requests that are writes: caches and CDNs cannot
+// answer them, so they always reach the database. Budget caps what a design may
+// spend (see Cost); 0 means no cap.
 type Scenario struct {
 	Ticks     int
 	BaseRPS   int
 	PeakRPS   int
 	JitterPct int
+	WritePct  int
+	Budget    int
 	Chaos     []ChaosKind
 }
 
-const MaxChaosEvents = 12
+const (
+	MaxChaosEvents = 12
+	MaxWritePct    = 90
+	MaxBudget      = 10_000
+)
 
 func invalid(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, args...))
@@ -86,6 +96,10 @@ func (s Scenario) validate() error {
 		return invalid("rps out of range 0..%d", MaxRPS)
 	case s.JitterPct < 0 || s.JitterPct > 50:
 		return invalid("jitter %d out of range 0..50", s.JitterPct)
+	case s.WritePct < 0 || s.WritePct > MaxWritePct:
+		return invalid("write share %d out of range 0..%d", s.WritePct, MaxWritePct)
+	case s.Budget < 0 || s.Budget > MaxBudget:
+		return invalid("budget %d out of range 0..%d", s.Budget, MaxBudget)
 	case len(s.Chaos) > MaxChaosEvents:
 		return invalid("%d chaos events exceeds the maximum of %d", len(s.Chaos), MaxChaosEvents)
 	}
@@ -104,6 +118,8 @@ type graph struct {
 	out    [][]int
 	order  []int
 	client int
+	// balanced[i] is true when a load balancer sits directly in front of node i.
+	balanced []bool
 }
 
 func (d Design) compile() (*graph, error) {
@@ -177,5 +193,14 @@ func (d Design) compile() (*graph, error) {
 	if len(order) != n {
 		return nil, invalid("design contains a cycle")
 	}
-	return &graph{nodes: d.Nodes, out: out, order: order, client: client}, nil
+	balanced := make([]bool, n)
+	for i, nd := range d.Nodes {
+		if nd.Kind != KindLoadBalancer {
+			continue
+		}
+		for _, to := range out[i] {
+			balanced[to] = true
+		}
+	}
+	return &graph{nodes: d.Nodes, out: out, order: order, client: client, balanced: balanced}, nil
 }

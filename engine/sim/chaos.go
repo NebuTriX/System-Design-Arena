@@ -59,7 +59,7 @@ func candidates(k ChaosKind) []Kind {
 	case ChaosNodeCrash:
 		return []Kind{KindAppServer}
 	case ChaosDBFailure:
-		return []Kind{KindSQLDB}
+		return []Kind{KindSQLDB, KindNoSQLDB}
 	case ChaosCacheFlush:
 		return []Kind{KindCache}
 	case ChaosHotKey:
@@ -126,7 +126,7 @@ func schedule(seed uint64, s Scenario, g *graph, res Resilience) []plannedEvent 
 
 // nodeFx are the chaos modifiers on one node for one tick.
 type nodeFx struct {
-	lostReplicas int
+	crashed      bool // half the replicas (rounded up) are down
 	capPct       int
 	flatReplicas bool // replicas stop helping (hot key)
 	latMult      int
@@ -135,9 +135,9 @@ type nodeFx struct {
 
 // effects folds the active events for tick t into a traffic multiplier (in
 // percent) and per-node modifiers. Events are applied in plan order.
-func effects(plan []plannedEvent, t, nodes int) (int, []nodeFx) {
+func effects(plan []plannedEvent, t int, kinds []Kind) (int, []nodeFx) {
 	trafficPct := 100
-	fx := make([]nodeFx, nodes)
+	fx := make([]nodeFx, len(kinds))
 	for i := range fx {
 		fx[i] = nodeFx{capPct: 100, latMult: 1, hitScalePct: 100}
 	}
@@ -155,9 +155,15 @@ func effects(plan []plannedEvent, t, nodes int) (int, []nodeFx) {
 		f := &fx[ev.target]
 		switch ev.Kind {
 		case ChaosNodeCrash:
-			f.lostReplicas++
+			f.crashed = true
 		case ChaosDBFailure:
-			f.capPct = 0
+			// SQL loses its primary and serves nothing until failover. NoSQL
+			// has no primary: it loses half its replicas, like a crash.
+			if kinds[ev.target] == KindNoSQLDB {
+				f.crashed = true
+			} else {
+				f.capPct = 0
+			}
 		case ChaosCacheFlush:
 			// Hit rate restarts at zero and recovers linearly over the event.
 			f.hitScalePct = f.hitScalePct * (t - ev.StartTick) / ev.Duration

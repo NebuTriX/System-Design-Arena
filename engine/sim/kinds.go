@@ -42,15 +42,50 @@ type spec struct {
 	capacity  int
 	latencyMs int
 	hitPct    int
+	cost      int // budget units per replica
 }
 
 var specs = map[Kind]spec{
 	KindClient:       {behavior: source},
-	KindCDN:          {behavior: hitOrForward, capacity: 5000, latencyMs: 5, hitPct: 70},
-	KindLoadBalancer: {behavior: passThrough, capacity: 20000, latencyMs: 1},
-	KindAppServer:    {behavior: passThrough, capacity: 400, latencyMs: 20},
-	KindCache:        {behavior: hitOrForward, capacity: 8000, latencyMs: 2, hitPct: 80},
-	KindSQLDB:        {behavior: terminal, capacity: 300, latencyMs: 15},
-	KindNoSQLDB:      {behavior: terminal, capacity: 600, latencyMs: 8},
-	KindQueue:        {behavior: terminal, capacity: 1000, latencyMs: 3},
+	KindCDN:          {behavior: hitOrForward, capacity: 5000, latencyMs: 5, hitPct: 55, cost: 4},
+	KindLoadBalancer: {behavior: passThrough, capacity: 20000, latencyMs: 1, cost: 1},
+	KindAppServer:    {behavior: passThrough, capacity: 400, latencyMs: 20, cost: 2},
+	KindCache:        {behavior: hitOrForward, capacity: 8000, latencyMs: 2, hitPct: 80, cost: 3},
+	KindSQLDB:        {behavior: terminal, capacity: 300, latencyMs: 15, cost: 3},
+	KindNoSQLDB:      {behavior: terminal, capacity: 600, latencyMs: 8, cost: 4},
+	KindQueue:        {behavior: terminal, capacity: 1000, latencyMs: 3, cost: 3},
+}
+
+// Budget units each resilience setting costs.
+const (
+	costFailover       = 2
+	costRetryBackoff   = 1
+	costCircuitBreaker = 1
+)
+
+// PriceOf is the budget cost of one replica of a component.
+func PriceOf(k Kind) int { return specs[k].cost }
+
+// ResiliencePrices are the budget costs of the three resilience settings.
+func ResiliencePrices() (failover, retryBackoff, circuitBreaker int) {
+	return costFailover, costRetryBackoff, costCircuitBreaker
+}
+
+// Cost is what a design spends from the scenario budget: every replica of
+// every component plus each enabled resilience setting.
+func Cost(d Design) int {
+	total := 0
+	for _, n := range d.Nodes {
+		total += specs[n.Kind].cost * n.Replicas
+	}
+	if d.Resilience.Failover {
+		total += costFailover
+	}
+	if d.Resilience.RetryBackoff {
+		total += costRetryBackoff
+	}
+	if d.Resilience.CircuitBreaker {
+		total += costCircuitBreaker
+	}
+	return total
 }

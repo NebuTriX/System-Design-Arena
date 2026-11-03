@@ -31,17 +31,25 @@ const (
 const (
 	warnUtilPct        = 85
 	failureDropPct     = 5
-	latencyPenaltyFrom = 100
 
 	// A node that fails to serve requests also holds its callers up: callers
 	// lose stallPct percent of the capacity they spent on requests the node
 	// dropped, on the next tick. This is what makes failures cascade.
-	stallPct = 50
+	stallPct = 300
+
+	// Share of a callee's stall that also blocks its caller's own callers.
+	stallSpillPct = 60
+
+	// App replicas without a load balancer in front each add this percent of a
+	// server's capacity (the first replica adds 100).
+	unbalancedScaledPct = 70
 
 	// Circuit breaker: trips when a node drops tripPermille of its load, then
 	// sheds traffic to it for breakerOpenTicks ticks.
 	tripPermille     = 500
 	breakerOpenTicks = 3
+	breakerShedPct   = 80
+	recoverPermille  = 100 // probes overloaded below this close the breaker early
 
 	// Retry with backoff: retryPct of overload drops are re-sent retryDelay
 	// ticks later, capped at retryCapPct of that tick's new traffic. Retried
@@ -50,6 +58,11 @@ const (
 	retryDelay     = 2
 	retryCapPct    = 25
 	retryLatencyMs = 400
+
+	// Latency charged to a failed attempt: a timeout when it hit an overloaded
+	// node, almost nothing when it was failed fast.
+	timeoutMs  = 500
+	failFastMs = 10
 )
 
 // NodeTick is one node's metrics for one tick. Load = Served + Dropped.
@@ -89,8 +102,16 @@ type FailureMoment struct {
 
 // Summary aggregates a run. Offered counts new requests; Completed those that
 // were served (including after a retry); Dropped = Offered - Completed.
-// Availability is in permille (0..1000). Score is a v0 placeholder:
-// availability minus a latency penalty.
+// Availability is in permille (0..1000). Score is 0..1000 and is the sum of
+// three parts, so a review can say where points were lost:
+//
+//   - ReliabilityPts (0..700): full marks at 99.9% availability, losing 5
+//     points for every permille below that.
+//   - LatencyPts (0..200): full marks at or under 60 ms average, none at 260 ms.
+//   - EfficiencyPts (0..100): the share of the budget left unspent. Scenarios
+//     without a budget award it in full.
+//
+// Cost is what the design spent; Budget is the scenario cap (0 = none).
 type Summary struct {
 	Offered              int
 	Completed            int
@@ -99,6 +120,43 @@ type Summary struct {
 	AvailabilityPermille int
 	AvgLatencyMs         int
 	Score                int
+	ReliabilityPts       int
+	LatencyPts           int
+	EfficiencyPts        int
+	Cost                 int
+	Budget               int
+}
+
+const (
+	reliabilityMax     = 700
+	reliabilityPerMill = 5
+	reliabilityFullAt  = 999
+	latencyMax         = 200
+	latencyFullMs      = 60
+	latencyZeroMs      = 260
+	efficiencyMax      = 100
+)
+
+// score splits a run's summary into its three parts and their total.
+func (s *Summary) score() {
+	s.ReliabilityPts = max(reliabilityMax-reliabilityPerMill*max(reliabilityFullAt-s.AvailabilityPermille, 0), 0)
+	switch {
+	case s.AvgLatencyMs <= latencyFullMs:
+		s.LatencyPts = latencyMax
+	case s.AvgLatencyMs >= latencyZeroMs:
+		s.LatencyPts = 0
+	default:
+		s.LatencyPts = latencyMax * (latencyZeroMs - s.AvgLatencyMs) / (latencyZeroMs - latencyFullMs)
+	}
+	s.EfficiencyPts = efficiencyMax
+	if s.Budget > 0 {
+		s.EfficiencyPts = efficiencyMax * max(s.Budget-s.Cost, 0) / s.Budget
+	}
+	// A run that completed nothing earns nothing, whatever it cost.
+	if s.Completed == 0 {
+		s.LatencyPts, s.EfficiencyPts = 0, 0
+	}
+	s.Score = s.ReliabilityPts + s.LatencyPts + s.EfficiencyPts
 }
 
 // Result is the full structured output of a run, consumed by replays and the
@@ -160,7 +218,14 @@ func Run(seed uint64, s Scenario, d Design) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	if cost := Cost(d); s.Budget > 0 && cost > s.Budget {
+		return Result{}, invalid("design costs %d, over the budget of %d", cost, s.Budget)
+	}
 
+	kinds := make([]Kind, len(g.nodes))
+	for i, nd := range g.nodes {
+		kinds[i] = nd.Kind
+	}
 	traffic := newRNG(seed, streamTraffic)
 	plan := schedule(seed, s, g, d.Resilience)
 	res := Result{Seed: seed, Ticks: make([]Tick, 0, s.Ticks)}
@@ -170,9 +235,10 @@ func Run(seed uint64, s Scenario, d Design) (Result, error) {
 	st := &state{open: make([]int, len(g.nodes)), stall: make([]int, len(g.nodes))}
 	pending := make([]int, retryDelay) // retries scheduled; index 0 enters this tick
 	var totLat int64
+	totAttempts := 0
 
 	for t := 0; t < s.Ticks; t++ {
-		trafficPct, fx := effects(plan, t, len(g.nodes))
+		trafficPct, fx := effects(plan, t, kinds)
 		offered := s.offered(t, traffic, trafficPct)
 
 		retried := 0
@@ -183,9 +249,23 @@ func Run(seed uint64, s Scenario, d Design) (Result, error) {
 		}
 		entering := flow{count: offered + retried, lat: int64(retried) * retryLatencyMs}
 
-		out := g.step(t, entering, fx, st, d.Resilience.CircuitBreaker)
+		out := g.step(t, entering, fx, st, d.Resilience.CircuitBreaker, s.WritePct)
 		out.tick.Offered = offered
 		out.tick.Retried = retried
+
+		// Failures count towards latency: a request that hit an overloaded
+		// node waited for a timeout, while one failed fast (shed by a breaker
+		// or with nowhere to go) did not.
+		slow := out.retryable
+		fast := out.tick.Dropped - slow
+		tickLat := out.completed.lat + int64(slow)*timeoutMs + int64(fast)*failFastMs
+		attempts := out.tick.Completed + out.tick.Dropped
+		out.tick.AvgLatencyMs = 0
+		if attempts > 0 {
+			out.tick.AvgLatencyMs = int(tickLat / int64(attempts))
+		}
+		totLat += tickLat
+		totAttempts += attempts
 		res.Ticks = append(res.Ticks, out.tick)
 
 		if d.Resilience.RetryBackoff {
@@ -195,7 +275,6 @@ func Run(seed uint64, s Scenario, d Design) (Result, error) {
 
 		res.Summary.Offered += offered
 		res.Summary.Completed += out.tick.Completed
-		totLat += out.completed.lat
 
 		if res.Failure == nil && entering.count > 0 && out.tick.Dropped*100 > entering.count*failureDropPct {
 			res.Failure = &FailureMoment{Tick: t, NodeID: out.culprit.id, Reason: out.culprit.reason}
@@ -208,15 +287,11 @@ func Run(seed uint64, s Scenario, d Design) (Result, error) {
 	if sum.Offered > 0 {
 		sum.AvailabilityPermille = min(sum.Completed*1000/sum.Offered, 1000)
 	}
-	if sum.Completed > 0 {
-		sum.AvgLatencyMs = int(totLat / int64(sum.Completed))
+	if totAttempts > 0 {
+		sum.AvgLatencyMs = int(totLat / int64(totAttempts))
 	}
-	penalty := 0
-	if sum.AvgLatencyMs > latencyPenaltyFrom {
-		penalty = (sum.AvgLatencyMs - latencyPenaltyFrom) / 2
-	}
-	penalty = min(penalty, 200, sum.AvailabilityPermille)
-	sum.Score = sum.AvailabilityPermille - penalty
+	sum.Cost, sum.Budget = Cost(d), s.Budget
+	sum.score()
 	return res, nil
 }
 
@@ -251,7 +326,7 @@ type stepOut struct {
 
 // step pushes one tick of traffic through the graph and updates st for the
 // next tick. The caller fills in Tick.Offered and Tick.Retried.
-func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool) stepOut {
+func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool, writePct int) stepOut {
 	n := len(g.nodes)
 	inbound := make([]flow, n)
 	inbound[g.client] = entering
@@ -275,12 +350,22 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool)
 		if sp.behavior == source {
 			served = in
 		} else {
-			replicas := nd.Replicas - f.lostReplicas
+			replicas := nd.Replicas
+			if f.crashed {
+				replicas -= (replicas + 1) / 2
+			}
 			if f.flatReplicas && replicas > 1 {
 				replicas = 1
 			}
 			replicas = max(replicas, 0)
-			capTotal := max(sp.capacity*replicas*f.capPct/100-st.stall[i], 0)
+			// App replicas beyond the first only add part of a server's capacity
+			// unless a load balancer fronts them: without one, traffic lands
+			// unevenly and some replicas sit idle.
+			scaled := 100 * replicas
+			if nd.Kind == KindAppServer && !g.balanced[i] && replicas > 1 {
+				scaled = 100 + (replicas-1)*unbalancedScaledPct
+			}
+			capTotal := max(sp.capacity*scaled/100*f.capPct/100-st.stall[i], 0)
 			switch {
 			case capTotal > 0:
 				util = in.count * 100 / capTotal
@@ -300,7 +385,10 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool)
 			completed.add(served)
 			forward = flow{}
 		case hitOrForward:
-			hits := served.portion(served.count * (sp.hitPct * f.hitScalePct / 100) / 100)
+			// Writes cannot be answered from a cache, so only the read share
+			// of what arrives can hit.
+			hitPct := sp.hitPct * f.hitScalePct / 100 * (100 - writePct) / 100
+			hits := served.portion(served.count * hitPct / 100)
 			completed.add(hits)
 			forward = flow{count: served.count - hits.count, lat: served.lat - hits.lat}
 		}
@@ -314,9 +402,12 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool)
 				for k, part := range split(forward, len(g.out[i])) {
 					c := g.out[i][k]
 					if breaker && st.open[c] > 0 {
-						shed += part.count
-						shedBy[c] += part.count
-						continue
+						// Half-open: most traffic is failed fast, the rest probes
+						// the dependency so recovery is noticed.
+						dropped := part.count * breakerShedPct / 100
+						shed += dropped
+						shedBy[c] += dropped
+						part = part.portion(part.count - dropped)
 					}
 					inbound[c].add(part)
 					sent[i][k] = part.count
@@ -363,9 +454,14 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool)
 	}
 
 	// Carry state to the next tick.
+	// Stalls spill upstream: connections blocked on a dead dependency also
+	// hold up whoever called the caller. Reverse topological order means a
+	// node's callees are final before it is computed.
 	nextStall := make([]int, n)
-	for i := range g.nodes {
+	for oi := len(g.order) - 1; oi >= 0; oi-- {
+		i := g.order[oi]
 		for k, c := range g.out[i] {
+			nextStall[i] += nextStall[c] * stallSpillPct / 100
 			if sent[i] == nil || inbound[c].count == 0 {
 				continue
 			}
@@ -377,6 +473,9 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool)
 	if breaker {
 		for c := range g.nodes {
 			switch {
+			case st.open[c] > 0 && inbound[c].count > 0 && overloads[c]*1000/inbound[c].count < recoverPermille:
+				// The probes got through: the dependency has recovered.
+				st.open[c] = 0
 			case st.open[c] > 0:
 				st.open[c]--
 			case inbound[c].count > 0 && overloads[c]*1000/inbound[c].count >= tripPermille:

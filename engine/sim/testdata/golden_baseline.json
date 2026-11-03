@@ -1751,6 +1751,11 @@
   "Retries": 0,
   "AvailabilityPermille": 1000,
   "AvgLatencyMs": 45,
-  "Score": 1000
+  "Score": 1000,
+  "ReliabilityPts": 700,
+  "LatencyPts": 200,
+  "EfficiencyPts": 100,
+  "Cost": 11,
+  "Budget": 0
  }
 }
