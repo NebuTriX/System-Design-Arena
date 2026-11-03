@@ -50,6 +50,10 @@ go run arena/apps/api       # terminal 1
 go run arena/engine/worker  # terminal 2
 ```
 
+To call the API from a browser build (Expo web on port 8081, `apps/play` in dev), set
+`CORS_ORIGIN` to that origin, for example `$env:CORS_ORIGIN = "http://localhost:8081"`. Native apps
+do not need it.
+
 Try it (Connect speaks plain JSON over HTTP):
 
 ```powershell

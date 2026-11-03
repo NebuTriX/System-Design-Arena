@@ -185,6 +185,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The app imports the generated client through @arena/core.
+      - uses: bufbuild/buf-setup-action@v1
+      - run: pnpm gen
+      - run: pnpm --filter @arena/mobile test
       - run: pnpm --filter @arena/mobile lint
       - run: pnpm --filter @arena/mobile exec tsc --noEmit
       - run: pnpm --filter @arena/mobile exec expo-doctor

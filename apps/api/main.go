@@ -5,6 +5,7 @@
 //	ADDR             listen address, default :8080
 //	DATABASE_URL     Postgres URL; unset uses an in-memory store
 //	SQS_QUEUE_URL    SQS queue URL; unset uses an in-memory queue
+//	CORS_ORIGIN      one browser origin allowed to call the API (web dev only); unset disables CORS
 //	AWS_ENDPOINT_URL override for LocalStack, e.g. http://localhost:4566
 //
 // With SQS_QUEUE_URL unset the queue is in memory, so a worker runs inside this
@@ -77,7 +78,7 @@ func run(log *slog.Logger) error {
 	if addr == "" {
 		addr = ":8080"
 	}
-	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Addr: addr, Handler: server.CORS(os.Getenv("CORS_ORIGIN"), mux), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
