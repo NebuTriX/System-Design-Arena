@@ -106,6 +106,10 @@ describe("check", () => {
     expect(check(simple())).toEqual([]);
   });
 
+  it("only says no database is reachable for an empty design", () => {
+    expect(check(newGraph())).toEqual([{ code: "no_store" }]);
+  });
+
   it("flags nodes nothing leads to", () => {
     const g = must(addNode(simple(), ComponentKind.CACHE));
     expect(check(g)).toContainEqual({ code: "unreachable", nodeId: "cache" });

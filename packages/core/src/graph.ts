@@ -176,7 +176,8 @@ export function check(g: Graph): Issue[] {
   for (const n of g.nodes) {
     if (n.id !== CLIENT_ID && !reaches(g.edges, CLIENT_ID, n.id)) continue;
     const out = g.edges.filter((e) => e.from === n.id).map((e) => kind.get(e.to));
-    if (out.length === 0 && !TERMINAL.has(n.kind)) issues.push({ code: "dead_end", nodeId: n.id });
+    // An empty design's client has nothing to send to yet; no_store already says so.
+    if (out.length === 0 && n.id !== CLIENT_ID && !TERMINAL.has(n.kind)) issues.push({ code: "dead_end", nodeId: n.id });
     if (out.length > 0 && out.every((k) => k === ComponentKind.QUEUE)) issues.push({ code: "queue_only", nodeId: n.id });
   }
   if (!storeReachable) issues.push({ code: "no_store" });

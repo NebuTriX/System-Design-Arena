@@ -29,6 +29,14 @@ const (
 	quickBuildBudget = 22
 )
 
+const (
+	blitzTicks  = 120
+	blitzBase   = 400
+	blitzPeak   = 1600
+	blitzWrites = 40
+	blitzBudget = 30
+)
+
 // ForFormat returns the scenario for a format. Both players in a match get the
 // same one, because it depends only on the format and the match seed.
 func ForFormat(f arenav1.Format, seed uint64) (*arenav1.Scenario, error) {
@@ -38,8 +46,10 @@ func ForFormat(f arenav1.Format, seed uint64) (*arenav1.Scenario, error) {
 		s.WritePct, s.Budget = quickBuildWrites, quickBuildBudget
 		return s, nil
 	case arenav1.Format_FORMAT_BLITZ:
-		s := build(120, 400, 1600, 3, seed)
-		s.WritePct = quickBuildWrites
+		// Writes are heavy and the budget is tight enough that a queue, a fork or a
+		// second database is a real decision. Not balanced yet: see TestShapeSweep.
+		s := build(blitzTicks, blitzBase, blitzPeak, 3, seed)
+		s.WritePct, s.Budget = blitzWrites, blitzBudget
 		return s, nil
 	}
 	return nil, fmt.Errorf("no scenario for format %v", f)
