@@ -15,6 +15,7 @@ jobs:
     outputs:
       engine: ${{ steps.f.outputs.engine }}
       api: ${{ steps.f.outputs.api }}
+      packages: ${{ steps.f.outputs.packages }}
       site: ${{ steps.f.outputs.site }}
       play: ${{ steps.f.outputs.play }}
       mobile: ${{ steps.f.outputs.mobile }}
@@ -35,6 +36,11 @@ jobs:
               - 'engine/worker/**'
               - 'proto/**'
               - 'go.work'
+            packages:
+              - 'packages/**'
+              - 'proto/**'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
             site:
               - 'apps/site/**'
               - 'packages/**'
@@ -117,6 +123,26 @@ jobs:
       - run: go test arena/apps/api/... arena/engine/worker/...
       - run: go build arena/apps/api arena/engine/worker
 
+  packages:
+    needs: changes
+    if: needs.changes.outputs.packages == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # @arena/core and @arena/replay import the generated client, which is not committed.
+      - uses: bufbuild/buf-setup-action@v1
+      - run: pnpm gen
+      # tokens.css must match tokens.json.
+      - run: pnpm --filter @arena/config check
+      - run: pnpm --filter "./packages/*" test
+      - run: pnpm --filter "./packages/*" exec tsc --noEmit
+
   site:
     needs: changes
     if: needs.changes.outputs.site == 'true'
@@ -192,7 +218,7 @@ jobs:
   # Single required check for branch protection.
   ci-ok:
     if: always()
-    needs: [engine, api, site, play, mobile, infra, proto]
+    needs: [engine, api, packages, site, play, mobile, infra, proto]
     runs-on: ubuntu-latest
     steps:
       - run: |
