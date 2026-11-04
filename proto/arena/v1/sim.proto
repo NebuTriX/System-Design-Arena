@@ -40,10 +40,19 @@ enum FailureReason {
   FAILURE_REASON_DEAD_END = 2;
 }
 
+// Where a part sits on the builder canvas, in canvas units. Layout only: the
+// simulator ignores it.
+message Position {
+  int32 x = 1;
+  int32 y = 2;
+}
+
 message Node {
   string id = 1;
   ComponentKind kind = 2;
   int32 replicas = 3;
+  // Unset when the player never placed the part; clients lay it out themselves.
+  Position position = 4;
 }
 
 message Edge {
@@ -76,11 +85,18 @@ message Scenario {
   int32 budget = 7;
 }
 
-// What each part costs against Scenario.budget. The server is the only place
-// these numbers live; clients use them to show the cost while building.
+// What each part costs against Scenario.budget, and how it performs. The server
+// is the only place these numbers live; clients use them to show cost and
+// capacity while building.
 message ComponentPrice {
   ComponentKind kind = 1;
   int32 per_replica = 2;
+  // Requests per tick one replica can serve.
+  int32 capacity = 3;
+  // Latency one replica adds at low load, in ms.
+  int32 latency_ms = 4;
+  // Share of reads answered here (caches and CDNs), in percent.
+  int32 hit_pct = 5;
 }
 
 message Prices {
@@ -109,6 +125,13 @@ message NodeTick {
   Health health = 6;
 }
 
+// Traffic on one edge for one tick. sent reached the edge's target; shed was
+// failed fast by an open circuit breaker on the way.
+message LinkTick {
+  int32 sent = 1;
+  int32 shed = 2;
+}
+
 message Tick {
   int32 t = 1;
   int32 offered = 2;
@@ -117,6 +140,8 @@ message Tick {
   int32 dropped = 5;
   int32 avg_latency_ms = 6;
   repeated NodeTick nodes = 7;
+  // One per design edge, in the design's edge order.
+  repeated LinkTick links = 8;
 }
 
 message FailureMoment {
