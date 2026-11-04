@@ -1,0 +1,11 @@
+{
+  "id": "chat",
+  "title": "Chat messages",
+  "brief": "A messaging app at peak hour. Traffic climbs fast and stays high. Most requests send a message; fewer load history. Messages must not be lost, even when the back end stumbles.",
+  "tier": "medium",
+  "slug": "whatsapp",
+  "traffic": { "shape": "plateau", "ticks": 120, "base_rps": 300, "peak_rps": 1200, "jitter_pct": 8, "write_pct": 65 },
+  "budget": 30,
+  "chaos": { "pool": ["slow_dependency", "db_primary_failure", "node_crash", "traffic_spike"], "count": 2 },
+  "notes": "Write-heavy: this is where a queue earns its place, taking the sends off the database. Reads still need a database path. Caching the history helps a little but is not the answer."
+}

@@ -1,0 +1,11 @@
+{
+  "id": "video-catalog",
+  "title": "Video catalogue",
+  "brief": "A streaming service's browse page through a busy evening. Traffic rises to a peak halfway through and falls away. Nearly every request reads thumbnails and titles; very few write.",
+  "tier": "easy",
+  "slug": "netflix",
+  "traffic": { "shape": "wave", "ticks": 120, "base_rps": 400, "peak_rps": 1800, "jitter_pct": 8, "write_pct": 5 },
+  "budget": 28,
+  "chaos": { "pool": ["cache_flush", "hot_key", "traffic_spike", "node_crash"], "count": 2 },
+  "notes": "A read-heavy warm-up for Blitz. The edge does the work: a CDN, then a cache. A queue here is wasted money; the skill is in not overbuilding and keeping the cache's fallback alive."
+}
