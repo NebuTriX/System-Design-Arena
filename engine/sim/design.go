@@ -114,8 +114,11 @@ func (s Scenario) validate() error {
 // graph is a validated, indexed design. order is a topological order that is
 // stable for a given Design (Kahn's algorithm, ties broken by node order).
 type graph struct {
-	nodes  []Node
-	out    [][]int
+	nodes []Node
+	out   [][]int
+	// edgeOf[i][k] is the index in Design.Edges of node i's k-th outgoing edge.
+	edgeOf [][]int
+	nEdges int
 	order  []int
 	client int
 	// balanced[i] is true when a load balancer sits directly in front of node i.
@@ -156,9 +159,10 @@ func (d Design) compile() (*graph, error) {
 	}
 
 	out := make([][]int, n)
+	edgeOf := make([][]int, n)
 	indeg := make([]int, n)
 	seen := make(map[Edge]bool, len(d.Edges))
-	for _, e := range d.Edges {
+	for ei, e := range d.Edges {
 		from, okF := index[e.From]
 		to, okT := index[e.To]
 		switch {
@@ -173,6 +177,7 @@ func (d Design) compile() (*graph, error) {
 		}
 		seen[e] = true
 		out[from] = append(out[from], to)
+		edgeOf[from] = append(edgeOf[from], ei)
 		indeg[to]++
 	}
 
@@ -202,5 +207,8 @@ func (d Design) compile() (*graph, error) {
 			balanced[to] = true
 		}
 	}
-	return &graph{nodes: d.Nodes, out: out, order: order, client: client, balanced: balanced}, nil
+	return &graph{
+		nodes: d.Nodes, out: out, edgeOf: edgeOf, nEdges: len(d.Edges),
+		order: order, client: client, balanced: balanced,
+	}, nil
 }
