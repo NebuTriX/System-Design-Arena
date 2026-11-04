@@ -28,7 +28,7 @@ import {
   type SimResult,
 } from '@arena/core';
 import { activeEvents, buildReplay, dropSeries, frameAt, peakLinkLoad } from '@arena/replay';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -239,6 +239,7 @@ export default function Builder() {
 
   return (
     <Screen>
+      <Stack.Screen options={{ title: match?.scenarioInfo?.title ? `Blitz · ${match.scenarioInfo.title}` : 'Blitz' }} />
       <View
         ref={root}
         collapsable={false}
@@ -265,7 +266,7 @@ export default function Builder() {
             <StripButton label="⚙ System" a11y="System settings: failover, retries, circuit breaker" onPress={() => setSheet({ kind: 'system' })} />
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-            <StripButton label="ⓘ Match" a11y="About this match" onPress={() => setSheet({ kind: 'match' })} />
+            <StripButton label={`ⓘ ${match?.scenarioInfo?.title || 'Match'}`} a11y="About this match" onPress={() => setSheet({ kind: 'match' })} />
             {sc?.chaos.map((c) => (
               <View key={c} className={`flex-row items-center rounded-full border px-3 py-1 ${active.some((e) => e.kind === c) ? 'border-warn bg-surface-2' : 'border-border'}`}>
                 <Text className="font-sans-medium text-xs text-warn">⚡ {chaosLabel[c] ?? 'Chaos'}</Text>
@@ -371,7 +372,7 @@ export default function Builder() {
           {sheet?.kind === 'match' && (
             <View className="absolute bottom-0 left-0 right-0 p-3">
               <Pressable accessibilityRole="button" accessibilityLabel="Close match details" onPress={() => setSheet(undefined)}>
-                <MatchBrief scenario={sc} failed={!!error} />
+                <MatchBrief scenario={sc} info={match?.scenarioInfo} failed={!!error} />
               </Pressable>
             </View>
           )}

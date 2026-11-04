@@ -8,4 +8,6 @@ export {
   kindBlurb,
   kindLabel,
   kindShort,
+  shapeLabel,
+  tierLabel,
 } from '@arena/core';
