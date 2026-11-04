@@ -10,10 +10,17 @@ import { ComponentKind, DesignSchema, type Design, type Prices } from "./gen/are
 export const MAX_NODES = 64;
 export const MAX_REPLICAS = 10;
 
+export interface Point {
+  x: number;
+  y: number;
+}
+
 export interface GraphNode {
   id: string;
   kind: ComponentKind;
   replicas: number;
+  /** Top-left corner on the builder canvas. Layout only; the simulator ignores it. Unset until placed (see canvas.ts `place`). */
+  pos?: Point;
 }
 
 export interface GraphEdge {
@@ -61,14 +68,27 @@ export function nextId(g: Graph, kind: ComponentKind): string {
   for (let i = 2; ; i++) if (!taken.has(`${slug}${i}`)) return `${slug}${i}`;
 }
 
-export type EditError = "client" | "too_many" | "unknown" | "self" | "into_client" | "duplicate" | "cycle";
+export type EditError = "client" | "too_many" | "unknown" | "self" | "into_client" | "from_store" | "duplicate" | "cycle";
 export type Edit = { ok: true; graph: Graph; id?: string } | { ok: false; error: EditError };
 
-export function addNode(g: Graph, kind: ComponentKind): Edit {
+const STORES = new Set<ComponentKind>([ComponentKind.SQL_DB, ComponentKind.NOSQL_DB, ComponentKind.QUEUE]);
+
+/** Databases and queues finish every request they take, so nothing ever leaves them. */
+export function hasOutput(kind: ComponentKind): boolean {
+  return !STORES.has(kind);
+}
+
+/** Only the client has no input. */
+export function hasInput(kind: ComponentKind): boolean {
+  return kind !== ComponentKind.CLIENT;
+}
+
+export function addNode(g: Graph, kind: ComponentKind, pos?: Point): Edit {
   if (kind === ComponentKind.CLIENT || kind === ComponentKind.UNSPECIFIED) return { ok: false, error: "client" };
   if (g.nodes.length >= MAX_NODES) return { ok: false, error: "too_many" };
   const id = nextId(g, kind);
-  return { ok: true, id, graph: { ...g, nodes: [...g.nodes, { id, kind, replicas: 1 }] } };
+  const node: GraphNode = pos ? { id, kind, replicas: 1, pos } : { id, kind, replicas: 1 };
+  return { ok: true, id, graph: { ...g, nodes: [...g.nodes, node] } };
 }
 
 export function removeNode(g: Graph, id: string): Edit {
@@ -97,14 +117,25 @@ function reaches(edges: GraphEdge[], from: string, target: string): boolean {
   return false;
 }
 
-/** Adds an edge, refusing what the engine would reject: unknown nodes, self loops, edges into the client, duplicates and cycles. */
+/**
+ * Why an edge from -> to cannot be added, or undefined when it can: what the engine would reject (unknown nodes, self
+ * loops, edges into the client, duplicates, cycles), plus edges out of a database or queue, which would carry nothing.
+ */
+export function linkError(g: Graph, from: string, to: string): EditError | undefined {
+  const a = g.nodes.find((n) => n.id === from);
+  const b = g.nodes.find((n) => n.id === to);
+  if (!a || !b) return "unknown";
+  if (from === to) return "self";
+  if (!hasInput(b.kind)) return "into_client";
+  if (!hasOutput(a.kind)) return "from_store";
+  if (g.edges.some((e) => e.from === from && e.to === to)) return "duplicate";
+  if (reaches(g.edges, to, from)) return "cycle";
+  return undefined;
+}
+
 export function connect(g: Graph, from: string, to: string): Edit {
-  const known = (id: string) => g.nodes.some((n) => n.id === id);
-  if (!known(from) || !known(to)) return { ok: false, error: "unknown" };
-  if (from === to) return { ok: false, error: "self" };
-  if (to === CLIENT_ID) return { ok: false, error: "into_client" };
-  if (g.edges.some((e) => e.from === from && e.to === to)) return { ok: false, error: "duplicate" };
-  if (reaches(g.edges, to, from)) return { ok: false, error: "cycle" };
+  const error = linkError(g, from, to);
+  if (error) return { ok: false, error };
   return { ok: true, graph: { ...g, edges: [...g.edges, { from, to }] } };
 }
 
@@ -134,7 +165,12 @@ export function graphCost(g: Graph, prices: Prices | undefined): number {
 
 export function toDesign(g: Graph): Design {
   return create(DesignSchema, {
-    nodes: g.nodes.map((n) => ({ id: n.id, kind: n.kind, replicas: n.replicas })),
+    nodes: g.nodes.map((n) => ({
+      id: n.id,
+      kind: n.kind,
+      replicas: n.replicas,
+      position: n.pos ? { x: Math.round(n.pos.x), y: Math.round(n.pos.y) } : undefined,
+    })),
     edges: g.edges.map((e) => ({ from: e.from, to: e.to })),
     resilience: { ...g.resilience },
   });
@@ -142,7 +178,11 @@ export function toDesign(g: Graph): Design {
 
 export function fromDesign(d: Design): Graph {
   return {
-    nodes: d.nodes.map((n) => ({ id: n.id, kind: n.kind, replicas: n.replicas })),
+    nodes: d.nodes.map((n) => {
+      const node: GraphNode = { id: n.id, kind: n.kind, replicas: n.replicas };
+      if (n.position) node.pos = { x: n.position.x, y: n.position.y };
+      return node;
+    }),
     edges: d.edges.map((e) => ({ from: e.from, to: e.to })),
     resilience: {
       failover: d.resilience?.failover ?? false,

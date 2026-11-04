@@ -66,8 +66,13 @@ describe("editing", () => {
     expect(connect(g, "app", "app")).toEqual({ ok: false, error: "self" });
     expect(connect(g, "sql", CLIENT_ID)).toEqual({ ok: false, error: "into_client" });
     expect(connect(g, "app", "sql")).toEqual({ ok: false, error: "duplicate" });
-    expect(connect(g, "sql", "app")).toEqual({ ok: false, error: "cycle" });
+    const looped = must(connect(must(addNode(g, ComponentKind.CACHE)), "app", "cache"));
+    expect(connect(looped, "cache", "app")).toEqual({ ok: false, error: "cycle" });
     expect(connect(g, "app", "ghost")).toEqual({ ok: false, error: "unknown" });
+  });
+
+  it("refuses edges out of a database or queue, which would carry nothing", () => {
+    expect(connect(simple(), "sql", "app")).toEqual({ ok: false, error: "from_store" });
   });
 
   it("removes a node together with its edges, but never the client", () => {
