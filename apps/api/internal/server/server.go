@@ -78,13 +78,16 @@ func randomSeed() uint64 {
 
 func (s *Server) CreateMatch(ctx context.Context, req *connect.Request[arenav1.CreateMatchRequest]) (*connect.Response[arenav1.CreateMatchResponse], error) {
 	seed := randomSeed()
-	scenario, err := scenarios.ForFormat(req.Msg.GetFormat(), seed)
-	if err != nil {
+	scenario, info, err := scenarios.Pick(req.Msg.GetFormat(), req.Msg.GetScenarioId(), seed)
+	switch {
+	case errors.Is(err, scenarios.ErrUnknown):
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	case err != nil:
+		return nil, s.internal(err)
 	}
 	match := &arenav1.Match{
 		Id: s.NewID("mch"), Format: req.Msg.GetFormat(), Seed: seed, Scenario: scenario,
-		Prices: simconv.PricesToProto(),
+		Prices: simconv.PricesToProto(), ScenarioInfo: info,
 	}
 	if err := s.Store.CreateMatch(ctx, match); err != nil {
 		return nil, s.internal(err)
@@ -97,6 +100,8 @@ func (s *Server) GetMatch(ctx context.Context, req *connect.Request[arenav1.GetM
 	if err != nil {
 		return nil, s.storeErr(err)
 	}
+	// Prices are server constants, so stores do not keep them.
+	match.Prices = simconv.PricesToProto()
 	return connect.NewResponse(&arenav1.GetMatchResponse{Match: match}), nil
 }
 

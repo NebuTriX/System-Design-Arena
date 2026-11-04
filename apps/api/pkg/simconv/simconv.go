@@ -81,6 +81,11 @@ func ScenarioFromProto(s *arenav1.Scenario) (sim.Scenario, error) {
 		WritePct:  int(s.GetWritePct()),
 		Budget:    int(s.GetBudget()),
 	}
+	shape, ok := shapeFromProto(s.GetShape())
+	if !ok {
+		return sim.Scenario{}, invalid("unknown traffic shape %v", s.GetShape())
+	}
+	out.Shape = shape
 	for _, c := range s.GetChaos() {
 		k, ok := chaosFromProto(c)
 		if !ok {
@@ -100,11 +105,44 @@ func ScenarioToProto(s sim.Scenario) *arenav1.Scenario {
 		JitterPct: int32(s.JitterPct),
 		WritePct:  int32(s.WritePct),
 		Budget:    int32(s.Budget),
+		Shape:     shapeToProto(s.Shape),
 	}
 	for _, c := range s.Chaos {
 		out.Chaos = append(out.Chaos, chaosToProto(c))
 	}
 	return out
+}
+
+var shapes = []struct {
+	wire arenav1.TrafficShape
+	sim  sim.Shape
+}{
+	{arenav1.TrafficShape_TRAFFIC_SHAPE_RAMP, sim.ShapeRamp},
+	{arenav1.TrafficShape_TRAFFIC_SHAPE_WAVE, sim.ShapeWave},
+	{arenav1.TrafficShape_TRAFFIC_SHAPE_BURST, sim.ShapeBurst},
+	{arenav1.TrafficShape_TRAFFIC_SHAPE_PLATEAU, sim.ShapePlateau},
+}
+
+// Unspecified reads as a ramp: scenarios stored before shapes existed ramped.
+func shapeFromProto(s arenav1.TrafficShape) (sim.Shape, bool) {
+	if s == arenav1.TrafficShape_TRAFFIC_SHAPE_UNSPECIFIED {
+		return sim.ShapeRamp, true
+	}
+	for _, m := range shapes {
+		if m.wire == s {
+			return m.sim, true
+		}
+	}
+	return "", false
+}
+
+func shapeToProto(s sim.Shape) arenav1.TrafficShape {
+	for _, m := range shapes {
+		if m.sim == s {
+			return m.wire
+		}
+	}
+	return arenav1.TrafficShape_TRAFFIC_SHAPE_UNSPECIFIED
 }
 
 // ResultToProto converts a simulator result to its wire form, including the

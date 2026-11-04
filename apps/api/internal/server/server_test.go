@@ -125,6 +125,49 @@ func TestCreateMatch(t *testing.T) {
 	if _, err := e.match.CreateMatch(context.Background(), connect.NewRequest(&arenav1.CreateMatchRequest{})); code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("unspecified format: code %v, want InvalidArgument", code(err))
 	}
+	if m.GetScenarioInfo().GetTitle() == "" {
+		t.Fatalf("match has no scenario info: %v", m)
+	}
+}
+
+func TestCreateMatchForAScenario(t *testing.T) {
+	e := newEnv(t)
+	res, err := e.match.CreateMatch(context.Background(), connect.NewRequest(&arenav1.CreateMatchRequest{
+		Format: arenav1.Format_FORMAT_BLITZ, ScenarioId: "chat",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res.Msg.GetMatch().GetScenarioInfo().GetId(); got != "chat" {
+		t.Fatalf("scenario %q, want chat", got)
+	}
+	// A Quick Build scenario cannot be played as Blitz.
+	_, err = e.match.CreateMatch(context.Background(), connect.NewRequest(&arenav1.CreateMatchRequest{
+		Format: arenav1.Format_FORMAT_BLITZ, ScenarioId: "ledger",
+	}))
+	if code(err) != connect.CodeInvalidArgument {
+		t.Fatalf("wrong-format scenario: code %v, want InvalidArgument", code(err))
+	}
+}
+
+// Stores do not keep prices; GetMatch must still return them.
+func TestGetMatchCarriesPrices(t *testing.T) {
+	e := newEnv(t)
+	m := e.createMatch(t)
+	stored, _ := e.store.GetMatch(context.Background(), m.GetId())
+	stored.Prices = nil
+	bare := proto.Clone(stored).(*arenav1.Match)
+	bare.Id = "mch_without_prices"
+	if err := e.store.CreateMatch(context.Background(), bare); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.match.GetMatch(context.Background(), connect.NewRequest(&arenav1.GetMatchRequest{Id: bare.GetId()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Msg.GetMatch().GetPrices().GetComponents()) == 0 {
+		t.Fatal("GetMatch returned no prices")
+	}
 }
 
 // The ranked path end to end: submit, worker runs it, and the stored result is
