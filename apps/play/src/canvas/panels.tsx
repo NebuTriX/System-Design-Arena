@@ -16,16 +16,20 @@ import {
   nodeCapacity,
   nodeName,
   partSpec,
+  shapeLabel,
+  tierLabel,
   type Graph,
   type GraphNode,
   type GraphResilience,
   type Prices,
   type Scenario,
+  type ScenarioInfo,
 } from '@arena/core';
 import type { ReplayLinkState, ReplayNodeState } from '@arena/replay';
 import type { ReactNode } from 'react';
 
 import { PartIcon } from '@/components/part-icon';
+import { TrafficChart } from '@/components/traffic-chart';
 import { Button, Num, Stat, Stepper, Toggle } from '@/components/ui';
 
 function Panel({ title, icon, onClose, children }: { title: string; icon?: ReactNode; onClose?: () => void; children: ReactNode }) {
@@ -187,15 +191,27 @@ export function SystemPanel({ resilience, prices, onToggle, onClose }: { resilie
   );
 }
 
-export function MatchPanel({ scenario }: { scenario?: Scenario }) {
+export function MatchPanel({ scenario, info }: { scenario?: Scenario; info?: ScenarioInfo }) {
   return (
-    <Panel title="This match">
+    <Panel title={info?.title || 'This match'}>
+      {info && (
+        <>
+          {tierLabel[info.tier] && (
+            <span className="self-start rounded-full border border-border px-2 py-0.5 text-xs text-text-muted">{tierLabel[info.tier]}</span>
+          )}
+          <p className="text-sm leading-relaxed text-text">{info.brief}</p>
+        </>
+      )}
       {scenario ? (
         <>
-          <p className={muted}>
-            <Num className="text-text">{scenario.baseRps}</Num> → <Num className="text-text">{scenario.peakRps}</Num> requests/s over{' '}
-            <Num className="text-text">{scenario.ticks}</Num> ticks, <Num className="text-text">{scenario.writePct}%</Num> writes
-          </p>
+          <div className="rounded-lg bg-surface-2 p-3">
+            <div className="text-sm font-semibold">{shapeLabel[scenario.shape]}</div>
+            <TrafficChart scenario={scenario} className="my-2" />
+            <p className={muted}>
+              <Num className="text-text">{scenario.baseRps}</Num> → <Num className="text-text">{scenario.peakRps}</Num> requests/s over{' '}
+              <Num className="text-text">{scenario.ticks}</Num> ticks, <Num className="text-text">{scenario.writePct}%</Num> writes
+            </p>
+          </div>
           {scenario.chaos.map((c) => (
             <div key={c} className="rounded-lg bg-surface-2 p-3">
               <div className="text-sm font-semibold text-warn">⚡ {chaosLabel[c] ?? 'Chaos'}</div>

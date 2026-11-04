@@ -241,7 +241,9 @@ export function BlitzPage({ id }: { id: string }) {
         <Link to="/" className="text-sm text-text-muted hover:text-text">
           ← Arena
         </Link>
-        <h1 className="text-base font-semibold">Blitz</h1>
+        <h1 className="text-base font-semibold">
+          Blitz{match?.scenarioInfo?.title && <span className="font-normal text-text-muted"> · {match.scenarioInfo.title}</span>}
+        </h1>
         <div className="flex w-48 flex-col gap-1">
           <div className="flex items-baseline justify-between text-xs text-text-muted">
             <span>Budget</span>
@@ -369,7 +371,7 @@ export function BlitzPage({ id }: { id: string }) {
               onClose={() => setSel(undefined)}
             />
           ) : (
-            <MatchPanel scenario={sc} />
+            <MatchPanel scenario={sc} info={match?.scenarioInfo} />
           )}
         </aside>
       </div>
