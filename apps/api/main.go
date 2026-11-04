@@ -5,7 +5,7 @@
 //	ADDR             listen address, default :8080
 //	DATABASE_URL     Postgres URL; unset uses an in-memory store
 //	SQS_QUEUE_URL    SQS queue URL; unset uses an in-memory queue
-//	CORS_ORIGIN      one browser origin allowed to call the API (web dev only); unset disables CORS
+//	CORS_ORIGIN      browser origins allowed to call the API, comma-separated (web dev only); unset disables CORS
 //	AWS_ENDPOINT_URL override for LocalStack, e.g. http://localhost:4566
 //
 // With SQS_QUEUE_URL unset the queue is in memory, so a worker runs inside this

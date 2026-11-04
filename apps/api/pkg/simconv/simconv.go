@@ -159,6 +159,10 @@ func ResultToProto(r sim.Result, s sim.Scenario, d sim.Design) *arenav1.SimResul
 				Health:  healthToProto(n.Health),
 			})
 		}
+		tick.Links = make([]*arenav1.LinkTick, 0, len(t.Links))
+		for _, l := range t.Links {
+			tick.Links = append(tick.Links, &arenav1.LinkTick{Sent: int32(l.Sent), Shed: int32(l.Shed)})
+		}
 		out.Ticks = append(out.Ticks, tick)
 	}
 	if f := r.Failure; f != nil {
@@ -172,7 +176,11 @@ func ResultToProto(r sim.Result, s sim.Scenario, d sim.Design) *arenav1.SimResul
 func PricesToProto() *arenav1.Prices {
 	out := &arenav1.Prices{}
 	for _, e := range kinds {
-		out.Components = append(out.Components, &arenav1.ComponentPrice{Kind: e.wire, PerReplica: int32(sim.PriceOf(e.sim))})
+		capacity, latency, hit := sim.SpecOf(e.sim)
+		out.Components = append(out.Components, &arenav1.ComponentPrice{
+			Kind: e.wire, PerReplica: int32(sim.PriceOf(e.sim)),
+			Capacity: int32(capacity), LatencyMs: int32(latency), HitPct: int32(hit),
+		})
 	}
 	f, r, b := sim.ResiliencePrices()
 	out.Failover, out.RetryBackoff, out.CircuitBreaker = int32(f), int32(r), int32(b)
