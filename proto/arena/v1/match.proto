@@ -11,6 +11,25 @@ enum Format {
   FORMAT_QUICK_BUILD = 2;
 }
 
+enum Tier {
+  TIER_UNSPECIFIED = 0;
+  TIER_EASY = 1;
+  TIER_MEDIUM = 2;
+  TIER_HARD = 3;
+}
+
+// What a player reads about the scenario a match plays (content/). Display
+// only: the simulator runs Match.scenario.
+message ScenarioInfo {
+  string id = 1;
+  string title = 2;
+  // A paragraph to read before building.
+  string brief = 3;
+  Tier tier = 4;
+  // Public page slug, when the scenario maps to a well-known problem.
+  string slug = 5;
+}
+
 message Match {
   string id = 1;
   Format format = 2;
@@ -19,6 +38,7 @@ message Match {
   Scenario scenario = 4;
   // What parts cost, for showing the budget while building.
   Prices prices = 5;
+  ScenarioInfo scenario_info = 6;
 }
 
 enum SubmissionStatus {
@@ -44,6 +64,9 @@ message Submission {
 
 message CreateMatchRequest {
   Format format = 1;
+  // Plays this scenario of the format instead of one picked from the seed.
+  // Empty for a normal match.
+  string scenario_id = 2;
 }
 
 message CreateMatchResponse {
@@ -87,8 +110,9 @@ message PreviewResponse {
 }
 
 service MatchService {
-  // Creates a match with a fresh seed and the built-in scenario for the format.
-  // Stand-in for matchmaking and content, which come later.
+  // Creates a match with a fresh seed and a scenario of the format from
+  // content/, picked from the seed unless the request names one. Stand-in for
+  // matchmaking, which comes later.
   rpc CreateMatch(CreateMatchRequest) returns (CreateMatchResponse);
   rpc GetMatch(GetMatchRequest) returns (GetMatchResponse);
   // Queues the design for a ranked simulation on a worker.
