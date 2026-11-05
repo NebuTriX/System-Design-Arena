@@ -11,6 +11,7 @@ import (
 
 	arenav1 "arena/apps/api/gen/arena/v1"
 	"arena/apps/api/pkg/queue"
+	"arena/apps/api/pkg/rating"
 	"arena/apps/api/pkg/simconv"
 	"arena/apps/api/pkg/store"
 	"arena/engine/sim"
@@ -30,7 +31,7 @@ func Process(ctx context.Context, st store.Store, submissionID string) error {
 		}
 		return err
 	}
-	result, err := simulate(ctx, st, submissionID)
+	c, err := simulate(ctx, st, submissionID)
 	if err != nil {
 		if errors.Is(err, sim.ErrInvalid) || errors.Is(err, store.ErrNotFound) {
 			return st.Fail(ctx, submissionID, err.Error())
@@ -39,31 +40,91 @@ func Process(ctx context.Context, st store.Store, submissionID string) error {
 		// stale SIMULATING rows is still to be built.
 		return err
 	}
-	return st.Complete(ctx, submissionID, result)
+	if err := st.Complete(ctx, submissionID, c); errors.Is(err, store.ErrConflict) {
+		return nil // another delivery got there first
+	} else if err != nil {
+		return err
+	}
+	return nil
 }
 
-func simulate(ctx context.Context, st store.Store, submissionID string) (*arenav1.SimResult, error) {
+// simulate runs the player's design and, when the match has an opponent, the
+// ghost's design on the same seed and scenario, and decides the showdown.
+func simulate(ctx context.Context, st store.Store, submissionID string) (store.Completion, error) {
 	sub, err := st.GetSubmission(ctx, submissionID)
 	if err != nil {
-		return nil, err
+		return store.Completion{}, err
 	}
 	match, err := st.GetMatch(ctx, sub.GetMatchId())
 	if err != nil {
-		return nil, err
-	}
-	design, err := simconv.DesignFromProto(sub.GetDesign())
-	if err != nil {
-		return nil, err
+		return store.Completion{}, err
 	}
 	scenario, err := simconv.ScenarioFromProto(match.GetScenario())
 	if err != nil {
+		return store.Completion{}, err
+	}
+	result, err := run(match.GetSeed(), scenario, sub.GetDesign())
+	if err != nil {
+		return store.Completion{}, err
+	}
+	c := store.Completion{Result: result}
+	opp := match.GetOpponent()
+	if opp == nil {
+		return c, nil
+	}
+	ghost, err := st.GetGhost(ctx, opp.GetGhostId())
+	if err != nil {
+		return store.Completion{}, err
+	}
+	ghostResult, err := run(match.GetSeed(), scenario, ghost.Design)
+	if err != nil {
+		return store.Completion{}, err
+	}
+	score := rating.Score(int(result.GetSummary().GetScore()), int(ghostResult.GetSummary().GetScore()))
+	c.Showdown = &arenav1.Showdown{
+		Opponent: opp, OpponentDesign: ghost.Design, OpponentResult: ghostResult, Outcome: outcomeOf(score),
+	}
+	if sub.GetUnrated() == arenav1.Unrated_UNRATED_UNSPECIFIED {
+		c.Rated = &store.Rated{
+			PlayerID: sub.GetPlayerId(), Format: match.GetFormat(), OpponentRating: int(opp.GetRating()), Score: score,
+			Ghost: store.Ghost{
+				ID: "gst_" + sub.GetId(), Format: match.GetFormat(), ScenarioID: match.GetScenarioInfo().GetId(),
+				Name: GhostName(sub.GetPlayerId()), PlayerID: sub.GetPlayerId(), Design: sub.GetDesign(),
+			},
+		}
+	}
+	return c, nil
+}
+
+func run(seed uint64, scenario sim.Scenario, d *arenav1.Design) (*arenav1.SimResult, error) {
+	design, err := simconv.DesignFromProto(d)
+	if err != nil {
 		return nil, err
 	}
-	res, err := sim.Run(match.GetSeed(), scenario, design)
+	res, err := sim.Run(seed, scenario, design)
 	if err != nil {
 		return nil, err
 	}
 	return simconv.ResultToProto(res, scenario, design), nil
+}
+
+func outcomeOf(score float64) arenav1.Outcome {
+	switch score {
+	case 1:
+		return arenav1.Outcome_OUTCOME_WIN
+	case 0:
+		return arenav1.Outcome_OUTCOME_LOSS
+	}
+	return arenav1.Outcome_OUTCOME_DRAW
+}
+
+// GhostName is how a player's ghost is shown to others until profiles exist.
+func GhostName(playerID string) string {
+	tail := playerID
+	if len(tail) > 4 {
+		tail = tail[len(tail)-4:]
+	}
+	return "Player " + tail
 }
 
 // Loop receives jobs until ctx is done, processing each and acknowledging the

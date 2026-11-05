@@ -68,6 +68,29 @@ func DesignFromProto(d *arenav1.Design) (sim.Design, error) {
 	return out, nil
 }
 
+// DesignToProto converts a simulator design to its wire form, without layout.
+func DesignToProto(d sim.Design) *arenav1.Design {
+	out := &arenav1.Design{Resilience: &arenav1.Resilience{
+		Failover: d.Resilience.Failover, RetryBackoff: d.Resilience.RetryBackoff, CircuitBreaker: d.Resilience.CircuitBreaker,
+	}}
+	for _, n := range d.Nodes {
+		out.Nodes = append(out.Nodes, &arenav1.Node{Id: n.ID, Kind: kindToProto(n.Kind), Replicas: int32(n.Replicas)})
+	}
+	for _, e := range d.Edges {
+		out.Edges = append(out.Edges, &arenav1.Edge{From: e.From, To: e.To})
+	}
+	return out
+}
+
+func kindToProto(k sim.Kind) arenav1.ComponentKind {
+	for _, m := range kinds {
+		if m.sim == k {
+			return m.wire
+		}
+	}
+	return arenav1.ComponentKind_COMPONENT_KIND_UNSPECIFIED
+}
+
 // ScenarioFromProto converts a wire scenario.
 func ScenarioFromProto(s *arenav1.Scenario) (sim.Scenario, error) {
 	if s == nil {

@@ -29,6 +29,7 @@ import (
 	"arena/apps/api/internal/server"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/runner"
+	"arena/apps/api/pkg/scenarios"
 	"arena/apps/api/pkg/store"
 )
 
@@ -53,6 +54,16 @@ func run(log *slog.Logger) error {
 		defer pg.Close()
 		st = pg
 	}
+	// Seed ghosts from content/ give every scenario opponents before any
+	// player has recorded one. Existing ghosts are left alone.
+	seeds, err := scenarios.SeedGhosts()
+	if err != nil {
+		return err
+	}
+	if err := st.SeedGhosts(ctx, seeds); err != nil {
+		return err
+	}
+
 	var q queue.Queue = queue.NewMemory()
 	if url := os.Getenv("SQS_QUEUE_URL"); url != "" {
 		sq, err := queue.NewSQS(ctx, url, os.Getenv("AWS_ENDPOINT_URL"))

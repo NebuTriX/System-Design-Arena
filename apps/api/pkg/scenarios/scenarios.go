@@ -8,6 +8,7 @@ import (
 
 	arenav1 "arena/apps/api/gen/arena/v1"
 	"arena/apps/api/pkg/simconv"
+	"arena/apps/api/pkg/store"
 	"arena/content"
 )
 
@@ -29,6 +30,30 @@ var tiers = map[content.Tier]arenav1.Tier{
 	content.Easy:   arenav1.Tier_TIER_EASY,
 	content.Medium: arenav1.Tier_TIER_MEDIUM,
 	content.Hard:   arenav1.Tier_TIER_HARD,
+}
+
+// SeedGhostName is what players see for a seed ghost from content/.
+const SeedGhostName = "Practice ghost"
+
+// SeedGhosts returns content's seed ghosts as store ghosts, for loading at
+// startup.
+func SeedGhosts() ([]store.Ghost, error) {
+	cat, err := content.Default()
+	if err != nil {
+		return nil, err
+	}
+	var out []store.Ghost
+	for _, g := range cat.Ghosts() {
+		f := arenav1.Format_FORMAT_BLITZ
+		if g.Format == content.QuickBuild {
+			f = arenav1.Format_FORMAT_QUICK_BUILD
+		}
+		out = append(out, store.Ghost{
+			ID: "seed_" + g.ID, Format: f, ScenarioID: g.Scenario, Name: SeedGhostName, Rating: g.Rating,
+			Design: simconv.DesignToProto(g.Design.Sim()),
+		})
+	}
+	return out, nil
 }
 
 // Pick returns the scenario a match of format f with this seed plays, and what

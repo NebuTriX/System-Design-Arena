@@ -16,6 +16,7 @@ import (
 	"arena/apps/api/gen/arena/v1/arenav1connect"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/runner"
+	"arena/apps/api/pkg/scenarios"
 	"arena/apps/api/pkg/simconv"
 	"arena/apps/api/pkg/store"
 	"arena/engine/sim"
@@ -26,24 +27,33 @@ type env struct {
 	preview arenav1connect.PreviewServiceClient
 	store   *store.Memory
 	queue   *queue.Memory
+	// The server's clock; tests move it to cross deadlines.
+	clock time.Time
 }
+
+func (e *env) now() time.Time { return e.clock }
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	st, q := store.NewMemory(), queue.NewMemory()
+	seeds, err := scenarios.SeedGhosts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SeedGhosts(context.Background(), seeds); err != nil {
+		t.Fatal(err)
+	}
+	e := &env{store: st, queue: q, clock: time.Unix(1_700_000_000, 0)}
 	svc := New(st, q, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	svc.Now = func() time.Time { return time.Unix(1_700_000_000, 0) }
+	svc.Now = e.now
 	mux := http.NewServeMux()
 	mux.Handle(arenav1connect.NewMatchServiceHandler(svc))
 	mux.Handle(arenav1connect.NewPreviewServiceHandler(svc))
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
-	return &env{
-		match:   arenav1connect.NewMatchServiceClient(ts.Client(), ts.URL),
-		preview: arenav1connect.NewPreviewServiceClient(ts.Client(), ts.URL),
-		store:   st,
-		queue:   q,
-	}
+	e.match = arenav1connect.NewMatchServiceClient(ts.Client(), ts.URL)
+	e.preview = arenav1connect.NewPreviewServiceClient(ts.Client(), ts.URL)
+	return e
 }
 
 func goodDesign() *arenav1.Design {
@@ -67,7 +77,14 @@ func code(err error) connect.Code { return connect.CodeOf(err) }
 
 func (e *env) createMatch(t *testing.T) *arenav1.Match {
 	t.Helper()
-	res, err := e.match.CreateMatch(context.Background(), connect.NewRequest(&arenav1.CreateMatchRequest{Format: arenav1.Format_FORMAT_QUICK_BUILD}))
+	return e.createMatchFor(t, "player-1", arenav1.Format_FORMAT_QUICK_BUILD)
+}
+
+func (e *env) createMatchFor(t *testing.T, player string, f arenav1.Format) *arenav1.Match {
+	t.Helper()
+	req := connect.NewRequest(&arenav1.CreateMatchRequest{Format: f})
+	req.Header().Set("X-Player-Id", player)
+	res, err := e.match.CreateMatch(context.Background(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,8 +93,13 @@ func (e *env) createMatch(t *testing.T) *arenav1.Match {
 
 func (e *env) submit(t *testing.T, matchID string, d *arenav1.Design) *arenav1.Submission {
 	t.Helper()
+	return e.submitAs(t, "player-1", matchID, d)
+}
+
+func (e *env) submitAs(t *testing.T, player, matchID string, d *arenav1.Design) *arenav1.Submission {
+	t.Helper()
 	req := connect.NewRequest(&arenav1.SubmitDesignRequest{MatchId: matchID, Design: d})
-	req.Header().Set("X-Player-Id", "player-1")
+	req.Header().Set("X-Player-Id", player)
 	res, err := e.match.SubmitDesign(context.Background(), req)
 	if err != nil {
 		t.Fatal(err)
