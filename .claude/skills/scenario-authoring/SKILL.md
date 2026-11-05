@@ -42,6 +42,9 @@ One JSON file per scenario in `content/blitz/` or `content/quick-build/`, named 
 - fewer than 40 designs fit the budget.
 `go test arena/content -run BalanceGate -v` prints each scenario's bare, median and best designs; add `ARENA_BALANCE=1` to also print the best design against each chaos event in the pool. If every event has the same winner, vary the pool or the traffic.
 
+## Seed ghosts
+Every scenario needs opponents before players exist. `content/ghosts/<format>.json` holds 12 per scenario, generated from the balance gate's design family at evenly spaced strengths and rated by mean score (800 + score × 1.1, clamped to 800..1900). Never edit them by hand. After adding or changing a scenario, or changing the engine, regenerate them: `go test arena/content -run TestSeedGhosts -update`. Without `-update` the test fails when the files are stale. Loading fails if a scenario has no ghosts, or a ghost is invalid or over its scenario's budget.
+
 ## Every scenario defines
 1. Title and one-paragraph brief a player can read in under 30 seconds.
 2. Format: Blitz (10 min, full canvas), Quick Build (3 min, fixed path `Client → ? → ? → DB`, pick components and tune settings), Daily Outage (2 min, one root cause), or Showdown (3 scenarios in 60 min).
