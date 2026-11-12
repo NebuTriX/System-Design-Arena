@@ -19,7 +19,7 @@ import (
 	"arena/engine/sim"
 )
 
-//go:embed blitz/*.json quick-build/*.json
+//go:embed blitz/*.json quick-build/*.json ghosts/*.json
 var files embed.FS
 
 // Format is a ranked format, named after its folder.
@@ -96,11 +96,12 @@ type Scenario struct {
 	Format Format `json:"-"`
 }
 
-// Catalog holds every scenario, sorted by format then ID.
+// Catalog holds every scenario, sorted by format then ID, and the seed ghosts.
 type Catalog struct {
 	all      []Scenario
 	byFormat map[Format][]int
 	byID     map[string]int
+	ghosts   []Ghost
 }
 
 var (
@@ -115,8 +116,20 @@ func Default() (*Catalog, error) {
 	return defaultCat, defaultErr
 }
 
-// Load parses and validates every embedded scenario.
+// Load parses and validates every embedded scenario and seed ghost.
 func Load() (*Catalog, error) {
+	c, err := loadScenarios()
+	if err != nil {
+		return nil, err
+	}
+	if err := c.loadGhosts(); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+// loadScenarios loads the scenarios alone; the ghost generator starts here.
+func loadScenarios() (*Catalog, error) {
 	c := &Catalog{byFormat: map[Format][]int{}, byID: map[string]int{}}
 	for _, f := range Formats() {
 		names, err := files.ReadDir(string(f))

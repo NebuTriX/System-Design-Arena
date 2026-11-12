@@ -17,9 +17,12 @@ func TestMemory(t *testing.T) {
 	contract(t, func(t *testing.T) Store { return NewMemory() })
 }
 
-// Runs the same contract against a real database when one is provided:
+// Runs the same contract against a real database when one is provided. Use a
+// database of its own, never the dev one: the tests leave ghosts behind that
+// matchmaking would otherwise hand to players.
 //
-//	ARENA_TEST_DATABASE_URL=postgres://arena:arena-local-dev@localhost:5432/arena go test ./apps/api/pkg/store
+//	docker compose exec postgres createdb -U arena arena_test   (once)
+//	ARENA_TEST_DATABASE_URL=postgres://arena:arena-local-dev@localhost:5432/arena_test go test arena/apps/api/pkg/store
 //
 // The tables are created by the migrations and are not cleaned up; ids are
 // unique per run.
@@ -58,6 +61,17 @@ func sampleMatch(id string) *arenav1.Match {
 		ScenarioInfo: &arenav1.ScenarioInfo{
 			Id: "flash-sale", Title: "Flash sale", Brief: "A sale.", Tier: arenav1.Tier_TIER_MEDIUM, Slug: "flash-sale",
 		},
+		PlayerId: "p1",
+		Opponent: &arenav1.Opponent{GhostId: "seed_flash-sale-03", Name: "Practice ghost", Rating: 1180},
+		// Postgres keeps microseconds.
+		Deadline: timestamppb.New(time.Unix(1_700_000_600, 123_456_000)),
+	}
+}
+
+func sampleGhost(id, scenario string, r int) Ghost {
+	return Ghost{
+		ID: id, Format: arenav1.Format_FORMAT_QUICK_BUILD, ScenarioID: scenario, Name: "Practice ghost", Rating: r,
+		Design: &arenav1.Design{Nodes: []*arenav1.Node{{Id: "client", Kind: arenav1.ComponentKind_COMPONENT_KIND_CLIENT, Replicas: 1}}},
 	}
 }
 
@@ -136,7 +150,7 @@ func contract(t *testing.T, newStore func(*testing.T) Store) {
 		}
 
 		// Complete before starting is refused.
-		if err := s.Complete(ctx, sub.GetId(), &arenav1.SimResult{}); !errors.Is(err, ErrConflict) {
+		if err := s.Complete(ctx, sub.GetId(), Completion{Result: &arenav1.SimResult{}}); !errors.Is(err, ErrConflict) {
 			t.Fatalf("complete while queued: err = %v, want ErrConflict", err)
 		}
 		if err := s.StartSimulating(ctx, sub.GetId()); err != nil {
@@ -152,7 +166,7 @@ func contract(t *testing.T, newStore func(*testing.T) Store) {
 			Ticks:   []*arenav1.Tick{{T: 0, Offered: 100, Nodes: []*arenav1.NodeTick{{Id: "client", Health: arenav1.Health_HEALTH_OK}}}},
 			Failure: &arenav1.FailureMoment{Tick: 3, NodeId: "client", Reason: arenav1.FailureReason_FAILURE_REASON_OVERLOAD},
 		}
-		if err := s.Complete(ctx, sub.GetId(), result); err != nil {
+		if err := s.Complete(ctx, sub.GetId(), Completion{Result: result}); err != nil {
 			t.Fatal(err)
 		}
 		done, err := s.GetSubmission(ctx, sub.GetId())
@@ -162,7 +176,7 @@ func contract(t *testing.T, newStore func(*testing.T) Store) {
 		if done.GetStatus() != arenav1.SubmissionStatus_SUBMISSION_STATUS_SCORED || !proto.Equal(done.GetResult(), result) {
 			t.Fatalf("scored submission: status %v result %v", done.GetStatus(), done.GetResult())
 		}
-		if err := s.Complete(ctx, sub.GetId(), result); !errors.Is(err, ErrConflict) {
+		if err := s.Complete(ctx, sub.GetId(), Completion{Result: result}); !errors.Is(err, ErrConflict) {
 			t.Fatalf("second complete: err = %v, want ErrConflict", err)
 		}
 		if err := s.StartSimulating(ctx, "nope"); !errors.Is(err, ErrNotFound) {
@@ -189,4 +203,116 @@ func contract(t *testing.T, newStore func(*testing.T) Store) {
 			t.Fatalf("failed submission: %v", got)
 		}
 	})
+
+	t.Run("only one submission per match is rated", func(t *testing.T) {
+		s := newStore(t)
+		m := sampleMatch(uniq(t, "mch"))
+		_ = s.CreateMatch(ctx, m)
+		first, second := sampleSubmission(uniq(t, "sub1"), m.GetId()), sampleSubmission(uniq(t, "sub2"), m.GetId())
+		for _, sub := range []*arenav1.Submission{first, second} {
+			if err := s.CreateSubmission(ctx, sub); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if first.GetUnrated() != arenav1.Unrated_UNRATED_UNSPECIFIED || second.GetUnrated() != arenav1.Unrated_UNRATED_RETRY {
+			t.Fatalf("unrated: first %v, second %v; want rated then RETRY", first.GetUnrated(), second.GetUnrated())
+		}
+		if got, _ := s.GetSubmission(ctx, second.GetId()); got.GetUnrated() != arenav1.Unrated_UNRATED_RETRY {
+			t.Fatalf("stored second submission: %v, want RETRY", got.GetUnrated())
+		}
+		// An unrated submission (late, say) does not use up the rated slot.
+		late := sampleSubmission(uniq(t, "sub3"), m.GetId())
+		late.Unrated = arenav1.Unrated_UNRATED_LATE
+		if err := s.CreateSubmission(ctx, late); err != nil || late.GetUnrated() != arenav1.Unrated_UNRATED_LATE {
+			t.Fatalf("late submission: err %v unrated %v", err, late.GetUnrated())
+		}
+	})
+
+	t.Run("a rated completion settles the rating once", func(t *testing.T) {
+		s := newStore(t)
+		player := uniq(t, "player")
+		m := sampleMatch(uniq(t, "mch"))
+		_ = s.CreateMatch(ctx, m)
+		sub := sampleSubmission(uniq(t, "sub"), m.GetId())
+		sub.PlayerId = player
+		_ = s.CreateSubmission(ctx, sub)
+		if err := s.StartSimulating(ctx, sub.GetId()); err != nil {
+			t.Fatal(err)
+		}
+		ghostID := uniq(t, "gst")
+		c := Completion{
+			Result:   &arenav1.SimResult{Summary: &arenav1.Summary{Score: 700}},
+			Showdown: &arenav1.Showdown{Opponent: m.GetOpponent(), Outcome: arenav1.Outcome_OUTCOME_WIN, OpponentResult: &arenav1.SimResult{}},
+			Rated: &Rated{
+				PlayerID: player, Format: arenav1.Format_FORMAT_QUICK_BUILD, OpponentRating: 1200, Score: 1,
+				Ghost: Ghost{ID: ghostID, Format: arenav1.Format_FORMAT_QUICK_BUILD, ScenarioID: "flash-sale", Name: "Player 1", PlayerID: player, Design: sub.GetDesign()},
+			},
+		}
+		if err := s.Complete(ctx, sub.GetId(), c); err != nil {
+			t.Fatal(err)
+		}
+		got, _ := s.GetSubmission(ctx, sub.GetId())
+		rc := got.GetShowdown().GetRating()
+		if rc.GetBefore() != 1200 || rc.GetAfter() != 1216 || got.GetShowdown().GetOutcome() != arenav1.Outcome_OUTCOME_WIN {
+			t.Fatalf("showdown %v, want a win from 1200 to 1216", got.GetShowdown())
+		}
+		if r, games, err := s.GetRating(ctx, player, arenav1.Format_FORMAT_QUICK_BUILD); err != nil || r != 1216 || games != 1 {
+			t.Fatalf("rating %d after %d games (err %v), want 1216 after 1", r, games, err)
+		}
+		if g, err := s.GetGhost(ctx, ghostID); err != nil || g.Rating != 1200 || g.PlayerID != player {
+			t.Fatalf("ghost %+v err %v, want the player's design at 1200", g, err)
+		}
+		// A redelivered job cannot apply the rating twice.
+		if err := s.Complete(ctx, sub.GetId(), c); !errors.Is(err, ErrConflict) {
+			t.Fatalf("second complete: err = %v, want ErrConflict", err)
+		}
+		if r, games, _ := s.GetRating(ctx, player, arenav1.Format_FORMAT_QUICK_BUILD); r != 1216 || games != 1 {
+			t.Fatalf("after a second complete: %d after %d games", r, games)
+		}
+		if r, games, _ := s.GetRating(ctx, player, arenav1.Format_FORMAT_BLITZ); r != 1200 || games != 0 {
+			t.Fatalf("an unplayed format: %d after %d games, want 1200 after 0", r, games)
+		}
+	})
+
+	t.Run("ghosts are seeded once and picked by rating", func(t *testing.T) {
+		s := newStore(t)
+		scenario := uniq(t, "scn")
+		a, b, c := sampleGhost(uniq(t, "a"), scenario, 1000), sampleGhost(uniq(t, "b"), scenario, 1250), sampleGhost(uniq(t, "c"), scenario, 1600)
+		c.PlayerID = "p9"
+		if err := s.SeedGhosts(ctx, []Ghost{a, b, c}); err != nil {
+			t.Fatal(err)
+		}
+		changed := a
+		changed.Rating = 1900
+		if err := s.SeedGhosts(ctx, []Ghost{changed}); err != nil {
+			t.Fatal(err)
+		}
+		if g, _ := s.GetGhost(ctx, a.ID); g.Rating != 1000 || !proto.Equal(g.Design, a.Design) {
+			t.Fatalf("reseeding changed a ghost: %+v", g)
+		}
+		got, err := s.NearestGhosts(ctx, arenav1.Format_FORMAT_QUICK_BUILD, scenario, 1200, "", 2)
+		if err != nil || len(got) != 2 || got[0].ID != b.ID || got[1].ID != a.ID {
+			t.Fatalf("nearest to 1200: %v (err %v), want b then a", ids(got), err)
+		}
+		got, _ = s.NearestGhosts(ctx, arenav1.Format_FORMAT_QUICK_BUILD, scenario, 1700, "p9", 3)
+		for _, g := range got {
+			if g.PlayerID == "p9" {
+				t.Fatalf("excluded player's ghost was returned: %v", ids(got))
+			}
+		}
+		if got, _ := s.NearestGhosts(ctx, arenav1.Format_FORMAT_BLITZ, scenario, 1200, "", 3); len(got) != 0 {
+			t.Fatalf("another format's ghosts were returned: %v", ids(got))
+		}
+		if _, err := s.GetGhost(ctx, "nope"); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("unknown ghost: err = %v, want ErrNotFound", err)
+		}
+	})
+}
+
+func ids(gs []Ghost) []string {
+	out := make([]string, len(gs))
+	for i, g := range gs {
+		out[i] = g.ID
+	}
+	return out
 }

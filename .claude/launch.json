@@ -9,6 +9,13 @@
       "autoPort": false
     },
     {
+      "name": "api-postgres",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "$env:DATABASE_URL='postgres://arena:arena-local-dev@localhost:5432/arena'; $env:CORS_ORIGIN='http://localhost:8083,http://localhost:5173'; $env:ADDR=':8080'; go run arena/apps/api"],
+      "port": 8080,
+      "autoPort": false
+    },
+    {
       "name": "mobile-web",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@arena/mobile", "exec", "expo", "start", "--web", "--port", "8083"],

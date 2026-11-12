@@ -8,11 +8,11 @@ Game content, and the Go module (`arena/content`) that loads it. Files are embed
 | `quick-build/` | 20 scenarios | 4 |
 | `daily-outage/` | 30 puzzles | – |
 | `showdown/` | 4 weekly contests | – |
-| `ghosts/` | ~50 seed designs per format | – |
+| `ghosts/` | ~50 seed designs per format | 48 (generated) |
 | `learn/` | concept pages for the public site | – |
 
 ```bash
 go test arena/content/...
 ```
 
-That loads and validates every scenario and runs the balance gate (about 25 seconds; `-short` skips the gate). Add `-run BalanceGate -v` to see the numbers behind each scenario.
+That loads and validates every scenario and seed ghost, runs the balance gate and checks the ghosts are up to date (about 100 seconds on this machine; `-short` skips both heavy checks). Add `-run BalanceGate -v` to see the numbers behind each scenario. After changing a scenario or the engine, regenerate the ghosts with `go test arena/content -run TestSeedGhosts -update`.

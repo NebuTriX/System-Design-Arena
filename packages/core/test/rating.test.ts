@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_RATING, K_FACTOR, expectedScore, nextRating } from "../src/rating";
+import { DEFAULT_RATING, K_FACTOR, RANKS, expectedScore, nextRating, rankOf } from "../src/rating";
+
+describe("rankOf", () => {
+  it("starts a new player as a Junior", () => {
+    expect(rankOf(DEFAULT_RATING).name).toBe("Junior");
+  });
+
+  it("covers every rating, lowest to highest", () => {
+    expect(rankOf(0).token).toBe("intern");
+    expect(rankOf(1099).token).toBe("intern");
+    expect(rankOf(1300).token).toBe("sde");
+    expect(rankOf(5000).token).toBe("principal");
+    for (const r of RANKS.slice(1)) expect(rankOf(r.min).token).toBe(r.token);
+  });
+});
 
 describe("expectedScore", () => {
   it("is 0.5 between equal ratings", () => {

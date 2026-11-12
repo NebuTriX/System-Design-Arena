@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { TrafficShape } from '../src/gen/arena/v1/sim_pb';
-import { trafficCurve } from '../src/labels';
+import { clock, trafficCurve } from '../src/labels';
+
+describe('clock', () => {
+  it('shows minutes and seconds, rounding up and never below zero', () => {
+    expect(clock(600_000)).toBe('10:00');
+    expect(clock(61_001)).toBe('1:02');
+    expect(clock(9_000)).toBe('0:09');
+    expect(clock(-5)).toBe('0:00');
+  });
+});
 
 const base = { ticks: 60, baseRps: 100, peakRps: 700 };
 

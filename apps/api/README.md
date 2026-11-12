@@ -64,13 +64,28 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/arena.v1.MatchService/
 The seed picks one of the format's scenarios. To play a particular one, add its ID, for example
 `'{"format":"FORMAT_BLITZ","scenarioId":"chat"}'`.
 
+## Matches, ghosts and ratings
+
+`CreateMatch` reads the caller's rating in the format, picks at random among the 5 ghosts nearest it
+(never the caller's own), and plays the ghost's scenario on a fresh seed with a deadline (10 minutes for
+Blitz, 3 for Quick Build, plus 30 seconds' grace). The ghost's design stays hidden until the result.
+
+The worker runs both designs on the match seed (`runner.Process`). A submission is rated only if it is
+the first one to a match made for that player, submitted in time; the store enforces "first" with a
+partial unique index, and `Complete` applies the Elo change (`pkg/rating`, K 32, a draw within 5 points)
+and records the design as a new ghost in the same transaction, so a redelivered job cannot rate twice.
+
+Seed ghosts (48 per format, generated into `content/ghosts/`) are loaded at startup; existing rows are
+left alone.
+
 ## Tests
 
 ```bash
 go test arena/apps/api/... arena/engine/worker/...
 ```
 
-Postgres and SQS contract tests run when `ARENA_TEST_DATABASE_URL` / `ARENA_TEST_SQS_URL` are set (see
+Postgres and SQS contract tests run when `ARENA_TEST_DATABASE_URL` / `ARENA_TEST_SQS_URL` are set. Point the
+database at its own `arena_test`, never the dev database: the tests leave ghosts that matchmaking would use (see
 `pkg/store/store_test.go` and `pkg/queue/queue_test.go` for the values); otherwise they skip.
 
 ## Known gaps
@@ -79,4 +94,6 @@ Postgres and SQS contract tests run when `ARENA_TEST_DATABASE_URL` / `ARENA_TEST
 - If queueing fails after a submission is stored, it stays `QUEUED` with no job; if a worker dies
   mid-run it stays `SIMULATING`. A sweeper that re-queues stale rows is still to be built.
 - Results live in Postgres as JSON; moving replays to S3 comes later.
-- Ranking, Elo updates and matchmaking are not wired yet.
+- Matchmaking is ghost-only (no live opponents) and reads the deadline from the server's clock; a client
+  with a skewed clock shows the wrong countdown. Abandoned matches cost nothing.
+- Ghost ratings are frozen when recorded; leaderboards (Valkey) are not built.

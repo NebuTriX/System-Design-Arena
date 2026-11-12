@@ -36,10 +36,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { DesignCanvas, PART_MIME } from '@/canvas/design-canvas';
 import { LinkPanel, MatchPanel, PartPanel, SystemPanel } from '@/canvas/panels';
+import { MatchClock, OpponentChip } from '@/components/opponent';
 import { PartIcon } from '@/components/part-icon';
 import { Button, Meter, Num } from '@/components/ui';
 import { matches, previews } from '@/lib/api';
 import { recallGraph, rememberGraph } from '@/lib/session';
+import { useCountdown } from '@/lib/use-countdown';
 
 const TRAY: ComponentKind[] = [
   ComponentKind.CDN,
@@ -233,6 +235,23 @@ export function BlitzPage({ id }: { id: string }) {
     }
   }
 
+  // When the clock runs out, whatever is on the canvas is submitted, once,
+  // if it can be. Otherwise the player can still submit, unrated.
+  const left = useCountdown(match?.deadline);
+  const autoSubmitted = useRef(false);
+  // Only a clock this page watched run out submits: opening an old match does not.
+  const sawTimeLeft = useRef(false);
+  const submitNow = useRef(submit);
+  useEffect(() => {
+    submitNow.current = submit;
+    if (left !== undefined && left > 0) sawTimeLeft.current = true;
+  });
+  useEffect(() => {
+    if (left !== 0 || !sawTimeLeft.current || autoSubmitted.current || busy || blocked || recallGraph(id)) return;
+    autoSubmitted.current = true;
+    void submitNow.current();
+  }, [left, busy, blocked, id]);
+
   const firstIssue = graph.edges.length > 0 ? issues[0] : undefined;
 
   return (
@@ -244,6 +263,8 @@ export function BlitzPage({ id }: { id: string }) {
         <h1 className="text-base font-semibold">
           Blitz{match?.scenarioInfo?.title && <span className="font-normal text-text-muted"> · {match.scenarioInfo.title}</span>}
         </h1>
+        {match && <OpponentChip opponent={match.opponent} />}
+        <MatchClock left={left} />
         <div className="flex w-48 flex-col gap-1">
           <div className="flex items-baseline justify-between text-xs text-text-muted">
             <span>Budget</span>

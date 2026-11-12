@@ -30,6 +30,15 @@ message ScenarioInfo {
   string slug = 5;
 }
 
+// Who a match is played against: a ghost, a recorded design from a player (or
+// a seed design) near the player's rating. Its design stays hidden until the
+// result.
+message Opponent {
+  string ghost_id = 1;
+  string name = 2;
+  int32 rating = 3;
+}
+
 message Match {
   string id = 1;
   Format format = 2;
@@ -39,6 +48,58 @@ message Match {
   // What parts cost, for showing the budget while building.
   Prices prices = 5;
   ScenarioInfo scenario_info = 6;
+  // Unset when no ghost was available; the match is then practice only.
+  Opponent opponent = 7;
+  // A submission after this (plus a short grace) is not rated.
+  google.protobuf.Timestamp deadline = 8;
+  // The player the match was created for; only their first submission is rated.
+  string player_id = 9;
+}
+
+enum Outcome {
+  OUTCOME_UNSPECIFIED = 0;
+  OUTCOME_WIN = 1;
+  OUTCOME_LOSS = 2;
+  OUTCOME_DRAW = 3;
+}
+
+// Why a submission did not change the player's rating.
+enum Unrated {
+  UNRATED_UNSPECIFIED = 0;
+  // The player already submitted to this match; only the first counts.
+  UNRATED_RETRY = 1;
+  // Submitted after the match's deadline.
+  UNRATED_LATE = 2;
+  // The match was created for another player.
+  UNRATED_NOT_YOURS = 3;
+  // The match has no opponent.
+  UNRATED_NO_OPPONENT = 4;
+}
+
+message RatingChange {
+  Format format = 1;
+  int32 before = 2;
+  int32 after = 3;
+}
+
+// The player's result against the match's ghost, run on the same seed and
+// scenario by the same worker.
+message Showdown {
+  Opponent opponent = 1;
+  // Revealed once the match is scored.
+  Design opponent_design = 2;
+  SimResult opponent_result = 3;
+  // Decided on score; within a few points is a draw.
+  Outcome outcome = 4;
+  // Set when the submission was rated (Submission.unrated is unspecified).
+  RatingChange rating = 5;
+}
+
+message Rating {
+  Format format = 1;
+  int32 rating = 2;
+  // Rated matches played.
+  int32 games = 3;
 }
 
 enum SubmissionStatus {
@@ -60,6 +121,10 @@ message Submission {
   // Set when status is FAILED.
   string error = 7;
   google.protobuf.Timestamp created_at = 8;
+  // Set with the result when the match has an opponent.
+  Showdown showdown = 9;
+  // Decided at submit: unspecified means this submission is rated.
+  Unrated unrated = 10;
 }
 
 message CreateMatchRequest {
@@ -98,6 +163,13 @@ message GetSubmissionResponse {
   Submission submission = 1;
 }
 
+message GetRatingsRequest {}
+
+message GetRatingsResponse {
+  // One per ranked format; a format never played shows the starting rating.
+  repeated Rating ratings = 1;
+}
+
 message PreviewRequest {
   uint64 seed = 1;
   Scenario scenario = 2;
@@ -110,14 +182,17 @@ message PreviewResponse {
 }
 
 service MatchService {
-  // Creates a match with a fresh seed and a scenario of the format from
-  // content/, picked from the seed unless the request names one. Stand-in for
-  // matchmaking, which comes later.
+  // Matches the caller with a ghost near their rating in the format and
+  // creates a match on the ghost's scenario (or the requested one) with a
+  // fresh seed and a deadline.
   rpc CreateMatch(CreateMatchRequest) returns (CreateMatchResponse);
   rpc GetMatch(GetMatchRequest) returns (GetMatchResponse);
-  // Queues the design for a ranked simulation on a worker.
+  // Queues the design for a ranked simulation on a worker, which also runs
+  // the ghost and settles the rating.
   rpc SubmitDesign(SubmitDesignRequest) returns (SubmitDesignResponse);
   rpc GetSubmission(GetSubmissionRequest) returns (GetSubmissionResponse);
+  // The caller's rating in each format.
+  rpc GetRatings(GetRatingsRequest) returns (GetRatingsResponse);
 }
 
 service PreviewService {
