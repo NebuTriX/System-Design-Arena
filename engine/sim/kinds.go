@@ -66,6 +66,17 @@ const (
 // PriceOf is the budget cost of one replica of a component.
 func PriceOf(k Kind) int { return specs[k].cost }
 
+// SpecOf is how one replica of a component performs: requests per tick it can
+// serve, the latency it adds at low load, and the share of reads it answers.
+func SpecOf(k Kind) (capacity, latencyMs, hitPct int) {
+	s := specs[k]
+	return s.capacity, s.latencyMs, s.hitPct
+}
+
+// UnbalancedReplicaPct is the share of a server's capacity each app replica
+// beyond the first adds when no load balancer sits in front of it.
+const UnbalancedReplicaPct = unbalancedScaledPct
+
 // ResiliencePrices are the budget costs of the three resilience settings.
 func ResiliencePrices() (failover, retryBackoff, circuitBreaker int) {
 	return costFailover, costRetryBackoff, costCircuitBreaker

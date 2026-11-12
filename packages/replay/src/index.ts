@@ -20,6 +20,12 @@ export interface ReplayNodeState {
   dropped: number;
 }
 
+/** Traffic on one design edge for one tick: `sent` reached the target, `shed` was failed fast by a circuit breaker. */
+export interface ReplayLinkState {
+  sent: number;
+  shed: number;
+}
+
 export interface ReplayFrame {
   t: number;
   offered: number;
@@ -28,6 +34,8 @@ export interface ReplayFrame {
   dropped: number;
   avgLatencyMs: number;
   nodes: ReplayNodeState[];
+  /** One per design edge, in the design's edge order. Empty for results from before links were reported. */
+  links: ReplayLinkState[];
 }
 
 export interface ReplayEvent {
@@ -90,6 +98,7 @@ export function buildReplay(result: SimResult, design?: Design): Replay {
         served: n.served,
         dropped: n.dropped,
       })),
+      links: t.links.map((l) => ({ sent: l.sent, shed: l.shed })),
     })),
     events: result.events.map((e) => ({
       kind: e.kind,
@@ -126,6 +135,13 @@ export function startingEvents(replay: Replay, t: number): ReplayEvent[] {
 /** Tick the replay should slow down and shake at, or undefined when the design held. */
 export function failureTick(replay: Replay): number | undefined {
   return replay.failure?.tick;
+}
+
+/** The most any single link carried in one tick across the whole replay, so link styles share one scale. */
+export function peakLinkLoad(replay: Replay): number {
+  let peak = 0;
+  for (const f of replay.frames) for (const l of f.links) peak = Math.max(peak, l.sent);
+  return peak;
 }
 
 /** Peak drop ratio per tick (0-1) for drawing the timeline strip. */

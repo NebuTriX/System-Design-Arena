@@ -1,0 +1,26 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api-for-web",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "$env:CORS_ORIGIN='http://localhost:8083,http://localhost:5173'; $env:ADDR=':8080'; go run arena/apps/api"],
+      "port": 8080,
+      "autoPort": false
+    },
+    {
+      "name": "mobile-web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@arena/mobile", "exec", "expo", "start", "--web", "--port", "8083"],
+      "port": 8083,
+      "autoPort": false
+    },
+    {
+      "name": "play",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@arena/play", "dev", "--port", "5173", "--strictPort"],
+      "port": 5173,
+      "autoPort": false
+    }
+  ]
+}

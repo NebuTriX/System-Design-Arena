@@ -31,6 +31,11 @@ func (r Result) Fingerprint() uint64 {
 			h.int(n.UtilPct)
 			h.str(string(n.Health))
 		}
+		h.int(len(t.Links))
+		for _, l := range t.Links {
+			h.int(l.Sent)
+			h.int(l.Shed)
+		}
 	}
 	if r.Failure == nil {
 		h.int(0)

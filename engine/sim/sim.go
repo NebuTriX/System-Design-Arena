@@ -78,10 +78,19 @@ type NodeTick struct {
 	Health  Health
 }
 
+// LinkTick is the traffic on one edge for one tick. Sent reached the edge's
+// target; Shed was failed fast by an open circuit breaker on the way, so Sent +
+// Shed is the edge's share of what its source forwarded.
+type LinkTick struct {
+	Sent int
+	Shed int
+}
+
 // Tick is the whole system's metrics for one tick. Offered counts new
 // requests and Retried counts re-sent ones, so Offered + Retried = Completed +
 // Dropped. Dropped counts attempts: a dropped request that is retried and then
-// completes appears in both.
+// completes appears in both. Links has one entry per design edge, in the
+// design's edge order.
 type Tick struct {
 	T            int
 	Offered      int
@@ -90,6 +99,7 @@ type Tick struct {
 	Dropped      int
 	AvgLatencyMs int
 	Nodes        []NodeTick
+	Links        []LinkTick
 }
 
 // FailureMoment marks the first tick where more than 5% of attempts were
@@ -374,6 +384,7 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool,
 	deadEnds := make([]int, n)
 	shedBy := make([]int, n) // requests shed on the way to this node
 	sent := make([][]int, n)
+	links := make([]LinkTick, g.nEdges)
 	var completed flow
 	totalDropped, retryable := 0, 0
 
@@ -439,19 +450,22 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool,
 			} else {
 				sent[i] = make([]int, len(g.out[i]))
 				parts, lost := g.route(i, forward, writePct)
-					deadEnd += lost.count
-					for k, part := range parts {
+				deadEnd += lost.count
+				for k, part := range parts {
 					c := g.out[i][k]
+					link := &links[g.edgeOf[i][k]]
 					if breaker && st.open[c] > 0 {
 						// Half-open: most traffic is failed fast, the rest probes
 						// the dependency so recovery is noticed.
 						dropped := part.count * breakerShedPct / 100
 						shed += dropped
 						shedBy[c] += dropped
+						link.Shed = dropped
 						part = part.portion(part.count - dropped)
 					}
 					inbound[c].add(part)
 					sent[i][k] = part.count
+					link.Sent = part.count
 				}
 			}
 		}
@@ -525,7 +539,7 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool,
 		}
 	}
 
-	tick := Tick{T: t, Completed: completed.count, Dropped: totalDropped, Nodes: nodes}
+	tick := Tick{T: t, Completed: completed.count, Dropped: totalDropped, Nodes: nodes, Links: links}
 	if completed.count > 0 {
 		tick.AvgLatencyMs = int(completed.lat / int64(completed.count))
 	}

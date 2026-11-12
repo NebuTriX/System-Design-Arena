@@ -2,14 +2,15 @@ import {
   activeEvents,
   dropSeries,
   frameAt,
+  peakLinkLoad,
   startingEvents,
   type Replay,
 } from '@arena/replay';
-import { fromDesign, type Design } from '@arena/core';
+import { fromDesign, place, type Design } from '@arena/core';
 import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Animated, Pressable, Text, View } from 'react-native';
 
-import { GraphView } from '@/components/graph-view';
+import { DesignCanvas } from '@/components/canvas/design-canvas';
 import { Button, Card, Heading, Muted, Num } from '@/components/ui';
 import { haptics } from '@/lib/haptics';
 import { chaosLabel, healthDisplay, kindLabel } from '@/lib/labels';
@@ -73,11 +74,10 @@ export function ReplayView({ replay, design }: { replay: Replay; design?: Design
     ]).start();
   }, [tick, hit, playing, atFailure, reduceMotion, shake]);
 
-  const graph = useMemo(() => (design ? fromDesign(design) : undefined), [design]);
-  const health = useMemo(
-    () => Object.fromEntries((frame?.nodes ?? []).map((n) => [n.id, { health: n.health, utilPct: n.utilPct }])),
-    [frame],
-  );
+  // The player's own layout when they placed parts, otherwise the automatic one.
+  const graph = useMemo(() => (design ? place(fromDesign(design)) : undefined), [design]);
+  const peak = useMemo(() => peakLinkLoad(replay), [replay]);
+  const chaosIds = useMemo(() => new Set(active.flatMap((e) => (e.targetId ? [e.targetId] : []))), [active]);
 
   if (!frame) return <Muted>This run has no ticks.</Muted>;
 
@@ -117,7 +117,17 @@ export function ReplayView({ replay, design }: { replay: Replay; design?: Design
         </View>
         {active.length > 0 && <Muted>Active: {active.map((e) => chaosLabel[e.kind] ?? 'Chaos').join(', ')}</Muted>}
 
-        {graph && <GraphView graph={graph} health={health} />}
+        {graph && (
+          <View className="h-80 overflow-hidden rounded-xl border border-border">
+            <DesignCanvas
+              graph={graph}
+              frame={frame}
+              peak={peak}
+              chaosIds={chaosIds}
+              failureId={atFailure ? replay.failure?.nodeId : undefined}
+            />
+          </View>
+        )}
 
         {frame.nodes.map((n) => {
           const h = healthDisplay[n.health];
