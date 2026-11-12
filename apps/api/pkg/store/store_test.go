@@ -53,6 +53,10 @@ func sampleMatch(id string) *arenav1.Match {
 		Scenario: &arenav1.Scenario{
 			Ticks: 60, BaseRps: 300, PeakRps: 900, JitterPct: 8,
 			Chaos: []arenav1.ChaosKind{arenav1.ChaosKind_CHAOS_KIND_NODE_CRASH},
+			Shape: arenav1.TrafficShape_TRAFFIC_SHAPE_BURST,
+		},
+		ScenarioInfo: &arenav1.ScenarioInfo{
+			Id: "flash-sale", Title: "Flash sale", Brief: "A sale.", Tier: arenav1.Tier_TIER_MEDIUM, Slug: "flash-sale",
 		},
 	}
 }
@@ -90,6 +94,22 @@ func contract(t *testing.T, newStore func(*testing.T) Store) {
 		}
 		if _, err := s.GetMatch(ctx, "nope"); !errors.Is(err, ErrNotFound) {
 			t.Fatalf("missing match: err = %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("match without scenario info", func(t *testing.T) {
+		s := newStore(t)
+		m := sampleMatch(uniq(t, "mch"))
+		m.ScenarioInfo = nil
+		if err := s.CreateMatch(ctx, m); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.GetMatch(ctx, m.GetId())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.GetScenarioInfo() != nil {
+			t.Fatalf("got scenario info %v, want none", got.GetScenarioInfo())
 		}
 	})
 

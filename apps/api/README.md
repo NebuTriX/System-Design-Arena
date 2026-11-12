@@ -11,7 +11,7 @@ runs the queued simulations.
 | `main.go` | wiring and config from the environment |
 | `internal/server` | the Connect handlers |
 | `pkg/simconv` | wire types (`proto/`) to and from `engine/sim` types |
-| `pkg/scenarios` | built-in scenarios per format (placeholder for `content/`) |
+| `pkg/scenarios` | picks a match's scenario from `content/` (module `arena/content`) and builds its wire form |
 | `pkg/store` | `Store` interface, in-memory and Postgres, SQL migrations in `migrations/` |
 | `pkg/queue` | `Queue` interface, in-memory and SQS |
 | `pkg/runner` | one submission to one authoritative result; shared by the worker and dev mode |
@@ -60,6 +60,9 @@ Try it (Connect speaks plain JSON over HTTP):
 Invoke-RestMethod -Method Post -Uri http://localhost:8080/arena.v1.MatchService/CreateMatch `
   -ContentType application/json -Body '{"format":"FORMAT_QUICK_BUILD"}'
 ```
+
+The seed picks one of the format's scenarios. To play a particular one, add its ID, for example
+`'{"format":"FORMAT_BLITZ","scenarioId":"chat"}'`.
 
 ## Tests
 

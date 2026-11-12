@@ -1,6 +1,6 @@
 import { ComponentKind, type Match, type SimResult } from '@arena/core';
 import { buildReplay } from '@arena/replay';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
@@ -100,6 +100,7 @@ export default function Build() {
 
   return (
     <Screen>
+      <Stack.Screen options={{ title: match?.scenarioInfo?.title ? `Quick Build · ${match.scenarioInfo.title}` : 'Quick Build' }} />
       {/* The budget stays in view while you build. */}
       <View className="gap-1.5 border-b border-border bg-surface px-4 py-3">
         <View className="flex-row items-baseline justify-between">
@@ -124,7 +125,7 @@ export default function Build() {
           </Card>
         )}
 
-        <MatchBrief scenario={sc} failed={!!error} />
+        <MatchBrief scenario={sc} info={match?.scenarioInfo} failed={!!error} />
 
         <Slot title="Edge" hint="Answers repeat reads at the edge. Writes still pass through.">
           <View className="flex-row flex-wrap gap-2">

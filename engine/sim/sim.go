@@ -348,10 +348,7 @@ func Run(seed uint64, s Scenario, d Design) (Result, error) {
 // once from the traffic stream so the stream position depends only on the
 // tick. trafficPct is the active traffic-spike multiplier.
 func (s Scenario) offered(t int, r *rng, trafficPct int) int {
-	base := s.BaseRPS
-	if s.Ticks > 1 {
-		base += (s.PeakRPS - s.BaseRPS) * t / (s.Ticks - 1)
-	}
+	base := s.level(t)
 	jitter := r.intn(2*s.JitterPct+1) - s.JitterPct
 	n := base + base*jitter/100
 	n = n * trafficPct / 100
@@ -359,6 +356,43 @@ func (s Scenario) offered(t int, r *rng, trafficPct int) int {
 		n = 0
 	}
 	return n
+}
+
+// level is the un-jittered request rate for tick t, following the shape.
+func (s Scenario) level(t int) int {
+	last := s.Ticks - 1
+	if last < 1 {
+		return s.BaseRPS
+	}
+	span := s.PeakRPS - s.BaseRPS
+	switch s.Shape {
+	case ShapeWave:
+		// Distance from the middle, scaled so the ends are 0 and the middle is last.
+		dist := 2*t - last
+		if dist < 0 {
+			dist = -dist
+		}
+		return s.PeakRPS - span*dist/last
+	case ShapeBurst:
+		start, hold := s.Ticks/3, s.Ticks/6
+		fade := max(s.Ticks/6, 1)
+		switch {
+		case t < start:
+			return s.BaseRPS
+		case t < start+hold:
+			return s.PeakRPS
+		case t < start+hold+fade:
+			return s.PeakRPS - span*(t-start-hold)/fade
+		}
+		return s.BaseRPS
+	case ShapePlateau:
+		climb := max(s.Ticks/4, 1)
+		if t >= climb {
+			return s.PeakRPS
+		}
+		return s.BaseRPS + span*t/climb
+	}
+	return s.BaseRPS + span*t/last
 }
 
 type culprit struct {

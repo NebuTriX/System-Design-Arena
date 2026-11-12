@@ -108,9 +108,15 @@ func (p *Postgres) CreateMatch(ctx context.Context, m *arenav1.Match) error {
 	if err != nil {
 		return err
 	}
+	var info []byte
+	if m.GetScenarioInfo() != nil {
+		if info, err = protojson.Marshal(m.GetScenarioInfo()); err != nil {
+			return err
+		}
+	}
 	_, err = p.pool.Exec(ctx,
-		`INSERT INTO matches (id, format, seed, scenario) VALUES ($1, $2, $3, $4)`,
-		m.GetId(), int16(m.GetFormat()), int64(m.GetSeed()), scenario)
+		`INSERT INTO matches (id, format, seed, scenario, scenario_info) VALUES ($1, $2, $3, $4, $5)`,
+		m.GetId(), int16(m.GetFormat()), int64(m.GetSeed()), scenario, info)
 	if pgCode(err) == pgUniqueViolation {
 		return ErrConflict
 	}
@@ -122,8 +128,10 @@ func (p *Postgres) GetMatch(ctx context.Context, id string) (*arenav1.Match, err
 		format   int16
 		seed     int64
 		scenario []byte
+		info     []byte
 	)
-	err := p.pool.QueryRow(ctx, `SELECT format, seed, scenario FROM matches WHERE id = $1`, id).Scan(&format, &seed, &scenario)
+	err := p.pool.QueryRow(ctx, `SELECT format, seed, scenario, scenario_info FROM matches WHERE id = $1`, id).
+		Scan(&format, &seed, &scenario, &info)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -133,6 +141,12 @@ func (p *Postgres) GetMatch(ctx context.Context, id string) (*arenav1.Match, err
 	m := &arenav1.Match{Id: id, Format: arenav1.Format(format), Seed: uint64(seed), Scenario: &arenav1.Scenario{}}
 	if err := protojson.Unmarshal(scenario, m.Scenario); err != nil {
 		return nil, err
+	}
+	if info != nil {
+		m.ScenarioInfo = &arenav1.ScenarioInfo{}
+		if err := protojson.Unmarshal(info, m.ScenarioInfo); err != nil {
+			return nil, err
+		}
 	}
 	return m, nil
 }

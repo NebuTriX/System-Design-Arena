@@ -5,6 +5,7 @@ go 1.25.4
 require arena/apps/api v0.0.0
 
 require (
+	arena/content v0.0.0 // indirect
 	arena/engine/sim v0.0.0 // indirect
 	github.com/aws/aws-sdk-go-v2 v1.47.5 // indirect
 	github.com/aws/aws-sdk-go-v2/config v1.33.13 // indirect
@@ -32,5 +33,6 @@ require (
 
 replace (
 	arena/apps/api => ../../apps/api
+	arena/content => ../../content
 	arena/engine/sim => ../sim
 )

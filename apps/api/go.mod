@@ -3,6 +3,7 @@ module arena/apps/api
 go 1.25.4
 
 require (
+	arena/content v0.0.0
 	arena/engine/sim v0.0.0
 	connectrpc.com/connect v1.19.1
 	github.com/aws/aws-sdk-go-v2 v1.47.5
@@ -32,4 +33,7 @@ require (
 	golang.org/x/text v0.41.0 // indirect
 )
 
-replace arena/engine/sim => ../../engine/sim
+replace (
+	arena/content => ../../content
+	arena/engine/sim => ../../engine/sim
+)

@@ -9,14 +9,45 @@ description: How to write System Design Arena scenarios (Blitz, Quick Build, Dai
 - Components: client, CDN, load balancer, app server, cache, SQL DB with replicas, NoSQL DB, queue with workers.
 - Chaos events: traffic spike, node crash, DB primary failure, cache flush, hot key, slow dependency.
 - Resilience settings: failover, retry with backoff, circuit breaker.
+- Traffic shapes: ramp, wave (peak at the middle), burst (quiet, then peak for a sixth of the run, then fade), plateau (climb over the first quarter, then hold).
 Do not design scenarios that need anything outside these lists.
+
+## Ranked scenarios (Blitz, Quick Build): the file
+One JSON file per scenario in `content/blitz/` or `content/quick-build/`, named `<id>.json`. The folder sets the format. Unknown fields are rejected.
+
+```json
+{
+  "id": "flash-sale",                 // lowercase, digits, dashes; must match the file name
+  "title": "Flash sale",              // up to 40 characters
+  "brief": "…",                       // what the player reads, up to 400 characters (about 30 s)
+  "tier": "medium",                   // easy | medium | hard
+  "slug": "flash-sale",               // optional: public page /design/<slug>
+  "traffic": { "shape": "burst", "ticks": 60, "base_rps": 250, "peak_rps": 1300, "jitter_pct": 8, "write_pct": 10 },
+  "budget": 22,                       // required; every ranked scenario has a cap
+  "chaos": { "pool": ["traffic_spike", "cache_flush", "hot_key", "node_crash"], "count": 2 },
+  "notes": "…"                        // for authors: what a strong design looks like and why; never shown
+}
+```
+
+- Ticks at most 120 and count at most 3 (previews run every scenario). Quick Build uses 60 ticks, Blitz 120.
+- The match seed picks the scenario, then `count` distinct events from `pool`; when and where they hit also come from the seed, so both players face the same chaos.
+- Write the brief in plain words: what the traffic does and what the requests are. Do not tell the player what to build.
+- The `notes` must agree with what the balance gate finds best (run it with `-v`).
+
+## The balance gate
+`go test arena/content/...` loads every file and plays it with a family of plausible designs on many seeds (Blitz also tries queues and two databases). A scenario fails if:
+- the bare design (one server, one database) holds on every seed or scores over 600;
+- the best affordable design averages under 800 (too hard);
+- the best beats the median affordable design by less than 150 (choices do not matter);
+- fewer than 40 designs fit the budget.
+`go test arena/content -run BalanceGate -v` prints each scenario's bare, median and best designs; add `ARENA_BALANCE=1` to also print the best design against each chaos event in the pool. If every event has the same winner, vary the pool or the traffic.
 
 ## Every scenario defines
 1. Title and one-paragraph brief a player can read in under 30 seconds.
 2. Format: Blitz (10 min, full canvas), Quick Build (3 min, fixed path `Client → ? → ? → DB`, pick components and tune settings), Daily Outage (2 min, one root cause), or Showdown (3 scenarios in 60 min).
-3. Seed, traffic profile and chaos schedule, identical for both players.
-4. Scoring criteria and difficulty tier.
-5. Ideal solution notes and the 1–3 decisions the post-match review should label.
+3. Traffic profile and chaos pool; the seed fixes the rest, identically for both players.
+4. Difficulty tier.
+5. Ideal solution notes.
 
 ## Quality bar
 - Deterministic: re-running the same seed gives the same outcome.
