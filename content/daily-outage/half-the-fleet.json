@@ -1,0 +1,79 @@
+{
+  "id": "half-the-fleet",
+  "number": 2,
+  "title": "Storefront returns errors",
+  "brief": "Shoppers are seeing errors on the storefront. Load is steady at the daily peak and the CDN is answering most page views. The database is calm.",
+  "tier": "easy",
+  "traffic": {
+    "shape": "plateau",
+    "ticks": 60,
+    "base_rps": 400,
+    "peak_rps": 1040,
+    "jitter_pct": 5,
+    "write_pct": 20
+  },
+  "budget": 20,
+  "chaos": "node_crash",
+  "seed": 4,
+  "design": {
+    "nodes": [
+      {
+        "id": "client",
+        "kind": "client",
+        "replicas": 1
+      },
+      {
+        "id": "cdn",
+        "kind": "cdn",
+        "replicas": 1
+      },
+      {
+        "id": "lb",
+        "kind": "load_balancer",
+        "replicas": 1
+      },
+      {
+        "id": "app",
+        "kind": "app_server",
+        "replicas": 3
+      },
+      {
+        "id": "db",
+        "kind": "sql_db",
+        "replicas": 2
+      }
+    ],
+    "edges": [
+      {
+        "from": "client",
+        "to": "cdn"
+      },
+      {
+        "from": "cdn",
+        "to": "lb"
+      },
+      {
+        "from": "lb",
+        "to": "app"
+      },
+      {
+        "from": "app",
+        "to": "db"
+      }
+    ],
+    "resilience": {}
+  },
+  "causes": [
+    "node_crash",
+    "traffic_spike",
+    "slow_dependency",
+    "cache_flush"
+  ],
+  "answer": {
+    "part": "app",
+    "cause": "node_crash"
+  },
+  "explain": "Two of the three app servers crashed, and the one left could not carry the peak on its own, so requests were dropped until the others came back.",
+  "fix_note": "A fourth app server means two stay up when half go down, enough to carry the load. Failover shortens the crash, but even a few seconds on one server drops too much at this peak.",
+  "notes": "The app servers serve far less with the same load in front of them: capacity fell, traffic did not rise. Only an app replica fixes it."
+}

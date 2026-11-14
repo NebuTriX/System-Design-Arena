@@ -1,0 +1,79 @@
+{
+  "id": "surprise-surge",
+  "number": 4,
+  "title": "Sign-ups fail for a few seconds",
+  "brief": "Sign-ups failed for several seconds this evening, then recovered on their own. Marketing says nothing was planned. The app servers never looked stressed.",
+  "tier": "medium",
+  "traffic": {
+    "shape": "plateau",
+    "ticks": 60,
+    "base_rps": 300,
+    "peak_rps": 480,
+    "jitter_pct": 5,
+    "write_pct": 20
+  },
+  "budget": 19,
+  "chaos": "traffic_spike",
+  "seed": 3,
+  "design": {
+    "nodes": [
+      {
+        "id": "client",
+        "kind": "client",
+        "replicas": 1
+      },
+      {
+        "id": "lb",
+        "kind": "load_balancer",
+        "replicas": 1
+      },
+      {
+        "id": "app",
+        "kind": "app_server",
+        "replicas": 3
+      },
+      {
+        "id": "cache",
+        "kind": "cache",
+        "replicas": 1
+      },
+      {
+        "id": "db",
+        "kind": "sql_db",
+        "replicas": 1
+      }
+    ],
+    "edges": [
+      {
+        "from": "client",
+        "to": "lb"
+      },
+      {
+        "from": "lb",
+        "to": "app"
+      },
+      {
+        "from": "app",
+        "to": "cache"
+      },
+      {
+        "from": "cache",
+        "to": "db"
+      }
+    ],
+    "resilience": {}
+  },
+  "causes": [
+    "traffic_spike",
+    "node_crash",
+    "cache_flush",
+    "slow_dependency"
+  ],
+  "answer": {
+    "part": "db",
+    "cause": "traffic_spike"
+  },
+  "explain": "A sudden traffic spike multiplied requests for a few seconds. The app servers and cache had room, but writes skip the cache, and the single database could not take them all.",
+  "fix_note": "A second database replica doubles what it can absorb in the next surge. Adding app servers or cache replicas does nothing for writes, which only the database can serve.",
+  "notes": "The spike shows in incoming traffic, but the part that fails is the database, not the app servers players blame first. Only a database replica fixes it."
+}

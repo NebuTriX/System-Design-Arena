@@ -1,0 +1,81 @@
+{
+  "id": "retry-pileup",
+  "number": 7,
+  "title": "Checkout errors keep climbing",
+  "brief": "Errors on the checkout API jumped and stayed high for several seconds. Clients retry failed calls with backoff. The cache and database look fine.",
+  "tier": "hard",
+  "traffic": {
+    "shape": "plateau",
+    "ticks": 60,
+    "base_rps": 400,
+    "peak_rps": 800,
+    "jitter_pct": 5,
+    "write_pct": 10
+  },
+  "budget": 21,
+  "chaos": "node_crash",
+  "seed": 4,
+  "design": {
+    "nodes": [
+      {
+        "id": "client",
+        "kind": "client",
+        "replicas": 1
+      },
+      {
+        "id": "lb",
+        "kind": "load_balancer",
+        "replicas": 1
+      },
+      {
+        "id": "app",
+        "kind": "app_server",
+        "replicas": 3
+      },
+      {
+        "id": "cache",
+        "kind": "cache",
+        "replicas": 1
+      },
+      {
+        "id": "db",
+        "kind": "sql_db",
+        "replicas": 2
+      }
+    ],
+    "edges": [
+      {
+        "from": "client",
+        "to": "lb"
+      },
+      {
+        "from": "lb",
+        "to": "app"
+      },
+      {
+        "from": "app",
+        "to": "cache"
+      },
+      {
+        "from": "cache",
+        "to": "db"
+      }
+    ],
+    "resilience": {
+      "retry_backoff": true
+    }
+  },
+  "causes": [
+    "node_crash",
+    "traffic_spike",
+    "slow_dependency",
+    "cache_flush"
+  ],
+  "answer": {
+    "part": "app",
+    "cause": "node_crash"
+  },
+  "explain": "Two of the three app servers crashed. Retries re-sent dropped calls on top of the normal load, so the one server left fell further behind.",
+  "fix_note": "A fourth app server keeps two standing, enough to carry the peak and the retries. A circuit breaker or failover alone still leaves one server facing the whole load.",
+  "notes": "Retries make the load look like a spike, but incoming traffic is flat and the app servers' capacity fell. Only an app replica fixes it."
+}

@@ -1,5 +1,6 @@
 // Package content loads the authored game content in this folder: one JSON
-// file per scenario under blitz/ and quick-build/. Files are embedded, so a
+// file per scenario under blitz/ and quick-build/, seed ghosts under ghosts/
+// and one file per Daily Outage under daily-outage/. Files are embedded, so a
 // build always carries the content it was tested with.
 //
 // A scenario fixes the traffic, write share, budget and the pool of chaos a
@@ -19,7 +20,7 @@ import (
 	"arena/engine/sim"
 )
 
-//go:embed blitz/*.json quick-build/*.json ghosts/*.json
+//go:embed blitz/*.json quick-build/*.json ghosts/*.json daily-outage/*.json
 var files embed.FS
 
 // Format is a ranked format, named after its folder.
@@ -102,6 +103,7 @@ type Catalog struct {
 	byFormat map[Format][]int
 	byID     map[string]int
 	ghosts   []Ghost
+	puzzles  []Puzzle
 }
 
 var (
@@ -116,13 +118,17 @@ func Default() (*Catalog, error) {
 	return defaultCat, defaultErr
 }
 
-// Load parses and validates every embedded scenario and seed ghost.
+// Load parses and validates every embedded scenario, seed ghost and Daily
+// Outage.
 func Load() (*Catalog, error) {
 	c, err := loadScenarios()
 	if err != nil {
 		return nil, err
 	}
 	if err := c.loadGhosts(); err != nil {
+		return nil, err
+	}
+	if err := c.loadPuzzles(); err != nil {
 		return nil, err
 	}
 	return c, nil
@@ -174,13 +180,18 @@ func loadScenarios() (*Catalog, error) {
 }
 
 func parse(raw []byte) (Scenario, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	var s Scenario
-	if err := dec.Decode(&s); err != nil {
+	if err := decodeStrict(raw, &s); err != nil {
 		return Scenario{}, err
 	}
 	return s, nil
+}
+
+// decodeStrict decodes JSON, rejecting unknown fields.
+func decodeStrict(raw []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	return dec.Decode(v)
 }
 
 // Validate checks the authoring rules and that every possible draw is a valid

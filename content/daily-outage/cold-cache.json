@@ -1,0 +1,79 @@
+{
+  "id": "cold-cache",
+  "number": 1,
+  "title": "Product pages time out at peak",
+  "brief": "Product pages started timing out in the middle of the evening peak. The database is pinned at its limit. Traffic is at the usual level for the hour, and nothing was deployed.",
+  "tier": "easy",
+  "traffic": {
+    "shape": "plateau",
+    "ticks": 60,
+    "base_rps": 400,
+    "peak_rps": 800,
+    "jitter_pct": 5,
+    "write_pct": 10
+  },
+  "budget": 19,
+  "chaos": "cache_flush",
+  "seed": 1,
+  "design": {
+    "nodes": [
+      {
+        "id": "client",
+        "kind": "client",
+        "replicas": 1
+      },
+      {
+        "id": "lb",
+        "kind": "load_balancer",
+        "replicas": 1
+      },
+      {
+        "id": "app",
+        "kind": "app_server",
+        "replicas": 3
+      },
+      {
+        "id": "cache",
+        "kind": "cache",
+        "replicas": 1
+      },
+      {
+        "id": "db",
+        "kind": "sql_db",
+        "replicas": 2
+      }
+    ],
+    "edges": [
+      {
+        "from": "client",
+        "to": "lb"
+      },
+      {
+        "from": "lb",
+        "to": "app"
+      },
+      {
+        "from": "app",
+        "to": "cache"
+      },
+      {
+        "from": "cache",
+        "to": "db"
+      }
+    ],
+    "resilience": {}
+  },
+  "causes": [
+    "cache_flush",
+    "hot_key",
+    "slow_dependency",
+    "traffic_spike"
+  ],
+  "answer": {
+    "part": "cache",
+    "cause": "cache_flush"
+  },
+  "explain": "The cache was flushed mid-peak. With nothing in it, every read went to the database, which can serve 600 requests a second, and it was swamped while the cache warmed back up.",
+  "fix_note": "A third database replica gives it enough headroom to carry the reads while the cache warms up. A second cache replica does not help: an empty cache misses no matter how many copies there are.",
+  "notes": "The database looks guilty, but it only fails because the cache stopped answering: the load jump lands on the database the tick the cache empties. Only a database replica fixes it within budget."
+}
