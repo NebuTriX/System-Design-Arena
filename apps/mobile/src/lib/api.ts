@@ -1,6 +1,6 @@
 import { createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
-import { MatchService, PreviewService } from '@arena/core';
+import { DailyService, MatchService, PreviewService } from '@arena/core';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
@@ -34,3 +34,4 @@ const transport = createConnectTransport({ baseUrl, useBinaryFormat: false, inte
 
 export const matches = createClient(MatchService, transport);
 export const previews = createClient(PreviewService, transport);
+export const daily = createClient(DailyService, transport);

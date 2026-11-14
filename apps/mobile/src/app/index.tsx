@@ -1,11 +1,11 @@
-import { Format, type Rating } from '@arena/core';
+import { Format, streakText, type GetStreakResponse, type Rating } from '@arena/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { RankBadge } from '@/components/opponent';
 import { Button, Card, Heading, Muted, Screen } from '@/components/ui';
-import { matches } from '@/lib/api';
+import { daily, matches } from '@/lib/api';
 
 function RatingLine({ rating }: { rating?: Rating }) {
   if (!rating) return null;
@@ -20,14 +20,19 @@ export default function Home() {
   const [busy, setBusy] = useState<Format>();
   const [error, setError] = useState<string>();
   const [ratings, setRatings] = useState<Rating[]>([]);
+  const [streak, setStreak] = useState<GetStreakResponse>();
 
-  // Refresh ratings whenever home comes back into view, after a match.
+  // Refresh ratings and the streak whenever home comes back into view.
   useFocusEffect(
     useCallback(() => {
       let live = true;
       matches
         .getRatings({})
         .then((r) => live && setRatings(r.ratings))
+        .catch(() => {});
+      daily
+        .getStreak({})
+        .then((r) => live && setStreak(r))
         .catch(() => {});
       return () => {
         live = false;
@@ -53,11 +58,23 @@ export default function Home() {
 
   return (
     <Screen>
-      <View className="flex-1 justify-center gap-6 px-4">
+      <ScrollView contentContainerClassName="grow justify-center gap-6 px-4 py-6">
         <View className="gap-2">
           <Text className="font-sans-semibold text-4xl text-text">System Design Arena</Text>
           <Muted>Build an architecture. Survive the chaos. Same seed, same traffic, fair fight.</Muted>
         </View>
+        <Card className="gap-3 border-accent">
+          <View className="flex-row items-baseline justify-between">
+            <Heading>Daily Outage</Heading>
+            <Text className="font-sans-medium text-xs text-accent">🔥 {streakText(streak?.streak)}</Text>
+          </View>
+          <Muted>
+            {streak?.playedToday
+              ? "✓ Today's outage is done. A new one arrives at midnight (India time)."
+              : 'Two minutes to find where today’s outage started and why, then one change to fix it.'}
+          </Muted>
+          <Button label={streak?.playedToday ? "See today's result" : "Play today's outage"} onPress={() => router.push('/daily')} />
+        </Card>
         <Card className="gap-3">
           <View className="flex-row items-baseline justify-between">
             <Heading>Quick Build</Heading>
@@ -88,7 +105,7 @@ export default function Home() {
             </Text>
           )}
         </Card>
-      </View>
+      </ScrollView>
     </Screen>
   );
 }
