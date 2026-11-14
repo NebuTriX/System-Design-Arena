@@ -1,4 +1,5 @@
-// Package store persists matches, submissions, ghosts and ratings. Postgres is
+// Package store persists matches, submissions, ghosts, ratings and Daily
+// Outage plays. Postgres is
 // the real implementation; Memory backs tests and running the API with no
 // database.
 package store
@@ -6,6 +7,7 @@ package store
 import (
 	"context"
 	"errors"
+	"time"
 
 	arenav1 "arena/apps/api/gen/arena/v1"
 )
@@ -84,4 +86,44 @@ type Store interface {
 	// GetRating returns the player's rating and rated games in the format,
 	// or the default rating and 0 when they have not played it.
 	GetRating(ctx context.Context, playerID string, format arenav1.Format) (rating, games int, err error)
+
+	// OpenDaily records that the player opened the day's Daily Outage at the
+	// given time, unless they already had, and returns their play of it.
+	OpenDaily(ctx context.Context, playerID, date string, at time.Time) (DailyPlay, error)
+	// GetDailyPlay returns the player's play of a day, or ErrNotFound.
+	GetDailyPlay(ctx context.Context, playerID, date string) (DailyPlay, error)
+	// Diagnose records the player's answer. ErrNotFound if they never opened
+	// the day, ErrConflict if they already answered.
+	Diagnose(ctx context.Context, playerID, date string, d *arenav1.Diagnosis) error
+	// FixDaily records the player's one fix. ErrNotFound if they never opened
+	// the day, ErrConflict if they have not answered yet or already tried one.
+	FixDaily(ctx context.Context, playerID, date string, f DailyFix) error
+	// DailyDays lists the days the player answered, oldest first.
+	DailyDays(ctx context.Context, playerID string) ([]DailyDay, error)
+}
+
+// DailyPlay is one player's play of one Daily Outage day.
+type DailyPlay struct {
+	PlayerID string
+	// YYYY-MM-DD, India time.
+	Date     string
+	OpenedAt time.Time
+	// Nil until the player answers.
+	Diagnosis *arenav1.Diagnosis
+	// Nil until the player tries a fix.
+	Fix *DailyFix
+}
+
+// DailyFix is the move a player tried and whether it held. The fixed design
+// and its result are rebuilt from the content when needed.
+type DailyFix struct {
+	MoveID string
+	Held   bool
+}
+
+// DailyDay is a day the player answered, for streaks.
+type DailyDay struct {
+	Date string
+	// Both steps of the diagnosis were right.
+	Solved bool
 }

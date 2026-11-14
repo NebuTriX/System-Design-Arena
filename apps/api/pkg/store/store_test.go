@@ -307,6 +307,74 @@ func contract(t *testing.T, newStore func(*testing.T) Store) {
 			t.Fatalf("unknown ghost: err = %v, want ErrNotFound", err)
 		}
 	})
+
+	t.Run("a daily play is opened, answered and fixed once each", func(t *testing.T) {
+		s := newStore(t)
+		player := uniq(t, "player")
+		day := "2026-11-20"
+		// Postgres keeps microseconds.
+		opened := time.Unix(1_800_000_000, 123_456_000).UTC()
+		d := &arenav1.Diagnosis{PartId: "db", PartCorrect: true, CauseCorrect: true, AnswerPartId: "db", ElapsedMs: 61_000}
+
+		if err := s.Diagnose(ctx, player, day, d); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("answer before opening: err = %v, want ErrNotFound", err)
+		}
+		p, err := s.OpenDaily(ctx, player, day, opened)
+		if err != nil || !p.OpenedAt.Equal(opened) || p.Diagnosis != nil || p.Fix != nil {
+			t.Fatalf("open: %+v err %v", p, err)
+		}
+		// Opening again keeps the first time.
+		if again, _ := s.OpenDaily(ctx, player, day, opened.Add(time.Hour)); !again.OpenedAt.Equal(opened) {
+			t.Fatalf("reopen moved the clock to %v", again.OpenedAt)
+		}
+		if err := s.FixDaily(ctx, player, day, DailyFix{MoveID: "replica:db", Held: true}); !errors.Is(err, ErrConflict) {
+			t.Fatalf("fix before answering: err = %v, want ErrConflict", err)
+		}
+		if err := s.Diagnose(ctx, player, day, d); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Diagnose(ctx, player, day, d); !errors.Is(err, ErrConflict) {
+			t.Fatalf("second answer: err = %v, want ErrConflict", err)
+		}
+		if err := s.FixDaily(ctx, player, day, DailyFix{MoveID: "replica:db", Held: true}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.FixDaily(ctx, player, day, DailyFix{MoveID: "failover"}); !errors.Is(err, ErrConflict) {
+			t.Fatalf("second fix: err = %v, want ErrConflict", err)
+		}
+		got, err := s.GetDailyPlay(ctx, player, day)
+		if err != nil || !proto.Equal(got.Diagnosis, d) || got.Fix == nil || *got.Fix != (DailyFix{MoveID: "replica:db", Held: true}) {
+			t.Fatalf("stored play %+v err %v", got, err)
+		}
+		if _, err := s.GetDailyPlay(ctx, player, "2026-11-21"); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("unplayed day: err = %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("daily days list answered days in order", func(t *testing.T) {
+		s := newStore(t)
+		player := uniq(t, "player")
+		at := time.Unix(1_800_000_000, 0)
+		for _, day := range []string{"2026-11-21", "2026-11-19", "2026-11-20"} {
+			if _, err := s.OpenDaily(ctx, player, day, at); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_ = s.Diagnose(ctx, player, "2026-11-21", &arenav1.Diagnosis{PartCorrect: true})
+		_ = s.Diagnose(ctx, player, "2026-11-19", &arenav1.Diagnosis{PartCorrect: true, CauseCorrect: true})
+		// 2026-11-20 was opened but never answered, so it does not count.
+		days, err := s.DailyDays(ctx, player)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []DailyDay{{Date: "2026-11-19", Solved: true}, {Date: "2026-11-21", Solved: false}}
+		if len(days) != len(want) || days[0] != want[0] || days[1] != want[1] {
+			t.Fatalf("days = %+v, want %+v", days, want)
+		}
+		if other, _ := s.DailyDays(ctx, uniq(t, "nobody")); len(other) != 0 {
+			t.Fatalf("a new player has days: %+v", other)
+		}
+	})
 }
 
 func ids(gs []Ghost) []string {

@@ -84,6 +84,7 @@ func run(log *slog.Logger) error {
 	opts := connect.WithHandlerOptions(connect.WithReadMaxBytes(server.MaxRequestBytes))
 	mux.Handle(arenav1connect.NewMatchServiceHandler(svc, opts))
 	mux.Handle(arenav1connect.NewPreviewServiceHandler(svc, opts))
+	mux.Handle(arenav1connect.NewDailyServiceHandler(svc, opts))
 
 	addr := os.Getenv("ADDR")
 	if addr == "" {

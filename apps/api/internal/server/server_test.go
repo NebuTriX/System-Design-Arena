@@ -25,6 +25,7 @@ import (
 type env struct {
 	match   arenav1connect.MatchServiceClient
 	preview arenav1connect.PreviewServiceClient
+	daily   arenav1connect.DailyServiceClient
 	store   *store.Memory
 	queue   *queue.Memory
 	// The server's clock; tests move it to cross deadlines.
@@ -49,10 +50,12 @@ func newEnv(t *testing.T) *env {
 	mux := http.NewServeMux()
 	mux.Handle(arenav1connect.NewMatchServiceHandler(svc))
 	mux.Handle(arenav1connect.NewPreviewServiceHandler(svc))
+	mux.Handle(arenav1connect.NewDailyServiceHandler(svc))
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 	e.match = arenav1connect.NewMatchServiceClient(ts.Client(), ts.URL)
 	e.preview = arenav1connect.NewPreviewServiceClient(ts.Client(), ts.URL)
+	e.daily = arenav1connect.NewDailyServiceClient(ts.Client(), ts.URL)
 	return e
 }
 

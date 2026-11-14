@@ -18,7 +18,10 @@ type Memory struct {
 	submissions map[string]*arenav1.Submission
 	ghosts      map[string]Ghost
 	ratings     map[ratingKey]ratingRow
+	daily       map[dailyKey]DailyPlay
 }
+
+type dailyKey struct{ player, date string }
 
 type ratingKey struct {
 	player string
@@ -30,7 +33,7 @@ type ratingRow struct{ rating, games int }
 func NewMemory() *Memory {
 	return &Memory{
 		matches: map[string]*arenav1.Match{}, submissions: map[string]*arenav1.Submission{},
-		ghosts: map[string]Ghost{}, ratings: map[ratingKey]ratingRow{},
+		ghosts: map[string]Ghost{}, ratings: map[ratingKey]ratingRow{}, daily: map[dailyKey]DailyPlay{},
 	}
 }
 

@@ -32,6 +32,9 @@ var tiers = map[content.Tier]arenav1.Tier{
 	content.Hard:   arenav1.Tier_TIER_HARD,
 }
 
+// TierToProto converts a content tier to its wire form.
+func TierToProto(t content.Tier) arenav1.Tier { return tiers[t] }
+
 // SeedGhostName is what players see for a seed ghost from content/.
 const SeedGhostName = "Practice ghost"
 

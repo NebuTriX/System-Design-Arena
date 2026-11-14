@@ -317,6 +317,9 @@ func chaosFromProto(k arenav1.ChaosKind) (sim.ChaosKind, bool) {
 	return "", false
 }
 
+// ChaosKindToProto converts a chaos kind to its wire form.
+func ChaosKindToProto(k sim.ChaosKind) arenav1.ChaosKind { return chaosToProto(k) }
+
 func chaosToProto(k sim.ChaosKind) arenav1.ChaosKind {
 	for _, e := range chaosKinds {
 		if e.sim == k {

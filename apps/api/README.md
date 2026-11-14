@@ -12,6 +12,7 @@ runs the queued simulations.
 | `internal/server` | the Connect handlers |
 | `pkg/simconv` | wire types (`proto/`) to and from `engine/sim` types |
 | `pkg/scenarios` | picks a match's scenario from `content/` (module `arena/content`) and builds its wire form |
+| `pkg/daily` | Daily Outage: evidence without the cause, incident log, fix moves, grading and streaks |
 | `pkg/store` | `Store` interface, in-memory and Postgres, SQL migrations in `migrations/` |
 | `pkg/queue` | `Queue` interface, in-memory and SQS |
 | `pkg/runner` | one submission to one authoritative result; shared by the worker and dev mode |
@@ -77,6 +78,16 @@ and records the design as a new ghost in the same transaction, so a redelivered 
 
 Seed ghosts (48 per format, generated into `content/ghosts/`) are loaded at startup; existing rows are
 left alone.
+
+## Daily Outage
+
+`DailyService` serves one puzzle a day from `content/daily-outage/`, the same for everyone; the day turns
+over at midnight India time. `GetDaily` opens it for the caller and starts a 2-minute clock; the puzzle carries
+the outage's ticks and an incident log read from them (`pkg/daily`), never the events or failure moment.
+`Diagnose` grades where and why once (an answer after the clock plus 10 seconds counts as wrong) and then
+reveals the full outage and explanation; `Fix` runs one move on the same seed. Plays live in `daily_plays`
+(migration `0004`); streaks count days answered in a row, and a day stays in the streak until the next one is
+missed. Fixed designs and results are rebuilt from the content, not stored.
 
 ## Tests
 
