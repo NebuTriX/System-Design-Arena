@@ -73,6 +73,21 @@ message Design {
   Resilience resilience = 3;
 }
 
+// How offered load moves between base_rps and peak_rps (see sim.Shape).
+// Unspecified is read as a ramp, so scenarios stored before shapes existed keep
+// their meaning.
+enum TrafficShape {
+  TRAFFIC_SHAPE_UNSPECIFIED = 0;
+  // Climbs linearly from base to peak.
+  TRAFFIC_SHAPE_RAMP = 1;
+  // Peaks at the middle of the run and falls back to base.
+  TRAFFIC_SHAPE_WAVE = 2;
+  // Base for a third of the run, peak for a sixth, then fades back to base.
+  TRAFFIC_SHAPE_BURST = 3;
+  // Climbs to peak over the first quarter and holds it.
+  TRAFFIC_SHAPE_PLATEAU = 4;
+}
+
 message Scenario {
   int32 ticks = 1;
   int32 base_rps = 2;
@@ -83,6 +98,7 @@ message Scenario {
   int32 write_pct = 6;
   // Most a design may spend (see Summary.cost); 0 means no cap.
   int32 budget = 7;
+  TrafficShape shape = 8;
 }
 
 // What each part costs against Scenario.budget, and how it performs. The server

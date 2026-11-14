@@ -9,6 +9,12 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# paths-filter lists a pull request's files through the API, which needs
+# pull-requests: read; nothing here writes.
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
   changes:
     runs-on: ubuntu-latest
@@ -34,6 +40,7 @@ jobs:
               - 'apps/api/**'
               - 'engine/sim/**'
               - 'engine/worker/**'
+              - 'content/**'
               - 'proto/**'
               - 'go.work'
             packages:
@@ -119,7 +126,10 @@ jobs:
       - uses: bufbuild/buf-setup-action@v1
       - run: buf generate
         working-directory: proto
-      - run: go vet arena/apps/api/... arena/engine/worker/...
+      - run: go vet arena/apps/api/... arena/engine/worker/... arena/content/...
+      # Content: every scenario, seed ghost and Daily Outage loads and is checked
+      # against the simulator, the balance gate runs, and the ghosts are current.
+      - run: go test arena/content/...
       - run: go test arena/apps/api/... arena/engine/worker/...
       - run: go build arena/apps/api arena/engine/worker
 
@@ -170,6 +180,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The app imports the generated client through @arena/core.
+      - uses: bufbuild/buf-setup-action@v1
+      - run: pnpm gen
       - run: pnpm --filter @arena/play lint
       - run: pnpm --filter @arena/play build
 
@@ -221,10 +234,11 @@ jobs:
       - run: buf breaking proto --against '.git#branch=origin/main,subdir=proto'
         if: github.event_name == 'pull_request'
 
-  # Single required check for branch protection.
+  # Single required check for branch protection. It needs changes too, so a
+  # failed path filter (which skips every job) fails it instead of passing.
   ci-ok:
     if: always()
-    needs: [engine, api, packages, site, play, mobile, infra, proto]
+    needs: [changes, engine, api, packages, site, play, mobile, infra, proto]
     runs-on: ubuntu-latest
     steps:
       - run: |

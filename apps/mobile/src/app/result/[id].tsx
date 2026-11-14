@@ -1,13 +1,15 @@
-import { Format, SubmissionStatus, type Submission } from '@arena/core';
+import { Format, Outcome, SubmissionStatus, outcomeLabel, rankOf, unratedText, type Submission } from '@arena/core';
 import { buildReplay } from '@arena/replay';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
+import { RankBadge } from '@/components/opponent';
 import { ReplayView } from '@/components/replay-view';
-import { Button, Card, Heading, Meter, Muted, Num, Screen } from '@/components/ui';
+import { Button, Card, Chip, Heading, Meter, Muted, Num, Screen } from '@/components/ui';
 import { matches } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
+import { rankText } from '@/lib/rank';
 import { describe, tipText } from '@/lib/review';
 import { recallMatch, settleScore } from '@/lib/session';
 import { useCountUp } from '@/lib/use-count-up';
@@ -16,6 +18,61 @@ const POLL_MS = 700;
 const MAX_POLLS = 60;
 
 const TONE_TEXT = { good: 'text-ok', bad: 'text-fail', neutral: 'text-text-muted' } as const;
+
+/** Who won, both scores, and what it did to the rating (or why it did nothing). */
+function ShowdownCard({ sub, score }: { sub: Submission; score: number }) {
+  const sd = sub.showdown;
+  if (!sd?.opponent) {
+    return (
+      <Card>
+        <Muted>{unratedText[sub.unrated] ?? 'Practice match.'}</Muted>
+      </Card>
+    );
+  }
+  const theirs = sd.opponentResult?.summary?.score ?? 0;
+  const tone = sd.outcome === Outcome.WIN ? 'text-ok' : sd.outcome === Outcome.LOSS ? 'text-fail' : 'text-text';
+  const symbol = sd.outcome === Outcome.WIN ? '▲' : sd.outcome === Outcome.LOSS ? '▼' : '=';
+  const rc = sd.rating;
+  const delta = rc ? rc.after - rc.before : 0;
+  const promoted = rc && rankOf(rc.after).token !== rankOf(rc.before).token;
+  return (
+    <Card className={`gap-3 ${sd.outcome === Outcome.WIN ? 'border-ok' : sd.outcome === Outcome.LOSS ? 'border-fail' : ''}`}>
+      <View className="gap-0.5">
+        <Text accessibilityRole="header" className={`font-sans-semibold text-2xl ${tone}`}>
+          {symbol} {outcomeLabel[sd.outcome] ?? 'Scored'}
+        </Text>
+        <Text className="font-sans text-sm text-text-muted">
+          vs {sd.opponent.name} <RankBadge rating={sd.opponent.rating} />
+        </Text>
+      </View>
+      <View className="flex-row gap-2">
+        <View className="flex-1 items-center rounded-xl bg-surface-2 p-2">
+          <Muted>You</Muted>
+          <Num className="text-3xl">{score}</Num>
+        </View>
+        <View className="flex-1 items-center rounded-xl bg-surface-2 p-2">
+          <Muted>{sd.opponent.name}</Muted>
+          <Num className="text-3xl">{theirs}</Num>
+        </View>
+      </View>
+      {rc ? (
+        <View className="flex-row items-baseline justify-between">
+          <Muted>Rating</Muted>
+          <Text className="font-mono-medium text-base text-text-muted">
+            {rc.before} → <Text className={rankText[rankOf(rc.after).token]}>{rc.after}</Text>{' '}
+            <Text className={delta > 0 ? 'text-ok' : delta < 0 ? 'text-fail' : 'text-text-muted'}>
+              ({delta > 0 ? '+' : ''}
+              {delta})
+            </Text>
+          </Text>
+        </View>
+      ) : (
+        <Muted>{unratedText[sub.unrated] ?? 'Not rated.'}</Muted>
+      )}
+      {promoted && <Text className={`font-sans-semibold text-sm ${rankText[rankOf(rc.after).token]}`}>Now {rankOf(rc.after).name}</Text>}
+    </Card>
+  );
+}
 
 export default function Result() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -50,6 +107,9 @@ export default function Result() {
 
   const result = sub?.status === SubmissionStatus.SCORED ? sub.result : undefined;
   const replay = useMemo(() => (result ? buildReplay(result, sub?.design) : undefined), [result, sub?.design]);
+  const sd = result ? sub?.showdown : undefined;
+  const ghostReplay = useMemo(() => (sd?.opponentResult ? buildReplay(sd.opponentResult, sd.opponentDesign) : undefined), [sd]);
+  const [watching, setWatching] = useState<'you' | 'them'>('you');
   const matchId = sub?.matchId ?? '';
   const score = result?.summary?.score;
   const before = useMemo(
@@ -57,13 +117,15 @@ export default function Result() {
     [id, matchId, score],
   );
   const held = !!result && !result.failure;
+  // Against a ghost, winning is what counts; alone, holding is.
+  const won = sd ? sd.outcome === Outcome.WIN : held;
 
   // Land the result with a haptic.
   useEffect(() => {
     if (!result) return;
-    if (held) haptics.victory();
+    if (won) haptics.victory();
     else haptics.defeat();
-  }, [result, held]);
+  }, [result, won]);
 
   const shown = useCountUp(result?.summary?.score);
 
@@ -113,6 +175,8 @@ export default function Result() {
           </Text>
         )}
 
+        {replay && sum && sub && <ShowdownCard sub={sub} score={sum.score} />}
+
         {replay && sum && (
           <>
             <Card className={`gap-3 ${held ? 'border-ok' : 'border-fail'}`}>
@@ -120,7 +184,7 @@ export default function Result() {
                 <Text className={`font-sans-semibold text-base ${held ? 'text-ok' : 'text-fail'}`}>
                   {held ? '✓ Held' : '✕ Fell'}
                 </Text>
-                <Muted>Ranked result</Muted>
+                <Muted>Your score</Muted>
               </View>
               <Num className="text-6xl">{shown}</Num>
               {before !== undefined && (
@@ -190,18 +254,29 @@ export default function Result() {
               </Card>
             )}
 
-            <ReplayView replay={replay} design={sub?.design} />
+            {ghostReplay && sd?.opponentDesign && (
+              <View className="flex-row gap-2" accessibilityRole="tablist">
+                <Chip label="Your replay" selected={watching === 'you'} onPress={() => setWatching('you')} />
+                <Chip label={`${sd.opponent?.name ?? 'Opponent'}'s replay`} selected={watching === 'them'} onPress={() => setWatching('them')} />
+              </View>
+            )}
+            {watching === 'them' && ghostReplay && sd?.opponentDesign ? (
+              <ReplayView key="them" replay={ghostReplay} design={sd.opponentDesign} />
+            ) : (
+              <ReplayView key="you" replay={replay} design={sub?.design} />
+            )}
           </>
         )}
 
         <View className="gap-2">
+          <Button label={rematching ? 'Finding an opponent…' : 'Next match'} onPress={newMatch} disabled={rematching} />
           {matchId !== '' && (
             <Button
-              label="Try this match again"
+              variant="secondary"
+              label="Practise this match again"
               onPress={() => router.replace({ pathname: builderRoute, params: { id: matchId } })}
             />
           )}
-          <Button variant="secondary" label={rematching ? 'Starting…' : 'New match'} onPress={newMatch} disabled={rematching} />
         </View>
       </ScrollView>
     </Screen>

@@ -1,0 +1,70 @@
+{
+  "id": "hot-record",
+  "number": 5,
+  "title": "Home feed stops loading",
+  "brief": "The home feed stopped loading for many users at once. The database reports both replicas up and healthy, yet it is serving far fewer requests than usual. Traffic is normal.",
+  "tier": "hard",
+  "traffic": {
+    "shape": "plateau",
+    "ticks": 60,
+    "base_rps": 300,
+    "peak_rps": 560,
+    "jitter_pct": 5,
+    "write_pct": 30
+  },
+  "budget": 18,
+  "chaos": "hot_key",
+  "seed": 3,
+  "design": {
+    "nodes": [
+      {
+        "id": "client",
+        "kind": "client",
+        "replicas": 1
+      },
+      {
+        "id": "lb",
+        "kind": "load_balancer",
+        "replicas": 1
+      },
+      {
+        "id": "app",
+        "kind": "app_server",
+        "replicas": 2
+      },
+      {
+        "id": "db",
+        "kind": "nosql_db",
+        "replicas": 2
+      }
+    ],
+    "edges": [
+      {
+        "from": "client",
+        "to": "lb"
+      },
+      {
+        "from": "lb",
+        "to": "app"
+      },
+      {
+        "from": "app",
+        "to": "db"
+      }
+    ],
+    "resilience": {}
+  },
+  "causes": [
+    "hot_key",
+    "cache_flush",
+    "db_primary_failure",
+    "traffic_spike"
+  ],
+  "answer": {
+    "part": "db",
+    "cause": "hot_key"
+  },
+  "explain": "One key went hot: everyone asked for the same record, so it all landed on one replica and the second could not help.",
+  "fix_note": "A cache in front of the database answers those repeated reads from memory and takes the hot key off the database. Another replica does nothing, because a hot key only ever hits one.",
+  "notes": "Capacity falls with both replicas up, which rules out a failure. Adding a replica does nothing (replicas stop helping under a hot key); only putting a cache in front fixes it."
+}

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"connectrpc.com/connect"
@@ -31,6 +32,17 @@ const (
 
 	// MaxRequestBytes caps request bodies; designs are small.
 	MaxRequestBytes = 1 << 20
+
+	// How long a player has to submit, and the grace after it for a slow
+	// network or an auto-submit at zero.
+	BlitzTime      = 10 * time.Minute
+	QuickBuildTime = 3 * time.Minute
+	LateGrace      = 30 * time.Second
+
+	// Matchmaking picks at random among this many ghosts nearest the
+	// player's rating, so the same player does not meet the same ghost
+	// every time.
+	ghostChoices = 5
 
 	// Until auth lands, the caller is named by this header.
 	playerHeader  = "X-Player-Id"
@@ -76,15 +88,60 @@ func randomSeed() uint64 {
 	return s
 }
 
+func randomIndex(n int) int {
+	return int(randomSeed() % uint64(n))
+}
+
+func matchTime(f arenav1.Format) time.Duration {
+	if f == arenav1.Format_FORMAT_QUICK_BUILD {
+		return QuickBuildTime
+	}
+	return BlitzTime
+}
+
+func playerOf(h http.Header) string {
+	if p := h.Get(playerHeader); p != "" {
+		return p
+	}
+	return anonymousUser
+}
+
+// CreateMatch matches the player with a ghost near their rating and plays the
+// ghost's scenario (or the one requested) on a fresh seed.
 func (s *Server) CreateMatch(ctx context.Context, req *connect.Request[arenav1.CreateMatchRequest]) (*connect.Response[arenav1.CreateMatchResponse], error) {
-	seed := randomSeed()
-	scenario, err := scenarios.ForFormat(req.Msg.GetFormat(), seed)
+	format, player := req.Msg.GetFormat(), playerOf(req.Header())
+	current, _, err := s.Store.GetRating(ctx, player, format)
 	if err != nil {
+		return nil, s.internal(err)
+	}
+	ghosts, err := s.Store.NearestGhosts(ctx, format, req.Msg.GetScenarioId(), current, player, ghostChoices)
+	if err != nil {
+		return nil, s.internal(err)
+	}
+	seed := randomSeed()
+	scenarioID := req.Msg.GetScenarioId()
+	var opponent *arenav1.Opponent
+	if len(ghosts) > 0 {
+		g := ghosts[randomIndex(len(ghosts))]
+		scenarioID = g.ScenarioID
+		opponent = &arenav1.Opponent{GhostId: g.ID, Name: g.Name, Rating: int32(g.Rating)}
+	}
+	scenario, info, err := scenarios.Pick(format, scenarioID, seed)
+	if errors.Is(err, scenarios.ErrUnknown) && opponent != nil && req.Msg.GetScenarioId() == "" {
+		// The ghost's scenario has been retired: play without an opponent.
+		opponent = nil
+		scenario, info, err = scenarios.Pick(format, "", seed)
+	}
+	switch {
+	case errors.Is(err, scenarios.ErrUnknown):
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	case err != nil:
+		return nil, s.internal(err)
 	}
 	match := &arenav1.Match{
-		Id: s.NewID("mch"), Format: req.Msg.GetFormat(), Seed: seed, Scenario: scenario,
-		Prices: simconv.PricesToProto(),
+		Id: s.NewID("mch"), Format: format, Seed: seed, Scenario: scenario,
+		Prices: simconv.PricesToProto(), ScenarioInfo: info,
+		Opponent: opponent, PlayerId: player, Deadline: timestamppb.New(s.Now().Add(matchTime(format))),
 	}
 	if err := s.Store.CreateMatch(ctx, match); err != nil {
 		return nil, s.internal(err)
@@ -97,6 +154,8 @@ func (s *Server) GetMatch(ctx context.Context, req *connect.Request[arenav1.GetM
 	if err != nil {
 		return nil, s.storeErr(err)
 	}
+	// Prices are server constants, so stores do not keep them.
+	match.Prices = simconv.PricesToProto()
 	return connect.NewResponse(&arenav1.GetMatchResponse{Match: match}), nil
 }
 
@@ -121,10 +180,7 @@ func (s *Server) SubmitDesign(ctx context.Context, req *connect.Request[arenav1.
 		}
 	}
 
-	player := req.Header().Get(playerHeader)
-	if player == "" {
-		player = anonymousUser
-	}
+	player := playerOf(req.Header())
 	sub := &arenav1.Submission{
 		Id:        s.NewID("sub"),
 		MatchId:   match.GetId(),
@@ -132,6 +188,7 @@ func (s *Server) SubmitDesign(ctx context.Context, req *connect.Request[arenav1.
 		Design:    req.Msg.GetDesign(),
 		Status:    arenav1.SubmissionStatus_SUBMISSION_STATUS_QUEUED,
 		CreatedAt: timestamppb.New(s.Now()),
+		Unrated:   s.unrated(match, player),
 	}
 	if err := s.Store.CreateSubmission(ctx, sub); err != nil {
 		return nil, s.storeErr(err)
@@ -142,6 +199,34 @@ func (s *Server) SubmitDesign(ctx context.Context, req *connect.Request[arenav1.
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("could not queue the simulation, try again"))
 	}
 	return connect.NewResponse(&arenav1.SubmitDesignResponse{Submission: sub}), nil
+}
+
+// unrated says why a submission by player to match would not be rated, or
+// UNSPECIFIED when it would. The store turns a second rated submission into a
+// retry, which is safe under races.
+func (s *Server) unrated(match *arenav1.Match, player string) arenav1.Unrated {
+	switch {
+	case match.GetOpponent() == nil:
+		return arenav1.Unrated_UNRATED_NO_OPPONENT
+	case match.GetPlayerId() != player:
+		return arenav1.Unrated_UNRATED_NOT_YOURS
+	case match.GetDeadline() != nil && s.Now().After(match.GetDeadline().AsTime().Add(LateGrace)):
+		return arenav1.Unrated_UNRATED_LATE
+	}
+	return arenav1.Unrated_UNRATED_UNSPECIFIED
+}
+
+func (s *Server) GetRatings(ctx context.Context, req *connect.Request[arenav1.GetRatingsRequest]) (*connect.Response[arenav1.GetRatingsResponse], error) {
+	player := playerOf(req.Header())
+	res := &arenav1.GetRatingsResponse{}
+	for _, f := range []arenav1.Format{arenav1.Format_FORMAT_BLITZ, arenav1.Format_FORMAT_QUICK_BUILD} {
+		r, games, err := s.Store.GetRating(ctx, player, f)
+		if err != nil {
+			return nil, s.internal(err)
+		}
+		res.Ratings = append(res.Ratings, &arenav1.Rating{Format: f, Rating: int32(r), Games: int32(games)})
+	}
+	return connect.NewResponse(res), nil
 }
 
 func (s *Server) GetSubmission(ctx context.Context, req *connect.Request[arenav1.GetSubmissionRequest]) (*connect.Response[arenav1.GetSubmissionResponse], error) {

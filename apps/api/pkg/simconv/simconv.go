@@ -68,6 +68,29 @@ func DesignFromProto(d *arenav1.Design) (sim.Design, error) {
 	return out, nil
 }
 
+// DesignToProto converts a simulator design to its wire form, without layout.
+func DesignToProto(d sim.Design) *arenav1.Design {
+	out := &arenav1.Design{Resilience: &arenav1.Resilience{
+		Failover: d.Resilience.Failover, RetryBackoff: d.Resilience.RetryBackoff, CircuitBreaker: d.Resilience.CircuitBreaker,
+	}}
+	for _, n := range d.Nodes {
+		out.Nodes = append(out.Nodes, &arenav1.Node{Id: n.ID, Kind: kindToProto(n.Kind), Replicas: int32(n.Replicas)})
+	}
+	for _, e := range d.Edges {
+		out.Edges = append(out.Edges, &arenav1.Edge{From: e.From, To: e.To})
+	}
+	return out
+}
+
+func kindToProto(k sim.Kind) arenav1.ComponentKind {
+	for _, m := range kinds {
+		if m.sim == k {
+			return m.wire
+		}
+	}
+	return arenav1.ComponentKind_COMPONENT_KIND_UNSPECIFIED
+}
+
 // ScenarioFromProto converts a wire scenario.
 func ScenarioFromProto(s *arenav1.Scenario) (sim.Scenario, error) {
 	if s == nil {
@@ -81,6 +104,11 @@ func ScenarioFromProto(s *arenav1.Scenario) (sim.Scenario, error) {
 		WritePct:  int(s.GetWritePct()),
 		Budget:    int(s.GetBudget()),
 	}
+	shape, ok := shapeFromProto(s.GetShape())
+	if !ok {
+		return sim.Scenario{}, invalid("unknown traffic shape %v", s.GetShape())
+	}
+	out.Shape = shape
 	for _, c := range s.GetChaos() {
 		k, ok := chaosFromProto(c)
 		if !ok {
@@ -100,11 +128,44 @@ func ScenarioToProto(s sim.Scenario) *arenav1.Scenario {
 		JitterPct: int32(s.JitterPct),
 		WritePct:  int32(s.WritePct),
 		Budget:    int32(s.Budget),
+		Shape:     shapeToProto(s.Shape),
 	}
 	for _, c := range s.Chaos {
 		out.Chaos = append(out.Chaos, chaosToProto(c))
 	}
 	return out
+}
+
+var shapes = []struct {
+	wire arenav1.TrafficShape
+	sim  sim.Shape
+}{
+	{arenav1.TrafficShape_TRAFFIC_SHAPE_RAMP, sim.ShapeRamp},
+	{arenav1.TrafficShape_TRAFFIC_SHAPE_WAVE, sim.ShapeWave},
+	{arenav1.TrafficShape_TRAFFIC_SHAPE_BURST, sim.ShapeBurst},
+	{arenav1.TrafficShape_TRAFFIC_SHAPE_PLATEAU, sim.ShapePlateau},
+}
+
+// Unspecified reads as a ramp: scenarios stored before shapes existed ramped.
+func shapeFromProto(s arenav1.TrafficShape) (sim.Shape, bool) {
+	if s == arenav1.TrafficShape_TRAFFIC_SHAPE_UNSPECIFIED {
+		return sim.ShapeRamp, true
+	}
+	for _, m := range shapes {
+		if m.wire == s {
+			return m.sim, true
+		}
+	}
+	return "", false
+}
+
+func shapeToProto(s sim.Shape) arenav1.TrafficShape {
+	for _, m := range shapes {
+		if m.sim == s {
+			return m.wire
+		}
+	}
+	return arenav1.TrafficShape_TRAFFIC_SHAPE_UNSPECIFIED
 }
 
 // ResultToProto converts a simulator result to its wire form, including the
@@ -255,6 +316,9 @@ func chaosFromProto(k arenav1.ChaosKind) (sim.ChaosKind, bool) {
 	}
 	return "", false
 }
+
+// ChaosKindToProto converts a chaos kind to its wire form.
+func ChaosKindToProto(k sim.ChaosKind) arenav1.ChaosKind { return chaosToProto(k) }
 
 func chaosToProto(k sim.ChaosKind) arenav1.ChaosKind {
 	for _, e := range chaosKinds {

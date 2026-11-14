@@ -50,11 +50,30 @@ type Design struct {
 	Resilience Resilience
 }
 
+// Shape is how offered load moves between BaseRPS and PeakRPS over a run.
+type Shape string
+
+const (
+	// ShapeRamp climbs linearly from base to peak. It is the zero value.
+	ShapeRamp Shape = ""
+	// ShapeWave climbs to peak at the middle of the run and falls back to base,
+	// like a day of traffic.
+	ShapeWave Shape = "wave"
+	// ShapeBurst holds base for the first third, jumps to peak for a sixth of
+	// the run, then fades back to base over the next sixth: a flash sale.
+	ShapeBurst Shape = "burst"
+	// ShapePlateau climbs to peak over the first quarter and holds it.
+	ShapePlateau Shape = "plateau"
+)
+
+// Shapes lists every traffic shape in a fixed order.
+func Shapes() []Shape { return []Shape{ShapeRamp, ShapeWave, ShapeBurst, ShapePlateau} }
+
 // Scenario describes the traffic and chaos a design is tested against. One
-// tick is one simulated second. Offered load ramps linearly from BaseRPS to
-// PeakRPS and is then jittered by up to ±JitterPct percent using the seeded
-// traffic stream. Chaos lists the events to schedule; when and where they hit
-// is derived from the seed.
+// tick is one simulated second. Offered load moves from BaseRPS towards
+// PeakRPS following Shape and is then jittered by up to ±JitterPct percent
+// using the seeded traffic stream. Chaos lists the events to schedule; when and
+// where they hit is derived from the seed.
 //
 // WritePct is the share of requests that are writes: caches and CDNs cannot
 // answer them, so they always reach the database. Budget caps what a design may
@@ -67,6 +86,7 @@ type Scenario struct {
 	WritePct  int
 	Budget    int
 	Chaos     []ChaosKind
+	Shape     Shape
 }
 
 const (
@@ -102,6 +122,8 @@ func (s Scenario) validate() error {
 		return invalid("budget %d out of range 0..%d", s.Budget, MaxBudget)
 	case len(s.Chaos) > MaxChaosEvents:
 		return invalid("%d chaos events exceeds the maximum of %d", len(s.Chaos), MaxChaosEvents)
+	case !validShape(s.Shape):
+		return invalid("unknown traffic shape %q", s.Shape)
 	}
 	for _, k := range s.Chaos {
 		if _, ok := chaosDurations[k]; !ok {
@@ -109,6 +131,15 @@ func (s Scenario) validate() error {
 		}
 	}
 	return nil
+}
+
+func validShape(sh Shape) bool {
+	for _, s := range Shapes() {
+		if s == sh {
+			return true
+		}
+	}
+	return false
 }
 
 // graph is a validated, indexed design. order is a topological order that is

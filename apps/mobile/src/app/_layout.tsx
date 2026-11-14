@@ -45,6 +45,7 @@ export default function RootLayout() {
         <Stack.Screen name="match/[id]" options={{ title: 'Quick Build' }} />
         <Stack.Screen name="blitz/[id]" options={{ title: 'Blitz' }} />
         <Stack.Screen name="result/[id]" options={{ title: 'Result' }} />
+        <Stack.Screen name="daily" options={{ title: 'Daily Outage' }} />
       </Stack>
     </>
   );

@@ -62,8 +62,10 @@ func allSlotDesigns() []slotDesign {
 	return out
 }
 
-// qbScenario holds the Quick Build traffic, write share and budget. Keep it in
-// step with apps/api/pkg/scenarios.
+// qbScenario holds the traffic, write share and budget of the first Quick
+// Build scenario, content/quick-build/launch-day.json. The engine's sweeps tune
+// the rules against it; each scenario's own balance is checked by the gate in
+// content/.
 //
 // ARENA_QB="base,peak,write,budget" overrides the numbers while tuning.
 func qbScenario() Scenario {
@@ -85,7 +87,8 @@ func affordable() []slotDesign {
 	return out
 }
 
-// quickBuild mirrors apps/api/pkg/scenarios for FORMAT_QUICK_BUILD.
+// quickBuild mirrors launch-day's chaos draw (content.Scenario.Sim) with the
+// full pool.
 func quickBuild(seed uint64) Scenario {
 	kinds := ChaosKinds()
 	count := uint64(len(kinds))

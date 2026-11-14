@@ -1,0 +1,13 @@
+{
+  "id": "launch-day",
+  "title": "Launch day",
+  "brief": "Your app goes live this morning. Traffic climbs steadily from the first visitors to a crowd more than three times the size. Most requests read the same pages; a few write. Anything can go wrong on day one.",
+  "tier": "easy",
+  "traffic": { "shape": "ramp", "ticks": 60, "base_rps": 300, "peak_rps": 1000, "jitter_pct": 8, "write_pct": 15 },
+  "budget": 22,
+  "chaos": {
+    "pool": ["traffic_spike", "node_crash", "db_primary_failure", "cache_flush", "hot_key", "slow_dependency"],
+    "count": 2
+  },
+  "notes": "The tutorial match. A CDN and a cache carry the reads; two or three app servers cover the peak. Any chaos can appear, so a replica and failover on the database are the safe extra spend."
+}

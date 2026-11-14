@@ -1,6 +1,7 @@
 go 1.25.4
 
 use (
+	./content
 	./apps/api
 	./engine/sim
 	./engine/worker

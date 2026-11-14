@@ -28,7 +28,7 @@ import {
   type SimResult,
 } from '@arena/core';
 import { activeEvents, buildReplay, dropSeries, frameAt, peakLinkLoad } from '@arena/replay';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -36,6 +36,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { DesignCanvas, type CanvasHandle } from '@/components/canvas/design-canvas';
 import { LinkSheet, PartSheet, SystemSheet } from '@/components/canvas/sheets';
 import { MatchBrief } from '@/components/match-brief';
+import { MatchClock, OpponentChip } from '@/components/opponent';
 import { DragGhost, TrayItem, type DragPoint } from '@/components/tray-item';
 import { Button, Meter, Muted, Num, Screen } from '@/components/ui';
 import { matches, previews } from '@/lib/api';
@@ -43,6 +44,7 @@ import { haptics } from '@/lib/haptics';
 import { chaosLabel, editErrorText, failureReasonLabel, kindLabel } from '@/lib/labels';
 import { nodeName } from '@/lib/review';
 import { recallMatch, rememberGraph } from '@/lib/session';
+import { useAutoSubmit, useCountdown } from '@/lib/use-countdown';
 
 const TRAY: ComponentKind[] = [
   ComponentKind.CDN,
@@ -233,12 +235,17 @@ export default function Builder() {
     }
   }
 
+  // At zero whatever is on the canvas is submitted, unless this is a practice retry.
+  const timeLeft = useCountdown(match?.deadline);
+  useAutoSubmit(timeLeft, !blocked && !busy && memory === undefined, () => void submit());
+
   const selectedNode = sheet?.kind === 'part' ? graph.nodes.find((n) => n.id === sheet.id) : undefined;
   const selectedEdge = sheet?.kind === 'link' ? graph.edges[sheet.index] : undefined;
   const firstIssue = issues[0];
 
   return (
     <Screen>
+      <Stack.Screen options={{ title: match?.scenarioInfo?.title ? `Blitz · ${match.scenarioInfo.title}` : 'Blitz' }} />
       <View
         ref={root}
         collapsable={false}
@@ -246,6 +253,12 @@ export default function Builder() {
         onLayout={() => root.current?.measureInWindow((x, y) => setRootAt({ x, y }))}>
         {/* Top strip: budget, the match's chaos, system settings. */}
         <View className="gap-2 border-b border-border bg-surface px-4 py-2.5">
+          {match && (
+            <View className="flex-row items-center justify-between gap-2">
+              <OpponentChip opponent={match.opponent} />
+              <MatchClock left={timeLeft} />
+            </View>
+          )}
           <View className="flex-row items-center gap-3">
             <View className="flex-1 gap-1">
               <View className="flex-row items-baseline justify-between">
@@ -265,7 +278,7 @@ export default function Builder() {
             <StripButton label="⚙ System" a11y="System settings: failover, retries, circuit breaker" onPress={() => setSheet({ kind: 'system' })} />
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-            <StripButton label="ⓘ Match" a11y="About this match" onPress={() => setSheet({ kind: 'match' })} />
+            <StripButton label={`ⓘ ${match?.scenarioInfo?.title || 'Match'}`} a11y="About this match" onPress={() => setSheet({ kind: 'match' })} />
             {sc?.chaos.map((c) => (
               <View key={c} className={`flex-row items-center rounded-full border px-3 py-1 ${active.some((e) => e.kind === c) ? 'border-warn bg-surface-2' : 'border-border'}`}>
                 <Text className="font-sans-medium text-xs text-warn">⚡ {chaosLabel[c] ?? 'Chaos'}</Text>
@@ -371,7 +384,7 @@ export default function Builder() {
           {sheet?.kind === 'match' && (
             <View className="absolute bottom-0 left-0 right-0 p-3">
               <Pressable accessibilityRole="button" accessibilityLabel="Close match details" onPress={() => setSheet(undefined)}>
-                <MatchBrief scenario={sc} failed={!!error} />
+                <MatchBrief scenario={sc} info={match?.scenarioInfo} failed={!!error} />
               </Pressable>
             </View>
           )}

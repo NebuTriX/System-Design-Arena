@@ -11,7 +11,8 @@ runs the queued simulations.
 | `main.go` | wiring and config from the environment |
 | `internal/server` | the Connect handlers |
 | `pkg/simconv` | wire types (`proto/`) to and from `engine/sim` types |
-| `pkg/scenarios` | built-in scenarios per format (placeholder for `content/`) |
+| `pkg/scenarios` | picks a match's scenario from `content/` (module `arena/content`) and builds its wire form |
+| `pkg/daily` | Daily Outage: evidence without the cause, incident log, fix moves, grading and streaks |
 | `pkg/store` | `Store` interface, in-memory and Postgres, SQL migrations in `migrations/` |
 | `pkg/queue` | `Queue` interface, in-memory and SQS |
 | `pkg/runner` | one submission to one authoritative result; shared by the worker and dev mode |
@@ -61,13 +62,41 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/arena.v1.MatchService/
   -ContentType application/json -Body '{"format":"FORMAT_QUICK_BUILD"}'
 ```
 
+The seed picks one of the format's scenarios. To play a particular one, add its ID, for example
+`'{"format":"FORMAT_BLITZ","scenarioId":"chat"}'`.
+
+## Matches, ghosts and ratings
+
+`CreateMatch` reads the caller's rating in the format, picks at random among the 5 ghosts nearest it
+(never the caller's own), and plays the ghost's scenario on a fresh seed with a deadline (10 minutes for
+Blitz, 3 for Quick Build, plus 30 seconds' grace). The ghost's design stays hidden until the result.
+
+The worker runs both designs on the match seed (`runner.Process`). A submission is rated only if it is
+the first one to a match made for that player, submitted in time; the store enforces "first" with a
+partial unique index, and `Complete` applies the Elo change (`pkg/rating`, K 32, a draw within 5 points)
+and records the design as a new ghost in the same transaction, so a redelivered job cannot rate twice.
+
+Seed ghosts (48 per format, generated into `content/ghosts/`) are loaded at startup; existing rows are
+left alone.
+
+## Daily Outage
+
+`DailyService` serves one puzzle a day from `content/daily-outage/`, the same for everyone; the day turns
+over at midnight India time. `GetDaily` opens it for the caller and starts a 2-minute clock; the puzzle carries
+the outage's ticks and an incident log read from them (`pkg/daily`), never the events or failure moment.
+`Diagnose` grades where and why once (an answer after the clock plus 10 seconds counts as wrong) and then
+reveals the full outage and explanation; `Fix` runs one move on the same seed. Plays live in `daily_plays`
+(migration `0004`); streaks count days answered in a row, and a day stays in the streak until the next one is
+missed. Fixed designs and results are rebuilt from the content, not stored.
+
 ## Tests
 
 ```bash
 go test arena/apps/api/... arena/engine/worker/...
 ```
 
-Postgres and SQS contract tests run when `ARENA_TEST_DATABASE_URL` / `ARENA_TEST_SQS_URL` are set (see
+Postgres and SQS contract tests run when `ARENA_TEST_DATABASE_URL` / `ARENA_TEST_SQS_URL` are set. Point the
+database at its own `arena_test`, never the dev database: the tests leave ghosts that matchmaking would use (see
 `pkg/store/store_test.go` and `pkg/queue/queue_test.go` for the values); otherwise they skip.
 
 ## Known gaps
@@ -76,4 +105,6 @@ Postgres and SQS contract tests run when `ARENA_TEST_DATABASE_URL` / `ARENA_TEST
 - If queueing fails after a submission is stored, it stays `QUEUED` with no job; if a worker dies
   mid-run it stays `SIMULATING`. A sweeper that re-queues stale rows is still to be built.
 - Results live in Postgres as JSON; moving replays to S3 comes later.
-- Ranking, Elo updates and matchmaking are not wired yet.
+- Matchmaking is ghost-only (no live opponents) and reads the deadline from the server's clock; a client
+  with a skewed clock shows the wrong countdown. Abandoned matches cost nothing.
+- Ghost ratings are frozen when recorded; leaderboards (Valkey) are not built.

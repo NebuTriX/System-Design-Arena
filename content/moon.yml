@@ -1,0 +1,10 @@
+language: 'go'
+type: 'library'
+
+tasks:
+  test:
+    command: 'go test ./...'
+    inputs:
+      - '**/*.go'
+      - '**/*.json'
+      - 'go.mod'

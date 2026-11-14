@@ -1,6 +1,7 @@
 // Words and status styling for parts, chaos and health, shared by web and
 // mobile. Status styles are Tailwind classes, which NativeWind reads too.
-import { ChaosKind, ComponentKind, FailureReason } from './gen/arena/v1/sim_pb';
+import { Outcome, Tier, Unrated } from './gen/arena/v1/match_pb';
+import { ChaosKind, ComponentKind, FailureReason, TrafficShape, type Scenario } from './gen/arena/v1/sim_pb';
 
 type HealthName = 'ok' | 'warn' | 'fail';
 
@@ -69,6 +70,76 @@ export const chaosBlurb: Partial<Record<ChaosKind, string>> = {
   [ChaosKind.HOT_KEY]: 'One hot key pins a cache or database to one shard at half speed.',
   [ChaosKind.SLOW_DEPENDENCY]: 'A database or queue slows right down and loses half its capacity.',
 };
+
+/** How traffic moves over a match. Unspecified is a ramp, as the server reads it. */
+export const shapeLabel: Record<TrafficShape, string> = {
+  [TrafficShape.UNSPECIFIED]: 'Climbs steadily',
+  [TrafficShape.RAMP]: 'Climbs steadily',
+  [TrafficShape.WAVE]: 'Rises to a peak halfway, then falls',
+  [TrafficShape.BURST]: 'Quiet, then a sudden burst that fades',
+  [TrafficShape.PLATEAU]: 'Climbs fast, then stays at the peak',
+};
+
+export const outcomeLabel: Partial<Record<Outcome, string>> = {
+  [Outcome.WIN]: 'You won',
+  [Outcome.LOSS]: 'You lost',
+  [Outcome.DRAW]: 'Draw',
+};
+
+/** Why a submission did not count towards the rating. */
+export const unratedText: Partial<Record<Unrated, string>> = {
+  [Unrated.RETRY]: 'Practice: only your first submission to a match is rated.',
+  [Unrated.LATE]: 'Practice: submitted after the timer ran out, so it is not rated.',
+  [Unrated.NOT_YOURS]: 'Practice: this match was made for another player.',
+  [Unrated.NO_OPPONENT]: 'Practice: no opponent was available for this match.',
+};
+
+/** mm:ss for a countdown; never negative. */
+export function clock(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export const tierLabel: Partial<Record<Tier, string>> = {
+  [Tier.EASY]: 'Easy',
+  [Tier.MEDIUM]: 'Medium',
+  [Tier.HARD]: 'Hard',
+};
+
+/**
+ * The traffic curve's un-jittered level at each tick, as a share of the peak
+ * (0..1), for drawing a small chart. Mirrors sim.Scenario.level; display only.
+ */
+export function trafficCurve(s: Pick<Scenario, 'ticks' | 'baseRps' | 'peakRps' | 'shape'>): number[] {
+  const ticks = Math.max(s.ticks, 1);
+  const last = ticks - 1;
+  const base = s.baseRps;
+  const span = s.peakRps - s.baseRps;
+  const level = (t: number): number => {
+    if (last < 1) return base;
+    switch (s.shape) {
+      case TrafficShape.WAVE:
+        return s.peakRps - (span * Math.abs(2 * t - last)) / last;
+      case TrafficShape.BURST: {
+        const start = Math.floor(ticks / 3);
+        const hold = Math.floor(ticks / 6);
+        const fade = Math.max(Math.floor(ticks / 6), 1);
+        if (t < start) return base;
+        if (t < start + hold) return s.peakRps;
+        if (t < start + hold + fade) return s.peakRps - (span * (t - start - hold)) / fade;
+        return base;
+      }
+      case TrafficShape.PLATEAU: {
+        const climb = Math.max(Math.floor(ticks / 4), 1);
+        return t >= climb ? s.peakRps : base + (span * t) / climb;
+      }
+      default:
+        return base + (span * t) / last;
+    }
+  };
+  const peak = Math.max(s.peakRps, 1);
+  return Array.from({ length: ticks }, (_, t) => Math.max(level(t), 0) / peak);
+}
 
 export const failureReasonLabel: Partial<Record<FailureReason, string>> = {
   [FailureReason.OVERLOAD]: 'overloaded',

@@ -1,0 +1,70 @@
+{
+  "id": "lost-replica",
+  "number": 6,
+  "title": "Profile pages fail near the daily peak",
+  "brief": "Profile pages started failing as traffic rose towards its daily high. The database is answering, but only about half as fast as it should. The app servers have room to spare.",
+  "tier": "medium",
+  "traffic": {
+    "shape": "wave",
+    "ticks": 60,
+    "base_rps": 300,
+    "peak_rps": 640,
+    "jitter_pct": 5,
+    "write_pct": 20
+  },
+  "budget": 18,
+  "chaos": "db_primary_failure",
+  "seed": 6,
+  "design": {
+    "nodes": [
+      {
+        "id": "client",
+        "kind": "client",
+        "replicas": 1
+      },
+      {
+        "id": "lb",
+        "kind": "load_balancer",
+        "replicas": 1
+      },
+      {
+        "id": "app",
+        "kind": "app_server",
+        "replicas": 3
+      },
+      {
+        "id": "db",
+        "kind": "nosql_db",
+        "replicas": 2
+      }
+    ],
+    "edges": [
+      {
+        "from": "client",
+        "to": "lb"
+      },
+      {
+        "from": "lb",
+        "to": "app"
+      },
+      {
+        "from": "app",
+        "to": "db"
+      }
+    ],
+    "resilience": {}
+  },
+  "causes": [
+    "db_primary_failure",
+    "slow_dependency",
+    "hot_key",
+    "node_crash"
+  ],
+  "answer": {
+    "part": "db",
+    "cause": "db_primary_failure"
+  },
+  "explain": "A database node failed. NoSQL keeps serving from the replica that is left, but one replica could not carry the peak, so requests dropped until the node came back.",
+  "fix_note": "Failover brings the lost node back within a few seconds, and a cache in front takes most reads off the database so one replica is enough. Another replica does not fit the budget.",
+  "notes": "Capacity halves with latency normal, which separates a lost replica from a slow dependency or hot key. Two of five affordable moves fix it (failover or a cache in front); another database replica does not fit the budget."
+}

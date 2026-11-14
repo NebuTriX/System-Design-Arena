@@ -1,10 +1,11 @@
 import { ComponentKind, type Match, type SimResult } from '@arena/core';
 import { buildReplay } from '@arena/replay';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { MatchBrief } from '@/components/match-brief';
+import { MatchClock, OpponentChip } from '@/components/opponent';
 import { Button, Card, Chip, Heading, Meter, Muted, Num, Screen, Stepper } from '@/components/ui';
 import { matches, previews } from '@/lib/api';
 import {
@@ -19,6 +20,7 @@ import {
 import { haptics } from '@/lib/haptics';
 import { failureReasonLabel } from '@/lib/labels';
 import { recallMatch, rememberSubmission } from '@/lib/session';
+import { useAutoSubmit, useCountdown } from '@/lib/use-countdown';
 
 function Slot({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -94,14 +96,25 @@ export default function Build() {
     }
   }
 
+  // At zero the current slots are submitted, unless this is a practice retry.
+  const timeLeft = useCountdown(match?.deadline);
+  useAutoSubmit(timeLeft, !over && !busy && memory === undefined, () => void submit());
+
   const price = (kind: ComponentKind) => priceOf(prices, kind);
   const dbKind = slots.db === 'sql' ? ComponentKind.SQL_DB : ComponentKind.NOSQL_DB;
   const pv = preview ? buildReplay(preview, design) : undefined;
 
   return (
     <Screen>
+      <Stack.Screen options={{ title: match?.scenarioInfo?.title ? `Quick Build · ${match.scenarioInfo.title}` : 'Quick Build' }} />
       {/* The budget stays in view while you build. */}
       <View className="gap-1.5 border-b border-border bg-surface px-4 py-3">
+        {match && (
+          <View className="flex-row items-center justify-between gap-2">
+            <OpponentChip opponent={match.opponent} />
+            <MatchClock left={timeLeft} />
+          </View>
+        )}
         <View className="flex-row items-baseline justify-between">
           <Text className="font-sans-medium text-sm text-text-muted">Budget</Text>
           <Text className="font-mono-medium text-base text-text">
@@ -124,7 +137,7 @@ export default function Build() {
           </Card>
         )}
 
-        <MatchBrief scenario={sc} failed={!!error} />
+        <MatchBrief scenario={sc} info={match?.scenarioInfo} failed={!!error} />
 
         <Slot title="Edge" hint="Answers repeat reads at the edge. Writes still pass through.">
           <View className="flex-row flex-wrap gap-2">

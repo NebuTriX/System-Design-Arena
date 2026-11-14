@@ -1,0 +1,11 @@
+{
+  "id": "ledger",
+  "title": "Payments ledger",
+  "brief": "Every request records or checks a payment. Traffic climbs quickly and stays high. Almost half the requests are writes, which no cache can answer, and the database is the part that cannot fail.",
+  "tier": "hard",
+  "slug": "payment-system",
+  "traffic": { "shape": "plateau", "ticks": 60, "base_rps": 250, "peak_rps": 700, "jitter_pct": 8, "write_pct": 45 },
+  "budget": 22,
+  "chaos": { "pool": ["db_primary_failure", "slow_dependency", "node_crash"], "count": 2 },
+  "notes": "A CDN is wasted money here and a cache only helps the half that reads. Spend on the database and the app tier: database replicas or NoSQL for raw capacity, then failover. The chaos all hits the back end, so this is the match that teaches failover."
+}

@@ -1,0 +1,70 @@
+{
+  "id": "slow-queries",
+  "number": 3,
+  "title": "API calls crawl, then fail",
+  "brief": "Every API call got slow at once, and soon some started failing. The app servers are backing up. Traffic is the usual afternoon level.",
+  "tier": "medium",
+  "traffic": {
+    "shape": "plateau",
+    "ticks": 60,
+    "base_rps": 200,
+    "peak_rps": 400,
+    "jitter_pct": 5,
+    "write_pct": 30
+  },
+  "budget": 18,
+  "chaos": "slow_dependency",
+  "seed": 3,
+  "design": {
+    "nodes": [
+      {
+        "id": "client",
+        "kind": "client",
+        "replicas": 1
+      },
+      {
+        "id": "lb",
+        "kind": "load_balancer",
+        "replicas": 1
+      },
+      {
+        "id": "app",
+        "kind": "app_server",
+        "replicas": 3
+      },
+      {
+        "id": "db",
+        "kind": "sql_db",
+        "replicas": 2
+      }
+    ],
+    "edges": [
+      {
+        "from": "client",
+        "to": "lb"
+      },
+      {
+        "from": "lb",
+        "to": "app"
+      },
+      {
+        "from": "app",
+        "to": "db"
+      }
+    ],
+    "resilience": {}
+  },
+  "causes": [
+    "slow_dependency",
+    "db_primary_failure",
+    "hot_key",
+    "node_crash"
+  ],
+  "answer": {
+    "part": "db",
+    "cause": "slow_dependency"
+  },
+  "explain": "The database slowed down: each query took four times as long and it could serve only half as many. The app servers waited on it, so calls backed up and dropped.",
+  "fix_note": "A third database replica, or a cache in front of it, keeps enough queries moving while it is slow. More app servers only send more calls into the same slow database.",
+  "notes": "Latency rises before anything drops, which separates a slow dependency from a failure or crash. Two of six affordable moves fix it, so the player chooses between capacity and caching."
+}
