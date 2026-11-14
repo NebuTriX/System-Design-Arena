@@ -1,0 +1,192 @@
+syntax = "proto3";
+
+package arena.v1;
+
+import "arena/v1/match.proto";
+import "arena/v1/sim.proto";
+import "google/protobuf/timestamp.proto";
+
+// Daily Outage: one puzzle a day, the same for everyone (the day turns over at
+// midnight in India). The player studies an outage, says where it started and
+// what caused it, then makes one change that would have held. Not rated; it
+// feeds a streak.
+
+// One change the player may make to fix the outage (content/moves.go).
+enum MoveKind {
+  MOVE_KIND_UNSPECIFIED = 0;
+  // One more replica of node_id.
+  MOVE_KIND_REPLICA = 1;
+  // A cache in front of the database node_id.
+  MOVE_KIND_CACHE = 2;
+  // A load balancer in front of the app server node_id.
+  MOVE_KIND_LOAD_BALANCER = 3;
+  // Turn on a resilience setting for the whole design.
+  MOVE_KIND_FAILOVER = 4;
+  MOVE_KIND_RETRY_BACKOFF = 5;
+  MOVE_KIND_CIRCUIT_BREAKER = 6;
+}
+
+message FixMove {
+  string id = 1;
+  MoveKind kind = 2;
+  // The part it changes; empty for resilience settings.
+  string node_id = 3;
+  // What it adds to the design's cost.
+  int32 cost = 4;
+  // False when it would take the design over the budget.
+  bool affordable = 5;
+}
+
+// Something the outage's metrics show, for the incident log. Derived from the
+// ticks alone, so it never names the cause; clients write the words.
+enum LogCode {
+  LOG_CODE_UNSPECIFIED = 0;
+  // The part is above 85% of what it can serve. value: utilisation %.
+  LOG_CODE_HOT = 1;
+  // The part is dropping requests. value: share of its load dropped, %.
+  LOG_CODE_DROPPING = 2;
+  // The part is healthy again.
+  LOG_CODE_RECOVERED = 3;
+  // Load on the part jumped. value: rise over the previous tick, %.
+  LOG_CODE_LOAD_JUMP = 4;
+  // The part served much less with as much load. value: fall, %.
+  LOG_CODE_SERVED_FELL = 5;
+  // Average latency is high. value: ms.
+  LOG_CODE_SLOW = 6;
+  // Incoming traffic jumped. value: rise over the previous tick, %.
+  LOG_CODE_TRAFFIC_JUMP = 7;
+}
+
+message LogLine {
+  int32 tick = 1;
+  LogCode code = 2;
+  // Empty for whole-system lines.
+  string node_id = 3;
+  int32 value = 4;
+}
+
+message DailyPuzzle {
+  // #1 on the first day, counting up.
+  int32 number = 1;
+  // The day in India, YYYY-MM-DD.
+  string date = 2;
+  string title = 3;
+  // What was seen, never what caused it.
+  string brief = 4;
+  Tier tier = 5;
+  Design design = 6;
+  // Traffic and budget. Chaos is left out: it is the answer.
+  Scenario scenario = 7;
+  // The outage as monitoring saw it: ticks only, no events, failure moment or
+  // review until the player has answered (see DailyPlay.outage).
+  SimResult evidence = 8;
+  repeated LogLine log = 9;
+  // The four causes to choose from.
+  repeated ChaosKind causes = 10;
+  repeated FixMove moves = 11;
+  Prices prices = 12;
+}
+
+message Diagnosis {
+  string part_id = 1;
+  ChaosKind cause = 2;
+  bool part_correct = 3;
+  bool cause_correct = 4;
+  // The right answer.
+  string answer_part_id = 5;
+  ChaosKind answer_cause = 6;
+  // Answered after the deadline: both steps count as wrong.
+  bool timed_out = 7;
+  int32 elapsed_ms = 8;
+}
+
+message Fix {
+  string move_id = 1;
+  Design design = 2;
+  // The fixed design on the same seed.
+  SimResult result = 3;
+  bool held = 4;
+  // Every move that would have held, so the player can see the others.
+  repeated string fixing_move_ids = 5;
+  // Why the moves that hold work.
+  string note = 6;
+}
+
+// The caller's play of one day.
+message DailyPlay {
+  string date = 1;
+  // Diagnose by this time (plus a short grace) or both steps count as wrong.
+  google.protobuf.Timestamp deadline = 2;
+  // Set once the player has answered.
+  Diagnosis diagnosis = 3;
+  // Set with the diagnosis: what happened. The fix's reasoning waits for Fix.note.
+  string explain = 4;
+  // Set with the diagnosis: the full outage, events and failure moment included.
+  SimResult outage = 5;
+  // Set once the player has tried a fix (one try).
+  Fix fix = 6;
+}
+
+message Streak {
+  // Days in a row the player finished the puzzle, up to today (or yesterday,
+  // when today is not played yet).
+  int32 current = 1;
+  int32 best = 2;
+  int32 played = 3;
+  // Days with both diagnosis steps right.
+  int32 solved = 4;
+  // The last day played, YYYY-MM-DD; empty when never played.
+  string last_date = 5;
+}
+
+message GetDailyRequest {}
+
+message GetDailyResponse {
+  DailyPuzzle puzzle = 1;
+  // Opening the puzzle starts the clock.
+  DailyPlay play = 2;
+  Streak streak = 3;
+}
+
+message GetStreakRequest {}
+
+message GetStreakResponse {
+  Streak streak = 1;
+  // Today's date, and whether the caller has finished today's puzzle.
+  string today = 2;
+  bool played_today = 3;
+}
+
+message DiagnoseRequest {
+  // The day from GetDaily, so an answer across midnight still counts.
+  string date = 1;
+  string part_id = 2;
+  ChaosKind cause = 3;
+}
+
+message DiagnoseResponse {
+  DailyPlay play = 1;
+  Streak streak = 2;
+}
+
+message FixRequest {
+  string date = 1;
+  string move_id = 2;
+}
+
+message FixResponse {
+  DailyPlay play = 1;
+  Streak streak = 2;
+}
+
+service DailyService {
+  // Today's puzzle and the caller's play of it; the first call starts the
+  // caller's clock.
+  rpc GetDaily(GetDailyRequest) returns (GetDailyResponse);
+  // The caller's streak, without opening today's puzzle.
+  rpc GetStreak(GetStreakRequest) returns (GetStreakResponse);
+  // Answers where the outage started and why. Once per day.
+  rpc Diagnose(DiagnoseRequest) returns (DiagnoseResponse);
+  // Tries one move after diagnosing. Once per day.
+  rpc Fix(FixRequest) returns (FixResponse);
+}
