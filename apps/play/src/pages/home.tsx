@@ -1,11 +1,11 @@
-import { Format } from '@arena/core';
+import { Format, streakText } from '@arena/core';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import { RankBadge } from '@/components/opponent';
 import { Button } from '@/components/ui';
-import { matches } from '@/lib/api';
+import { daily, matches } from '@/lib/api';
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -13,6 +13,7 @@ export function HomePage() {
   const [error, setError] = useState<string>();
   const ratings = useQuery({ queryKey: ['ratings'], queryFn: async () => (await matches.getRatings({})).ratings });
   const blitz = ratings.data?.find((r) => r.format === Format.BLITZ);
+  const streak = useQuery({ queryKey: ['streak'], queryFn: () => daily.getStreak({}) });
 
   async function playBlitz() {
     setBusy(true);
@@ -33,6 +34,22 @@ export function HomePage() {
         <h1 className="text-4xl font-semibold">System Design Arena</h1>
         <p className="text-text-muted">Build an architecture. Survive the chaos. Same seed, same traffic, fair fight.</p>
       </div>
+      <section className="flex flex-col gap-3 rounded-2xl border border-accent bg-surface p-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-lg font-semibold">Daily Outage</h2>
+          <span className="text-sm font-medium text-accent">🔥 {streakText(streak.data?.streak)}</span>
+        </div>
+        <p className="text-sm text-text-muted">
+          {streak.data?.playedToday
+            ? "✓ Today's outage is done. A new one arrives at midnight, India time."
+            : 'Two minutes to find where today’s outage started and why, then one change to fix it.'}
+        </p>
+        <Link to="/daily">
+          <Button variant={streak.data?.playedToday ? 'secondary' : 'primary'} className="h-11 w-full">
+            {streak.data?.playedToday ? "See today's result" : "Play today's outage"}
+          </Button>
+        </Link>
+      </section>
       <section className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-5">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-lg font-semibold">Blitz</h2>

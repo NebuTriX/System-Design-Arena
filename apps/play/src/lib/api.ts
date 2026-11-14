@@ -1,6 +1,6 @@
 import { createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
-import { MatchService, PreviewService } from '@arena/core';
+import { DailyService, MatchService, PreviewService } from '@arena/core';
 
 const baseUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 
@@ -29,3 +29,4 @@ const transport = createConnectTransport({ baseUrl, useBinaryFormat: false, inte
 
 export const matches = createClient(MatchService, transport);
 export const previews = createClient(PreviewService, transport);
+export const daily = createClient(DailyService, transport);

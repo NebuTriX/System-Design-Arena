@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 
 import './index.css';
 import { BlitzPage } from '@/pages/blitz';
+import { DailyPage } from '@/pages/daily';
 import { HomePage } from '@/pages/home';
 import { ResultPage } from '@/pages/result';
 
@@ -31,7 +32,9 @@ const result = createRoute({
   },
 });
 
-const router = createRouter({ routeTree: root.addChildren([home, blitz, result]), basepath: '/play' });
+const dailyOutage = createRoute({ getParentRoute: () => root, path: '/daily', component: DailyPage });
+
+const router = createRouter({ routeTree: root.addChildren([home, blitz, result, dailyOutage]), basepath: '/play' });
 
 declare module '@tanstack/react-router' {
   interface Register {
