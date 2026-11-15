@@ -7,6 +7,8 @@ export * from "./labels";
 export * from "./icons";
 export * from "./review-text";
 export * from "./daily";
+export * from "./profile";
 export * from "./gen/arena/v1/sim_pb";
 export * from "./gen/arena/v1/match_pb";
 export * from "./gen/arena/v1/daily_pb";
+export * from "./gen/arena/v1/profile_pb";
