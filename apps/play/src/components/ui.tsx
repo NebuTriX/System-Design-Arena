@@ -52,15 +52,29 @@ export function Toggle({ label, price, on, onChange, disabled }: { label: string
   );
 }
 
-export function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
+export function Stepper({
+  value,
+  min,
+  max,
+  onChange,
+  label,
+  disabled,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  onChange: (n: number) => void;
+  label: string;
+  disabled?: boolean;
+}) {
   const step = 'h-8 w-8 rounded-lg border border-border bg-surface-2 text-text hover:bg-surface disabled:opacity-40 focus-visible:shadow-glow focus-visible:outline-none';
   return (
     <div className="flex items-center gap-2">
-      <button type="button" aria-label={`Fewer ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)} className={step}>
+      <button type="button" aria-label={`Fewer ${label}`} disabled={disabled || value <= min} onClick={() => onChange(value - 1)} className={step}>
         −
       </button>
       <Num className="w-6 text-center">{value}</Num>
-      <button type="button" aria-label={`More ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)} className={step}>
+      <button type="button" aria-label={`More ${label}`} disabled={disabled || value >= max} onClick={() => onChange(value + 1)} className={step}>
         +
       </button>
     </div>

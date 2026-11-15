@@ -10,6 +10,7 @@ import { FriendsPage } from '@/pages/friends';
 import { LeaderboardPage } from '@/pages/leaderboard';
 import { MePage } from '@/pages/me';
 import { ProfilePage } from '@/pages/profile';
+import { QuickBuildPage } from '@/pages/quick-build';
 import { HomePage } from '@/pages/home';
 import { ResultPage } from '@/pages/result';
 
@@ -24,6 +25,15 @@ const blitz = createRoute({
     const { id } = blitz.useParams();
     // Keyed so a rematch on the same route starts from a fresh builder.
     return <BlitzPage key={id} id={id} />;
+  },
+});
+
+const quickBuild = createRoute({
+  getParentRoute: () => root,
+  path: '/quick/$id',
+  component: function QuickBuild() {
+    const { id } = quickBuild.useParams();
+    return <QuickBuildPage key={id} id={id} />;
   },
 });
 
@@ -52,7 +62,7 @@ const profile = createRoute({
 });
 
 const router = createRouter({
-  routeTree: root.addChildren([home, blitz, result, dailyOutage, me, leaderboard, friends, profile]),
+  routeTree: root.addChildren([home, blitz, quickBuild, result, dailyOutage, me, leaderboard, friends, profile]),
   basepath: '/play',
 });
 

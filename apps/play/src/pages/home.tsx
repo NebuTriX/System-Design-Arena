@@ -1,4 +1,4 @@
-import { Format, streakText } from '@arena/core';
+import { Format, formatLabel, streakText } from '@arena/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -6,26 +6,26 @@ import { useState } from 'react';
 import { RankBadge } from '@/components/opponent';
 import { Button, Num } from '@/components/ui';
 import { daily, matches, profiles } from '@/lib/api';
+import { builderRoute } from '@/lib/routes';
 
 export function HomePage() {
   const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState<Format>();
+  const [error, setError] = useState<{ format: Format; text: string }>();
   const ratings = useQuery({ queryKey: ['ratings'], queryFn: async () => (await matches.getRatings({})).ratings });
-  const blitz = ratings.data?.find((r) => r.format === Format.BLITZ);
   const streak = useQuery({ queryKey: ['streak'], queryFn: () => daily.getStreak({}) });
   const me = useQuery({ queryKey: ['me'], queryFn: async () => (await profiles.getMe({})).me });
 
-  async function playBlitz() {
-    setBusy(true);
+  async function play(format: Format) {
+    setBusy(format);
     setError(undefined);
     try {
-      const r = await matches.createMatch({ format: Format.BLITZ });
+      const r = await matches.createMatch({ format });
       if (!r.match) throw new Error('The server returned no match.');
-      await navigate({ to: '/blitz/$id', params: { id: r.match.id } });
+      await navigate({ to: builderRoute(format), params: { id: r.match.id } });
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setBusy(false);
+      setError({ format, text: e instanceof Error ? e.message : String(e) });
+      setBusy(undefined);
     }
   }
 
@@ -75,30 +75,44 @@ export function HomePage() {
           </Button>
         </Link>
       </section>
-      <section className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-5">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-lg font-semibold">Blitz</h2>
-          {blitz && (
-            <span className="text-sm">
-              <RankBadge rating={blitz.rating} />
-              <span className="ml-2 text-text-muted">{blitz.games === 0 ? 'unrated yet' : `${blitz.games} rated`}</span>
-            </span>
-          )}
-        </div>
-        <p className="text-sm text-text-muted">
-          Ten minutes against a ghost near your rating: wire your own architecture on a free canvas, then both designs face the same traffic and
-          chaos. Win to climb.
-        </p>
-        <Button onClick={playBlitz} disabled={busy} className="h-11">
-          {busy ? 'Finding an opponent…' : 'Play Blitz'}
-        </Button>
-        {error && (
-          <p aria-live="polite" className="text-sm text-fail">
-            ✕ Could not reach the server: {error}
-          </p>
-        )}
-      </section>
-      <p className="text-sm text-text-muted">Quick Build is in the mobile app for now.</p>
+      {FORMATS.map((f) => {
+        const rating = ratings.data?.find((r) => r.format === f.format);
+        const label = formatLabel[f.format] ?? 'Match';
+        return (
+          <section key={f.format} className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-5">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className="text-lg font-semibold">{label}</h2>
+              {rating && (
+                <span className="text-sm">
+                  <RankBadge rating={rating.rating} />
+                  <span className="ml-2 text-text-muted">{rating.games === 0 ? 'unrated yet' : `${rating.games} rated`}</span>
+                </span>
+              )}
+            </div>
+            <p className="text-sm text-text-muted">{f.blurb}</p>
+            <Button onClick={() => play(f.format)} disabled={busy !== undefined} className="h-11">
+              {busy === f.format ? 'Finding an opponent…' : `Play ${label}`}
+            </Button>
+            {error?.format === f.format && (
+              <p aria-live="polite" className="text-sm text-fail">
+                ✕ Could not reach the server: {error.text}
+              </p>
+            )}
+          </section>
+        );
+      })}
     </main>
   );
 }
+
+const FORMATS = [
+  {
+    format: Format.QUICK_BUILD,
+    blurb: 'Three minutes against a ghost: pick an edge, app servers, a cache and a database within budget, then survive the same traffic and chaos.',
+  },
+  {
+    format: Format.BLITZ,
+    blurb:
+      'Ten minutes against a ghost near your rating: wire your own architecture on a free canvas, then both designs face the same traffic and chaos. Win to climb.',
+  },
+];
