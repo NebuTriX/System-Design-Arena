@@ -6,6 +6,10 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import { BlitzPage } from '@/pages/blitz';
 import { DailyPage } from '@/pages/daily';
+import { FriendsPage } from '@/pages/friends';
+import { LeaderboardPage } from '@/pages/leaderboard';
+import { MePage } from '@/pages/me';
+import { ProfilePage } from '@/pages/profile';
 import { HomePage } from '@/pages/home';
 import { ResultPage } from '@/pages/result';
 
@@ -34,7 +38,23 @@ const result = createRoute({
 
 const dailyOutage = createRoute({ getParentRoute: () => root, path: '/daily', component: DailyPage });
 
-const router = createRouter({ routeTree: root.addChildren([home, blitz, result, dailyOutage]), basepath: '/play' });
+const me = createRoute({ getParentRoute: () => root, path: '/me', component: MePage });
+const leaderboard = createRoute({ getParentRoute: () => root, path: '/leaderboard', component: LeaderboardPage });
+const friends = createRoute({ getParentRoute: () => root, path: '/friends', component: FriendsPage });
+
+const profile = createRoute({
+  getParentRoute: () => root,
+  path: '/u/$handle',
+  component: function Profile() {
+    const { handle } = profile.useParams();
+    return <ProfilePage key={handle} handle={handle} />;
+  },
+});
+
+const router = createRouter({
+  routeTree: root.addChildren([home, blitz, result, dailyOutage, me, leaderboard, friends, profile]),
+  basepath: '/play',
+});
 
 declare module '@tanstack/react-router' {
   interface Register {

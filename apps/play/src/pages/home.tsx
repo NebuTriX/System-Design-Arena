@@ -4,8 +4,8 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import { RankBadge } from '@/components/opponent';
-import { Button } from '@/components/ui';
-import { daily, matches } from '@/lib/api';
+import { Button, Num } from '@/components/ui';
+import { daily, matches, profiles } from '@/lib/api';
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -14,6 +14,7 @@ export function HomePage() {
   const ratings = useQuery({ queryKey: ['ratings'], queryFn: async () => (await matches.getRatings({})).ratings });
   const blitz = ratings.data?.find((r) => r.format === Format.BLITZ);
   const streak = useQuery({ queryKey: ['streak'], queryFn: () => daily.getStreak({}) });
+  const me = useQuery({ queryKey: ['me'], queryFn: async () => (await profiles.getMe({})).me });
 
   async function playBlitz() {
     setBusy(true);
@@ -34,6 +35,30 @@ export function HomePage() {
         <h1 className="text-4xl font-semibold">System Design Arena</h1>
         <p className="text-text-muted">Build an architecture. Survive the chaos. Same seed, same traffic, fair fight.</p>
       </div>
+      <nav aria-label="You" className="flex flex-wrap items-center gap-2 text-sm">
+        {me.data?.player?.handle ? (
+          <Link to="/u/$handle" params={{ handle: me.data.player.handle }}>
+            <Button variant="secondary">{me.data.player.handle}</Button>
+          </Link>
+        ) : (
+          <Link to="/me">
+            <Button>Claim your handle</Button>
+          </Link>
+        )}
+        <Link to="/leaderboard">
+          <Button variant="secondary">Leaderboards</Button>
+        </Link>
+        <Link to="/friends">
+          <Button variant="secondary">
+            Friends
+            {(me.data?.incomingRequests ?? 0) > 0 && (
+              <span className="rounded-full bg-accent px-1.5 text-xs">
+                <Num>{me.data?.incomingRequests}</Num> new
+              </span>
+            )}
+          </Button>
+        </Link>
+      </nav>
       <section className="flex flex-col gap-3 rounded-2xl border border-accent bg-surface p-5">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-lg font-semibold">Daily Outage</h2>
