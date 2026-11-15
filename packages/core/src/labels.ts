@@ -1,9 +1,14 @@
 // Words and status styling for parts, chaos and health, shared by web and
 // mobile. Status styles are Tailwind classes, which NativeWind reads too.
-import { Outcome, Tier, Unrated } from './gen/arena/v1/match_pb';
+import { Format, Outcome, Tier, Unrated } from './gen/arena/v1/match_pb';
 import { ChaosKind, ComponentKind, FailureReason, TrafficShape, type Scenario } from './gen/arena/v1/sim_pb';
 
 type HealthName = 'ok' | 'warn' | 'fail';
+
+export const formatLabel: Partial<Record<Format, string>> = {
+  [Format.BLITZ]: 'Blitz',
+  [Format.QUICK_BUILD]: 'Quick Build',
+};
 
 export const kindLabel: Partial<Record<ComponentKind, string>> = {
   [ComponentKind.CLIENT]: 'Clients',

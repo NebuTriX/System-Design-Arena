@@ -1,7 +1,8 @@
 // Quick Build is a fixed path with slots: client, optional CDN, optional load balancer, app tier,
 // optional cache, database. This turns the slot choices into the wire Design the server simulates.
+// Shared by the mobile and web Quick Build screens.
 import { create } from '@bufbuild/protobuf';
-import { ComponentKind, DesignSchema, type Design, type Prices } from '@arena/core';
+import { ComponentKind, DesignSchema, type Design, type Prices } from './gen/arena/v1/sim_pb';
 
 export interface Slots {
   cdn: boolean;

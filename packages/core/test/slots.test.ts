@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { create } from '@bufbuild/protobuf';
-import { ComponentKind, PricesSchema } from '@arena/core';
-import { MAX_APP_REPLICAS, buildDesign, defaultSlots, designCost } from './design';
+import { ComponentKind, MAX_APP_REPLICAS, PricesSchema, buildDesign, defaultSlots, designCost } from '../src';
 
 // The server's engine prices (engine/sim/kinds.go). The server publishes them
 // with every match; this fixture only stands in for that message.
