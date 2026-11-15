@@ -1,11 +1,67 @@
-import { Format, streakText, type GetStreakResponse, type Rating } from '@arena/core';
+import { Format, profileKey, streakText, type GetStreakResponse, type Me, type Rating } from '@arena/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { RankBadge } from '@/components/opponent';
-import { Button, Card, Heading, Muted, Screen } from '@/components/ui';
-import { daily, matches } from '@/lib/api';
+import { Button, Card, Heading, Muted, Num, Screen } from '@/components/ui';
+import { daily, matches, profiles } from '@/lib/api';
+import { requestWord } from '@/lib/profile';
+
+/** Who you are, with the way to your profile, the leaderboard and friends. Hidden until the server answers. */
+function YouCard({ me }: { me?: Me }) {
+  if (!me?.player) return null;
+  const player = me.player;
+  if (!player.handle) {
+    return (
+      <Card className="gap-3">
+        <Heading>Claim your handle</Heading>
+        <Muted>Pick a name so friends can find you and you show up on leaderboards.</Muted>
+        <Button label="Claim your handle" onPress={() => router.push('/me')} />
+      </Card>
+    );
+  }
+  const n = me.incomingRequests;
+  const pill = 'min-h-11 flex-1 flex-row items-center justify-center gap-1 rounded-xl border border-border bg-surface-2 px-3 active:opacity-80';
+  return (
+    <Card className="gap-3">
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`Your profile, ${player.handle}`}
+        onPress={() => router.push({ pathname: '/profile/[handle]', params: { handle: profileKey(player) } })}
+        className="min-h-11 flex-row items-center justify-between active:opacity-80">
+        <View className="flex-1">
+          <Text numberOfLines={1} className="font-sans-semibold text-lg text-text">
+            {player.handle}
+          </Text>
+          {player.college && (
+            <Text numberOfLines={1} className="font-sans text-xs text-text-muted">
+              {player.college.name}
+            </Text>
+          )}
+        </View>
+        <Text className="font-sans-medium text-sm text-accent">Profile ›</Text>
+      </Pressable>
+      <View className="flex-row gap-2">
+        <Pressable accessibilityRole="button" accessibilityLabel="Leaderboard" onPress={() => router.push('/leaderboard')} className={pill}>
+          <Text className="font-sans-semibold text-sm text-text">Leaderboard</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={n > 0 ? `Friends, ${n} ${requestWord(n)}` : 'Friends'}
+          onPress={() => router.push('/friends')}
+          className={`${pill} ${n > 0 ? 'border-accent' : ''}`}>
+          <Text className="font-sans-semibold text-sm text-text">Friends</Text>
+          {n > 0 && (
+            <Text className="font-sans text-sm text-accent">
+              · <Num className="text-sm text-accent">{n}</Num> {requestWord(n)}
+            </Text>
+          )}
+        </Pressable>
+      </View>
+    </Card>
+  );
+}
 
 function RatingLine({ rating }: { rating?: Rating }) {
   if (!rating) return null;
@@ -21,6 +77,7 @@ export default function Home() {
   const [error, setError] = useState<string>();
   const [ratings, setRatings] = useState<Rating[]>([]);
   const [streak, setStreak] = useState<GetStreakResponse>();
+  const [me, setMe] = useState<Me>();
 
   // Refresh ratings and the streak whenever home comes back into view.
   useFocusEffect(
@@ -33,6 +90,10 @@ export default function Home() {
       daily
         .getStreak({})
         .then((r) => live && setStreak(r))
+        .catch(() => {});
+      profiles
+        .getMe({})
+        .then((r) => live && setMe(r.me))
         .catch(() => {});
       return () => {
         live = false;
@@ -63,6 +124,7 @@ export default function Home() {
           <Text className="font-sans-semibold text-4xl text-text">System Design Arena</Text>
           <Muted>Build an architecture. Survive the chaos. Same seed, same traffic, fair fight.</Muted>
         </View>
+        <YouCard me={me} />
         <Card className="gap-3 border-accent">
           <View className="flex-row items-baseline justify-between">
             <Heading>Daily Outage</Heading>

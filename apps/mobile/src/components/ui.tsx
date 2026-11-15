@@ -1,5 +1,6 @@
+import { color } from '@arena/config';
 import type { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export function Screen({ children }: { children: ReactNode }) {
@@ -32,13 +33,18 @@ export function Button({
   onPress,
   variant = 'primary',
   disabled,
+  compact,
 }: {
   label: string;
   onPress: () => void;
   variant?: 'primary' | 'secondary';
   disabled?: boolean;
+  /** A smaller button for rows; still a 44-point touch target. */
+  compact?: boolean;
 }) {
-  const base = 'min-h-12 items-center justify-center rounded-xl px-5 active:opacity-80';
+  const base = compact
+    ? 'min-h-11 items-center justify-center rounded-xl px-3 active:opacity-80'
+    : 'min-h-12 items-center justify-center rounded-xl px-5 active:opacity-80';
   const look = variant === 'primary' ? 'bg-accent' : 'border border-border bg-surface-2';
   return (
     <Pressable
@@ -48,8 +54,60 @@ export function Button({
       disabled={disabled}
       onPress={onPress}
       className={`${base} ${look} ${disabled ? 'opacity-40' : ''}`}>
-      <Text className="font-sans-semibold text-base text-text">{label}</Text>
+      <Text className={`font-sans-semibold text-text ${compact ? 'text-sm' : 'text-base'}`}>{label}</Text>
     </Pressable>
+  );
+}
+
+/** A labelled text input; `problem` shows under it with a ✕ so colour is not the only signal. */
+export function Field({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  problem,
+  hint,
+  onFocus,
+  onBlur,
+  onSubmitEditing,
+  autoCapitalize = 'none',
+}: {
+  label: string;
+  value: string;
+  onChangeText: (s: string) => void;
+  placeholder?: string;
+  problem?: string;
+  hint?: string;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  onSubmitEditing?: () => void;
+  autoCapitalize?: 'none' | 'words';
+}) {
+  return (
+    <View className="gap-1.5">
+      <Text className="font-sans-medium text-sm text-text">{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        accessibilityHint={problem ?? hint}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={color('dark', 'text-muted')}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={false}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onSubmitEditing={onSubmitEditing}
+        className={`min-h-12 rounded-xl border bg-surface-2 px-4 font-sans text-base text-text ${problem ? 'border-fail' : 'border-border'}`}
+      />
+      {problem ? (
+        <Text accessibilityLiveRegion="polite" className="font-sans text-sm text-fail">
+          ✕ {problem}
+        </Text>
+      ) : hint ? (
+        <Muted>{hint}</Muted>
+      ) : null}
+    </View>
   );
 }
 
