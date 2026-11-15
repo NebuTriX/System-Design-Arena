@@ -5,6 +5,7 @@
 //	ADDR             listen address, default :8080
 //	DATABASE_URL     Postgres URL; unset uses an in-memory store
 //	SQS_QUEUE_URL    SQS queue URL; unset uses an in-memory queue
+//	VALKEY_URL       Valkey for leaderboards, e.g. redis://localhost:6379/0; unset keeps them in memory
 //	CORS_ORIGIN      browser origins allowed to call the API, comma-separated (web dev only); unset disables CORS
 //	AWS_ENDPOINT_URL override for LocalStack, e.g. http://localhost:4566
 //
@@ -27,6 +28,7 @@ import (
 
 	"arena/apps/api/gen/arena/v1/arenav1connect"
 	"arena/apps/api/internal/server"
+	"arena/apps/api/pkg/leaderboard"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/runner"
 	"arena/apps/api/pkg/scenarios"
@@ -64,6 +66,25 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	// Leaderboards mirror the ratings in the store; rebuild them now so they
+	// match it, whatever a worker missed while the API was down.
+	var boards leaderboard.Boards = leaderboard.NewMemory()
+	if url := os.Getenv("VALKEY_URL"); url != "" {
+		v, err := leaderboard.NewValkey(url)
+		if err != nil {
+			return err
+		}
+		defer v.Close()
+		boards = v
+	}
+	rows, err := st.AllRatings(ctx)
+	if err != nil {
+		return err
+	}
+	if err := boards.Rebuild(ctx, rows); err != nil {
+		return err
+	}
+
 	var q queue.Queue = queue.NewMemory()
 	if url := os.Getenv("SQS_QUEUE_URL"); url != "" {
 		sq, err := queue.NewSQS(ctx, url, os.Getenv("AWS_ENDPOINT_URL"))
@@ -75,16 +96,17 @@ func run(log *slog.Logger) error {
 	if os.Getenv("SQS_QUEUE_URL") == "" {
 		// An in-memory queue can only be drained inside this process.
 		log.Warn("no SQS_QUEUE_URL: using an in-memory queue with an in-process worker (dev only)")
-		go func() { _ = runner.Loop(ctx, q, st, log) }()
+		go func() { _ = runner.Loop(ctx, q, st, boards, log) }()
 	}
 
-	svc := server.New(st, q, log)
+	svc := server.New(st, q, boards, log)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	opts := connect.WithHandlerOptions(connect.WithReadMaxBytes(server.MaxRequestBytes))
 	mux.Handle(arenav1connect.NewMatchServiceHandler(svc, opts))
 	mux.Handle(arenav1connect.NewPreviewServiceHandler(svc, opts))
 	mux.Handle(arenav1connect.NewDailyServiceHandler(svc, opts))
+	mux.Handle(arenav1connect.NewProfileServiceHandler(svc, opts))
 
 	addr := os.Getenv("ADDR")
 	if addr == "" {

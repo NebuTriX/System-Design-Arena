@@ -336,6 +336,11 @@ func (p *Postgres) Complete(ctx context.Context, id string, c Completion) error 
 			return err
 		}
 		sd.Rating = &arenav1.RatingChange{Format: r.Format, Before: int32(before), After: int32(after)}
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO rating_history (submission_id, player_id, format, rating) VALUES ($1, $2, $3, $4)`,
+			id, r.PlayerID, int16(r.Format), after); err != nil {
+			return err
+		}
 		g := r.Ghost
 		g.Rating = before
 		if err := insertGhost(ctx, tx, g); err != nil {
@@ -347,8 +352,8 @@ func (p *Postgres) Complete(ctx context.Context, id string, c Completion) error 
 		return err
 	}
 	if _, err := tx.Exec(ctx,
-		`UPDATE submissions SET status = $2, result = $3, showdown = $4, updated_at = now() WHERE id = $1`,
-		id, int16(arenav1.SubmissionStatus_SUBMISSION_STATUS_SCORED), body, showdown); err != nil {
+		`UPDATE submissions SET status = $2, result = $3, showdown = $4, score = $5, updated_at = now() WHERE id = $1`,
+		id, int16(arenav1.SubmissionStatus_SUBMISSION_STATUS_SCORED), body, showdown, c.Result.GetSummary().GetScore()); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

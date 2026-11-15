@@ -1,8 +1,8 @@
 // Command worker reads simulation jobs from SQS, runs them with sim and
 // stores the authoritative result.
 //
-// Configuration (environment): DATABASE_URL and SQS_QUEUE_URL are required;
-// AWS_ENDPOINT_URL points at LocalStack for local dev.
+// Configuration (environment): DATABASE_URL, SQS_QUEUE_URL and VALKEY_URL are
+// required; AWS_ENDPOINT_URL points at an SQS emulator for local dev.
 package main
 
 import (
@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"arena/apps/api/pkg/leaderboard"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/runner"
 	"arena/apps/api/pkg/store"
@@ -30,9 +31,9 @@ func run(log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	dbURL, queueURL := os.Getenv("DATABASE_URL"), os.Getenv("SQS_QUEUE_URL")
-	if dbURL == "" || queueURL == "" {
-		return errors.New("DATABASE_URL and SQS_QUEUE_URL are required")
+	dbURL, queueURL, valkeyURL := os.Getenv("DATABASE_URL"), os.Getenv("SQS_QUEUE_URL"), os.Getenv("VALKEY_URL")
+	if dbURL == "" || queueURL == "" || valkeyURL == "" {
+		return errors.New("DATABASE_URL, SQS_QUEUE_URL and VALKEY_URL are required")
 	}
 	st, err := store.NewPostgres(ctx, dbURL)
 	if err != nil {
@@ -44,8 +45,15 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	// Rated results move players on the leaderboards the API reads.
+	boards, err := leaderboard.NewValkey(valkeyURL)
+	if err != nil {
+		return err
+	}
+	defer boards.Close()
+
 	log.Info("worker started")
-	if err := runner.Loop(ctx, q, st, log); !errors.Is(err, context.Canceled) {
+	if err := runner.Loop(ctx, q, st, boards, log); !errors.Is(err, context.Canceled) {
 		return err
 	}
 	return nil
