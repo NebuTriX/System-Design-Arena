@@ -13,6 +13,8 @@ runs the queued simulations.
 | `pkg/simconv` | wire types (`proto/`) to and from `engine/sim` types |
 | `pkg/scenarios` | picks a match's scenario from `content/` (module `arena/content`) and builds its wire form |
 | `pkg/daily` | Daily Outage: evidence without the cause, incident log, fix moves, grading and streaks |
+| `pkg/leaderboard` | ranked boards per format, global and per college; Valkey sorted sets, in-memory version |
+| `pkg/players` | rules for handles and college names, and the name a player shows |
 | `pkg/store` | `Store` interface, in-memory and Postgres, SQL migrations in `migrations/` |
 | `pkg/queue` | `Queue` interface, in-memory and SQS |
 | `pkg/runner` | one submission to one authoritative result; shared by the worker and dev mode |
@@ -37,13 +39,14 @@ go run arena/apps/api
 Against real Postgres and an SQS emulator, with the worker as its own process:
 
 ```bash
-docker compose up -d postgres sqs
+docker compose up -d postgres sqs valkey
 ```
 
 Then in two terminals (PowerShell syntax; set the same variables in each):
 
 ```powershell
 $env:DATABASE_URL = "postgres://arena:arena-local-dev@localhost:5432/arena"
+$env:VALKEY_URL = "redis://localhost:6379/0"
 $env:SQS_QUEUE_URL = "http://localhost:9324/000000000000/arena-simulations"
 $env:AWS_ENDPOINT_URL = "http://localhost:9324"
 $env:AWS_REGION = "ap-south-1"; $env:AWS_ACCESS_KEY_ID = "test"; $env:AWS_SECRET_ACCESS_KEY = "test"
@@ -89,6 +92,21 @@ reveals the full outage and explanation; `Fix` runs one move on the same seed. P
 (migration `0004`); streaks count days answered in a row, and a day stays in the streak until the next one is
 missed. Fixed designs and results are rebuilt from the content, not stored.
 
+## Profiles, friends and leaderboards
+
+`ProfileService`. A player claims a handle (3 to 20 letters, digits or underscores, unique ignoring case) and
+optionally a college, typed freely: names with the same words share a slug, so they share a board, named as the
+first player typed it. Both are tied to the stand-in `X-Player-Id` until sign-in lands. A profile shows ratings, a
+rating graph (`rating_history`, written in the same transaction as the rating), the five best rated runs, the Daily
+Outage streak and a year of days for a heatmap. Friends are mutual: a request waits for an answer, and asking someone
+who already asked you makes you friends.
+
+Boards live in Valkey (`VALKEY_URL`; in memory without it): one sorted set per format, globally and per college,
+scored by rating. Postgres stays the source of truth. The worker moves a player after each rated game, the API when
+they change college, and the API rebuilds every board from Postgres at startup (built under temporary names and
+swapped in with `RENAME`), so a missed update is repaired on the next start. Players on the same rating share a rank.
+The friends board is small, so it is ranked from Postgres per request. Migration `0005`.
+
 ## Tests
 
 ```bash
@@ -97,7 +115,9 @@ go test arena/apps/api/... arena/engine/worker/...
 
 Postgres and SQS contract tests run when `ARENA_TEST_DATABASE_URL` / `ARENA_TEST_SQS_URL` are set. Point the
 database at its own `arena_test`, never the dev database: the tests leave ghosts that matchmaking would use (see
-`pkg/store/store_test.go` and `pkg/queue/queue_test.go` for the values); otherwise they skip.
+`pkg/store/store_test.go` and `pkg/queue/queue_test.go` for the values); otherwise they skip. The Valkey board
+contract runs with `ARENA_TEST_VALKEY_URL`; it rebuilds every board, so give it a database of its own, such as
+`redis://localhost:6379/15`.
 
 ## Known gaps
 
@@ -107,4 +127,5 @@ database at its own `arena_test`, never the dev database: the tests leave ghosts
 - Results live in Postgres as JSON; moving replays to S3 comes later.
 - Matchmaking is ghost-only (no live opponents) and reads the deadline from the server's clock; a client
   with a skewed clock shows the wrong countdown. Abandoned matches cost nothing.
-- Ghost ratings are frozen when recorded; leaderboards (Valkey) are not built.
+- Ghost ratings are frozen when recorded.
+- Handles and friends belong to a device's player ID until sign-in: clearing the app or browser loses them.
