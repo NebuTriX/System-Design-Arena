@@ -1,0 +1,212 @@
+syntax = "proto3";
+
+package arena.v1;
+
+import "arena/v1/daily.proto";
+import "arena/v1/match.proto";
+import "google/protobuf/timestamp.proto";
+
+// Profiles, friends and leaderboards. Until real sign-in lands, a player is
+// the X-Player-Id their device sends; claiming a handle names them.
+
+message College {
+  // As the first player to use it typed it.
+  string name = 1;
+  // Lowercase words joined by dashes; the key for its board.
+  string slug = 2;
+  // Players who have chosen it.
+  int32 players = 3;
+}
+
+// Who a player is, as others see them.
+message PlayerRef {
+  string player_id = 1;
+  // Empty until they claim one; clients then show a generated name.
+  string handle = 2;
+  // Unset when they have not chosen one.
+  College college = 3;
+}
+
+// The caller's own account.
+message Me {
+  PlayerRef player = 1;
+  repeated Rating ratings = 2;
+  // Friend requests waiting for the caller to answer.
+  int32 incoming_requests = 3;
+}
+
+// One point on a rating graph: the rating after a rated game.
+message RatingPoint {
+  Format format = 1;
+  int32 rating = 2;
+  google.protobuf.Timestamp at = 3;
+}
+
+// One of a player's best ranked runs, to replay.
+message BestRun {
+  string submission_id = 1;
+  Format format = 2;
+  string scenario_title = 3;
+  int32 score = 4;
+  google.protobuf.Timestamp at = 5;
+}
+
+// A Daily Outage day the player answered, for the heatmap.
+message DayMark {
+  // YYYY-MM-DD, India time.
+  string date = 1;
+  bool solved = 2;
+}
+
+// How the caller stands with a player.
+enum FriendState {
+  FRIEND_STATE_UNSPECIFIED = 0;
+  // The caller's own profile.
+  FRIEND_STATE_SELF = 1;
+  FRIEND_STATE_NONE = 2;
+  FRIEND_STATE_FRIENDS = 3;
+  // The caller asked; waiting for them.
+  FRIEND_STATE_REQUEST_SENT = 4;
+  // They asked; waiting for the caller.
+  FRIEND_STATE_REQUEST_RECEIVED = 5;
+}
+
+message Profile {
+  PlayerRef player = 1;
+  repeated Rating ratings = 2;
+  // Oldest first, every format; at most the last 200 rated games.
+  repeated RatingPoint history = 3;
+  // Highest score first, up to five.
+  repeated BestRun best = 4;
+  Streak streak = 5;
+  // Days answered in the last year, oldest first.
+  repeated DayMark days = 6;
+  FriendState friend = 7;
+  google.protobuf.Timestamp joined = 8;
+}
+
+enum Board {
+  BOARD_UNSPECIFIED = 0;
+  BOARD_GLOBAL = 1;
+  // Players who chose the same college.
+  BOARD_COLLEGE = 2;
+  // The caller and their friends.
+  BOARD_FRIENDS = 3;
+}
+
+message LeaderboardEntry {
+  // 1 is the top. Players on the same rating share a rank.
+  int32 rank = 1;
+  PlayerRef player = 2;
+  int32 rating = 3;
+  int32 games = 4;
+}
+
+message GetMeRequest {}
+
+message GetMeResponse {
+  Me me = 1;
+}
+
+message UpdateProfileRequest {
+  // 3 to 20 letters, digits or underscores; unique ignoring case.
+  string handle = 1;
+  // Free text; matched to an existing college when the words are the same.
+  // Empty clears it.
+  string college = 2;
+}
+
+message UpdateProfileResponse {
+  Me me = 1;
+}
+
+message GetProfileRequest {
+  // A handle, or a player ID for players who have not claimed one.
+  string handle = 1;
+}
+
+message GetProfileResponse {
+  Profile profile = 1;
+}
+
+message SearchCollegesRequest {
+  // Matches the start of any word; empty lists the largest.
+  string query = 1;
+}
+
+message SearchCollegesResponse {
+  // Most players first, at most 10.
+  repeated College colleges = 1;
+}
+
+message GetLeaderboardRequest {
+  Format format = 1;
+  Board board = 2;
+  // For the college board: which college. Empty means the caller's.
+  string college_slug = 3;
+}
+
+message GetLeaderboardResponse {
+  // The top 50.
+  repeated LeaderboardEntry entries = 1;
+  // The caller's own entry, also when it is outside the top 50; unset when
+  // they have no rated game in the format or are not on this board.
+  LeaderboardEntry me = 2;
+  // Players on the board.
+  int32 total = 3;
+  // The college the college board shows.
+  College college = 4;
+}
+
+message FriendRequest {
+  PlayerRef player = 1;
+  google.protobuf.Timestamp at = 2;
+}
+
+message ListFriendsRequest {}
+
+message ListFriendsResponse {
+  repeated PlayerRef friends = 1;
+  // Requests to the caller, newest first.
+  repeated FriendRequest incoming = 2;
+  // Requests from the caller, newest first.
+  repeated FriendRequest outgoing = 3;
+}
+
+message SendFriendRequestRequest {
+  string handle = 1;
+}
+
+message SendFriendRequestResponse {
+  // FRIENDS when they had already asked the caller: asking back accepts.
+  FriendState state = 1;
+}
+
+message AnswerFriendRequestRequest {
+  string handle = 1;
+  bool accept = 2;
+}
+
+message AnswerFriendRequestResponse {
+  FriendState state = 1;
+}
+
+message RemoveFriendRequest {
+  // Unfriends, or withdraws a request the caller sent.
+  string handle = 1;
+}
+
+message RemoveFriendResponse {}
+
+service ProfileService {
+  rpc GetMe(GetMeRequest) returns (GetMeResponse);
+  // Claims or changes the caller's handle and college.
+  rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse);
+  rpc GetProfile(GetProfileRequest) returns (GetProfileResponse);
+  rpc SearchColleges(SearchCollegesRequest) returns (SearchCollegesResponse);
+  rpc GetLeaderboard(GetLeaderboardRequest) returns (GetLeaderboardResponse);
+  rpc ListFriends(ListFriendsRequest) returns (ListFriendsResponse);
+  rpc SendFriendRequest(SendFriendRequestRequest) returns (SendFriendRequestResponse);
+  rpc AnswerFriendRequest(AnswerFriendRequestRequest) returns (AnswerFriendRequestResponse);
+  rpc RemoveFriend(RemoveFriendRequest) returns (RemoveFriendResponse);
+}
