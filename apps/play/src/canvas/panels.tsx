@@ -191,7 +191,8 @@ export function SystemPanel({ resilience, prices, onToggle, onClose }: { resilie
   );
 }
 
-export function MatchPanel({ scenario, info }: { scenario?: Scenario; info?: ScenarioInfo }) {
+/** The match brief beside a builder; `howTo` replaces the free-form canvas help. */
+export function MatchPanel({ scenario, info, howTo }: { scenario?: Scenario; info?: ScenarioInfo; howTo?: ReactNode }) {
   return (
     <Panel title={info?.title || 'This match'}>
       {info && (
@@ -222,6 +223,7 @@ export function MatchPanel({ scenario, info }: { scenario?: Scenario; info?: Sce
       ) : (
         <p className={muted}>Loading…</p>
       )}
+      {howTo ?? (
       <div className="rounded-lg border border-border p-3 text-sm text-text-muted">
         <p className="mb-1 font-semibold text-text">How to build</p>
         <p>Drag parts from the left onto the canvas. Drag from a part&apos;s right dot to another part to link them. Click a part to change it.</p>
@@ -230,6 +232,7 @@ export function MatchPanel({ scenario, info }: { scenario?: Scenario; info?: Sce
           <kbd className="font-mono text-xs text-text">Esc</kbd> deselect
         </p>
       </div>
+      )}
     </Panel>
   );
 }

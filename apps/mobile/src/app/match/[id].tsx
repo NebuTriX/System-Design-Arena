@@ -1,4 +1,15 @@
-import { ComponentKind, type Match, type SimResult } from '@arena/core';
+import {
+  ComponentKind,
+  MAX_APP_REPLICAS,
+  MAX_DB_REPLICAS,
+  buildDesign,
+  defaultSlots,
+  designCost,
+  priceOf,
+  type Match,
+  type SimResult,
+  type Slots,
+} from '@arena/core';
 import { buildReplay } from '@arena/replay';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -8,15 +19,6 @@ import { MatchBrief } from '@/components/match-brief';
 import { MatchClock, OpponentChip } from '@/components/opponent';
 import { Button, Card, Chip, Heading, Meter, Muted, Num, Screen, Stepper } from '@/components/ui';
 import { matches, previews } from '@/lib/api';
-import {
-  MAX_APP_REPLICAS,
-  MAX_DB_REPLICAS,
-  buildDesign,
-  defaultSlots,
-  designCost,
-  priceOf,
-  type Slots,
-} from '@/lib/design';
 import { haptics } from '@/lib/haptics';
 import { failureReasonLabel } from '@/lib/labels';
 import { recallMatch, rememberSubmission } from '@/lib/session';

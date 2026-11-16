@@ -9,8 +9,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	arenav1 "arena/apps/api/gen/arena/v1"
+	"arena/apps/api/pkg/players"
 	"arena/apps/api/pkg/rating"
-	"arena/apps/api/pkg/runner"
 	"arena/apps/api/pkg/simconv"
 	"arena/engine/sim"
 )
@@ -143,7 +143,7 @@ func TestNeverMatchedWithYourOwnGhost(t *testing.T) {
 	e.submit(t, m.GetId(), goodDesign())
 	e.drain(t)
 	for i := 0; i < 30; i++ {
-		if opp := e.createMatch(t).GetOpponent(); opp.GetName() == runner.GhostName("player-1") {
+		if opp := e.createMatch(t).GetOpponent(); opp.GetName() == players.Name("", "player-1") {
 			t.Fatalf("matched with own ghost %v", opp)
 		}
 	}

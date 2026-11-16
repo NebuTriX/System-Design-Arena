@@ -46,6 +46,10 @@ export default function RootLayout() {
         <Stack.Screen name="blitz/[id]" options={{ title: 'Blitz' }} />
         <Stack.Screen name="result/[id]" options={{ title: 'Result' }} />
         <Stack.Screen name="daily" options={{ title: 'Daily Outage' }} />
+        <Stack.Screen name="me" options={{ title: 'Your profile' }} />
+        <Stack.Screen name="profile/[handle]" options={{ title: 'Profile' }} />
+        <Stack.Screen name="leaderboard" options={{ title: 'Leaderboard' }} />
+        <Stack.Screen name="friends" options={{ title: 'Friends' }} />
       </Stack>
     </>
   );

@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"sync"
+	"time"
 
 	arenav1 "arena/apps/api/gen/arena/v1"
 	"arena/apps/api/pkg/rating"
@@ -19,6 +20,17 @@ type Memory struct {
 	ghosts      map[string]Ghost
 	ratings     map[ratingKey]ratingRow
 	daily       map[dailyKey]DailyPlay
+	players     map[string]Player
+	history     []historyRow
+	requests    map[pair]time.Time // from, to
+	friends     map[pair]time.Time // smaller ID first
+}
+
+type pair struct{ a, b string }
+
+type historyRow struct {
+	submission, player string
+	point              RatingPoint
 }
 
 type dailyKey struct{ player, date string }
@@ -34,6 +46,7 @@ func NewMemory() *Memory {
 	return &Memory{
 		matches: map[string]*arenav1.Match{}, submissions: map[string]*arenav1.Submission{},
 		ghosts: map[string]Ghost{}, ratings: map[ratingKey]ratingRow{}, daily: map[dailyKey]DailyPlay{},
+		players: map[string]Player{}, requests: map[pair]time.Time{}, friends: map[pair]time.Time{},
 	}
 }
 
@@ -133,6 +146,7 @@ func (m *Memory) Complete(_ context.Context, id string, c Completion) error {
 		after := rating.Next(row.rating, r.OpponentRating, r.Score)
 		sd.Rating = &arenav1.RatingChange{Format: r.Format, Before: int32(row.rating), After: int32(after)}
 		m.ratings[key] = ratingRow{rating: after, games: row.games + 1}
+		m.history = append(m.history, historyRow{submission: id, player: r.PlayerID, point: RatingPoint{Format: r.Format, Rating: after, At: time.Now()}})
 		g := r.Ghost
 		g.Rating = row.rating
 		g.Design = proto.Clone(g.Design).(*arenav1.Design)

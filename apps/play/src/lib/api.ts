@@ -1,6 +1,6 @@
-import { createClient, type Interceptor } from '@connectrpc/connect';
+import { ConnectError, createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
-import { DailyService, MatchService, PreviewService } from '@arena/core';
+import { DailyService, MatchService, PreviewService, ProfileService } from '@arena/core';
 
 const baseUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 
@@ -30,3 +30,10 @@ const transport = createConnectTransport({ baseUrl, useBinaryFormat: false, inte
 export const matches = createClient(MatchService, transport);
 export const previews = createClient(PreviewService, transport);
 export const daily = createClient(DailyService, transport);
+export const profiles = createClient(ProfileService, transport);
+
+/** The message of a failed call, without Connect's code prefix. */
+export function errorText(e: unknown): string {
+  if (e instanceof ConnectError) return e.rawMessage;
+  return e instanceof Error ? e.message : String(e);
+}

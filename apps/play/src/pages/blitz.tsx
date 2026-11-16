@@ -9,7 +9,6 @@ import {
   connect,
   disconnect,
   editErrorText,
-  failureReasonLabel,
   graphCost,
   kindLabel,
   linkError,
@@ -29,7 +28,7 @@ import {
   type Point,
   type SimResult,
 } from '@arena/core';
-import { activeEvents, buildReplay, dropSeries, frameAt, peakLinkLoad } from '@arena/replay';
+import { buildReplay } from '@arena/replay';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ReactFlowProvider } from '@xyflow/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -38,10 +37,12 @@ import { DesignCanvas, PART_MIME } from '@/canvas/design-canvas';
 import { LinkPanel, MatchPanel, PartPanel, SystemPanel } from '@/canvas/panels';
 import { MatchClock, OpponentChip } from '@/components/opponent';
 import { PartIcon } from '@/components/part-icon';
+import { PreviewFooter } from '@/components/preview-playback';
 import { Button, Meter, Num } from '@/components/ui';
 import { matches, previews } from '@/lib/api';
 import { recallGraph, rememberGraph } from '@/lib/session';
-import { useCountdown } from '@/lib/use-countdown';
+import { useAutoSubmit, useCountdown } from '@/lib/use-countdown';
+import { usePlayback } from '@/lib/use-playback';
 
 const TRAY: ComponentKind[] = [
   ComponentKind.CDN,
@@ -52,8 +53,6 @@ const TRAY: ComponentKind[] = [
   ComponentKind.NOSQL_DB,
   ComponentKind.QUEUE,
 ];
-
-const PREVIEW_MS = 5000;
 
 type Selection = { kind: 'part'; id: string } | { kind: 'link'; index: number } | { kind: 'system' };
 
@@ -70,8 +69,6 @@ function issueText(i: Issue): string {
   }
 }
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-
 export function BlitzPage({ id }: { id: string }) {
   const navigate = useNavigate();
   const [match, setMatch] = useState<Match>();
@@ -82,8 +79,6 @@ export function BlitzPage({ id }: { id: string }) {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState<'preview' | 'submit'>();
   const [preview, setPreview] = useState<SimResult>();
-  const [tick, setTick] = useState(0);
-  const [playing, setPlaying] = useState(false);
   const [palette, setPalette] = useState(false);
 
   useEffect(() => {
@@ -107,42 +102,13 @@ export function BlitzPage({ id }: { id: string }) {
   const priceOf = (k: ComponentKind) => prices?.components.find((c) => c.kind === k)?.perReplica ?? 0;
 
   const replay = useMemo(() => (preview ? buildReplay(preview, toDesign(graph)) : undefined), [preview, graph]);
-  const peak = useMemo(() => (replay ? peakLinkLoad(replay) : 0), [replay]);
-  const last = replay ? replay.frames.length - 1 : 0;
-  const frame = replay ? frameAt(replay, tick) : undefined;
-  const drops = useMemo(() => (replay ? dropSeries(replay) : []), [replay]);
-  const active = useMemo(() => (replay ? activeEvents(replay, tick) : []), [replay, tick]);
-  const chaosIds = useMemo(() => new Set(active.flatMap((e) => (e.targetId ? [e.targetId] : []))), [active]);
-  const worst = useMemo(() => {
-    if (!replay) return 0;
-    if (replay.failure) return replay.failure.tick;
-    let best = 0;
-    drops.forEach((d, i) => {
-      if (d > (drops[best] ?? 0)) best = i;
-    });
-    return best;
-  }, [replay, drops]);
-
-  useEffect(() => {
-    if (!playing || !replay) return;
-    const h = setInterval(
-      () =>
-        setTick((t) => {
-          if (t >= last) {
-            setPlaying(false);
-            return worst;
-          }
-          return t + 1;
-        }),
-      Math.max(PREVIEW_MS / Math.max(last, 1), 16),
-    );
-    return () => clearInterval(h);
-  }, [playing, replay, last, worst]);
+  const pb = usePlayback(replay);
+  const { frame, active } = pb;
 
   const change = (next: Graph) => {
     setGraph(place(next));
     setPreview(undefined);
-    setPlaying(false);
+    pb.stop();
     setNote(undefined);
   };
 
@@ -211,9 +177,7 @@ export function BlitzPage({ id }: { id: string }) {
     try {
       const r = await previews.preview({ seed: match.seed, scenario: sc, design: toDesign(graph) });
       setPreview(r.result);
-      const reduce = reducedMotion();
-      setTick(reduce && r.result ? (buildReplay(r.result).failure?.tick ?? 0) : 0);
-      setPlaying(!reduce);
+      pb.start(r.result);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -236,21 +200,9 @@ export function BlitzPage({ id }: { id: string }) {
   }
 
   // When the clock runs out, whatever is on the canvas is submitted, once,
-  // if it can be. Otherwise the player can still submit, unrated.
+  // if it can be (not on a practice retry). Otherwise the player can still submit, unrated.
   const left = useCountdown(match?.deadline);
-  const autoSubmitted = useRef(false);
-  // Only a clock this page watched run out submits: opening an old match does not.
-  const sawTimeLeft = useRef(false);
-  const submitNow = useRef(submit);
-  useEffect(() => {
-    submitNow.current = submit;
-    if (left !== undefined && left > 0) sawTimeLeft.current = true;
-  });
-  useEffect(() => {
-    if (left !== 0 || !sawTimeLeft.current || autoSubmitted.current || busy || blocked || recallGraph(id)) return;
-    autoSubmitted.current = true;
-    void submitNow.current();
-  }, [left, busy, blocked, id]);
+  useAutoSubmit(left, !busy && !blocked && !recallGraph(id), () => void submit());
 
   const firstIssue = graph.edges.length > 0 ? issues[0] : undefined;
 
@@ -326,12 +278,12 @@ export function BlitzPage({ id }: { id: string }) {
               graph={graph}
               prices={prices}
               frame={frame}
-              peak={peak}
+              peak={pb.peak}
               editable={!replay}
               selectedId={selectedNode?.id ?? (replay ? undefined : anchor)}
               selectedEdge={sel?.kind === 'link' ? sel.index : undefined}
-              chaosIds={chaosIds}
-              failureId={replay?.failure?.tick === tick ? replay.failure.nodeId : undefined}
+              chaosIds={pb.chaosIds}
+              failureId={pb.failureId}
               onSelect={(nid) => {
                 setSel(nid ? { kind: 'part', id: nid } : undefined);
                 if (nid) setAnchor(nid);
@@ -398,50 +350,14 @@ export function BlitzPage({ id }: { id: string }) {
       </div>
 
       {replay && (
-        <footer className="flex flex-col gap-2 border-t border-border bg-surface px-4 py-3">
-          <div className="flex items-baseline justify-between text-sm">
-            <span className="font-semibold">Preview · not ranked</span>
-            <span className="text-text-muted">
-              Score <Num className="text-text">{replay.score}</Num> · tick <Num className="text-text">{tick}</Num>/{last} ·{' '}
-              {replay.failure
-                ? `✕ Failed at tick ${replay.failure.tick}: ${nodeName(replay.failure.nodeId)} ${failureReasonLabel[replay.failure.reason] ?? ''}`
-                : '● Held for the whole run'}
-            </span>
-          </div>
-          <div className="flex h-8 items-end gap-px">
-            {drops.map((d, i) => (
-              <button
-                key={i}
-                type="button"
-                aria-label={`Jump to tick ${i}`}
-                onClick={() => {
-                  setPlaying(false);
-                  setTick(i);
-                }}
-                className={`flex h-8 flex-1 items-end ${i === tick ? 'bg-surface-2' : ''}`}>
-                <span className={`w-full ${replay.failure?.tick === i ? 'bg-fail' : d > 0 ? 'bg-warn' : 'bg-flow'}`} style={{ height: `${Math.max(d * 100, 8)}%` }} />
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                if (!playing && tick >= last) setTick(0);
-                setPlaying((p) => !p);
-              }}>
-              {playing ? 'Pause' : tick >= last ? 'Replay' : 'Play'}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setPreview(undefined);
-                setPlaying(false);
-              }}>
-              Edit design
-            </Button>
-          </div>
-        </footer>
+        <PreviewFooter
+          replay={replay}
+          pb={pb}
+          onEdit={() => {
+            setPreview(undefined);
+            pb.stop();
+          }}
+        />
       )}
 
       {palette && (

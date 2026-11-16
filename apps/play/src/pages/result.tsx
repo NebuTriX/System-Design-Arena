@@ -7,6 +7,7 @@ import {
   SubmissionStatus,
   chaosLabel,
   describeReview,
+  formatLabel,
   fromDesign,
   nodeName,
   outcomeLabel,
@@ -29,6 +30,7 @@ import { RankBadge } from '@/components/opponent';
 import { Button, Num } from '@/components/ui';
 import { matches } from '@/lib/api';
 import { rankText } from '@/lib/rank';
+import { builderRoute } from '@/lib/routes';
 import { settleScore } from '@/lib/session';
 
 const TICK_MS = 120;
@@ -73,7 +75,7 @@ function ReplayPane({ title, design, replay, tick }: { title: ReactNode; design:
   );
 }
 
-function ShowdownCard({ sub, result }: { sub: Submission; result: SimResult }) {
+function ShowdownCard({ sub, result, format }: { sub: Submission; result: SimResult; format?: Format }) {
   const sd = sub.showdown;
   const mine = result.summary?.score ?? 0;
   if (!sd?.opponent) {
@@ -105,7 +107,7 @@ function ShowdownCard({ sub, result }: { sub: Submission; result: SimResult }) {
       </div>
       {rc ? (
         <div className="mt-3 flex items-baseline justify-between text-sm">
-          <span className="text-text-muted">Blitz rating</span>
+          <span className="text-text-muted">{format !== undefined ? `${formatLabel[format] ?? ''} rating` : 'Rating'}</span>
           <span>
             <Num className="text-text-muted">{rc.before}</Num> → <Num className={rankText[rankOf(rc.after).token]}>{rc.after}</Num>{' '}
             <Num className={delta > 0 ? 'text-ok' : delta < 0 ? 'text-fail' : 'text-text-muted'}>
@@ -133,6 +135,13 @@ export function ResultPage({ id }: { id: string }) {
     },
   });
   const sub = q.data;
+  // The match says which format this was, for the rematch and the rating label.
+  const match = useQuery({
+    queryKey: ['match', sub?.matchId],
+    enabled: !!sub?.matchId,
+    queryFn: async () => (await matches.getMatch({ id: sub!.matchId })).match,
+  });
+  const format = match.data?.format;
   const result = sub?.result;
   const design = sub?.design;
   const sd = sub?.showdown;
@@ -162,8 +171,9 @@ export function ResultPage({ id }: { id: string }) {
   async function nextMatch() {
     setStarting(true);
     try {
-      const r = await matches.createMatch({ format: Format.BLITZ });
-      if (r.match) await navigate({ to: '/blitz/$id', params: { id: r.match.id } });
+      const f = format ?? Format.BLITZ;
+      const r = await matches.createMatch({ format: f });
+      if (r.match) await navigate({ to: builderRoute(f), params: { id: r.match.id } });
     } finally {
       setStarting(false);
     }
@@ -202,7 +212,7 @@ export function ResultPage({ id }: { id: string }) {
       {sub && s && review && replay && design && (
         <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
           <section className="flex flex-col gap-3">
-            <ShowdownCard sub={sub} result={result} />
+            <ShowdownCard sub={sub} result={result} format={format} />
             <div className="rounded-2xl border border-border bg-surface p-4">
               <div className="text-xs text-text-muted">Your score</div>
               <Num className="text-4xl">{s.score}</Num>
@@ -237,10 +247,10 @@ export function ResultPage({ id }: { id: string }) {
               ];
             })}
             <div className="rounded-xl border border-accent p-3 text-sm font-medium">Try this: {tipText(review.tip)}</div>
-            <Button className="w-full" onClick={nextMatch} disabled={starting}>
+            <Button className="w-full" onClick={nextMatch} disabled={starting || format === undefined}>
               {starting ? 'Finding an opponent…' : 'Next match'}
             </Button>
-            <Link to="/blitz/$id" params={{ id: sub.matchId }}>
+            <Link to={builderRoute(format)} params={{ id: sub.matchId }} disabled={format === undefined}>
               <Button variant="secondary" className="w-full">
                 Practise this match again
               </Button>

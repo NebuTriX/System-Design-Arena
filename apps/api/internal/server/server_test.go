@@ -14,6 +14,7 @@ import (
 
 	arenav1 "arena/apps/api/gen/arena/v1"
 	"arena/apps/api/gen/arena/v1/arenav1connect"
+	"arena/apps/api/pkg/leaderboard"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/runner"
 	"arena/apps/api/pkg/scenarios"
@@ -26,8 +27,11 @@ type env struct {
 	match   arenav1connect.MatchServiceClient
 	preview arenav1connect.PreviewServiceClient
 	daily   arenav1connect.DailyServiceClient
+	profile arenav1connect.ProfileServiceClient
 	store   *store.Memory
 	queue   *queue.Memory
+	boards  *leaderboard.Memory
+	log     *slog.Logger
 	// The server's clock; tests move it to cross deadlines.
 	clock time.Time
 }
@@ -44,18 +48,23 @@ func newEnv(t *testing.T) *env {
 	if err := st.SeedGhosts(context.Background(), seeds); err != nil {
 		t.Fatal(err)
 	}
-	e := &env{store: st, queue: q, clock: time.Unix(1_700_000_000, 0)}
-	svc := New(st, q, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	e := &env{
+		store: st, queue: q, boards: leaderboard.NewMemory(), clock: time.Unix(1_700_000_000, 0),
+		log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+	svc := New(st, q, e.boards, e.log)
 	svc.Now = e.now
 	mux := http.NewServeMux()
 	mux.Handle(arenav1connect.NewMatchServiceHandler(svc))
 	mux.Handle(arenav1connect.NewPreviewServiceHandler(svc))
 	mux.Handle(arenav1connect.NewDailyServiceHandler(svc))
+	mux.Handle(arenav1connect.NewProfileServiceHandler(svc))
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 	e.match = arenav1connect.NewMatchServiceClient(ts.Client(), ts.URL)
 	e.preview = arenav1connect.NewPreviewServiceClient(ts.Client(), ts.URL)
 	e.daily = arenav1connect.NewDailyServiceClient(ts.Client(), ts.URL)
+	e.profile = arenav1connect.NewProfileServiceClient(ts.Client(), ts.URL)
 	return e
 }
 
@@ -119,7 +128,7 @@ func (e *env) drain(t *testing.T) {
 		t.Fatalf("no job queued: %v", err)
 	}
 	for _, m := range msgs {
-		if err := runner.Process(ctx, e.store, m.Job.SubmissionID); err != nil {
+		if err := runner.Process(ctx, e.store, e.boards, e.log, m.Job.SubmissionID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -373,19 +382,19 @@ func TestRunnerIsIdempotentAndFailsBadJobs(t *testing.T) {
 	m := e.createMatch(t)
 	sub := e.submit(t, m.GetId(), goodDesign())
 	ctx := context.Background()
-	if err := runner.Process(ctx, e.store, sub.GetId()); err != nil {
+	if err := runner.Process(ctx, e.store, e.boards, e.log, sub.GetId()); err != nil {
 		t.Fatal(err)
 	}
 	first := e.get(t, sub.GetId())
 	// A redelivered job changes nothing.
-	if err := runner.Process(ctx, e.store, sub.GetId()); err != nil {
+	if err := runner.Process(ctx, e.store, e.boards, e.log, sub.GetId()); err != nil {
 		t.Fatal(err)
 	}
 	if !proto.Equal(first, e.get(t, sub.GetId())) {
 		t.Fatal("reprocessing changed a scored submission")
 	}
 	// A job for an unknown submission is finished, not retried forever.
-	if err := runner.Process(ctx, e.store, "ghost"); err != nil {
+	if err := runner.Process(ctx, e.store, e.boards, e.log, "ghost"); err != nil {
 		t.Fatalf("unknown submission: %v", err)
 	}
 
@@ -398,7 +407,7 @@ func TestRunnerIsIdempotentAndFailsBadJobs(t *testing.T) {
 	if err := e.store.CreateSubmission(ctx, failing); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Process(ctx, e.store, "failing"); err != nil {
+	if err := runner.Process(ctx, e.store, e.boards, e.log, "failing"); err != nil {
 		t.Fatal(err)
 	}
 	if got := e.get(t, "failing"); got.GetStatus() != arenav1.SubmissionStatus_SUBMISSION_STATUS_FAILED || got.GetError() == "" {

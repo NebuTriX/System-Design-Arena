@@ -16,6 +16,7 @@ import (
 
 	arenav1 "arena/apps/api/gen/arena/v1"
 	"arena/apps/api/gen/arena/v1/arenav1connect"
+	"arena/apps/api/pkg/leaderboard"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/scenarios"
 	"arena/apps/api/pkg/simconv"
@@ -49,18 +50,20 @@ const (
 	anonymousUser = "anonymous"
 )
 
-// Server implements MatchService and PreviewService.
+// Server implements MatchService, PreviewService, DailyService and
+// ProfileService.
 type Server struct {
-	Store store.Store
-	Queue queue.Queue
-	Log   *slog.Logger
+	Store  store.Store
+	Queue  queue.Queue
+	Boards leaderboard.Boards
+	Log    *slog.Logger
 	// Now and NewID are replaceable for tests.
 	Now   func() time.Time
 	NewID func(prefix string) string
 }
 
-func New(st store.Store, q queue.Queue, log *slog.Logger) *Server {
-	return &Server{Store: st, Queue: q, Log: log, Now: time.Now, NewID: randomID}
+func New(st store.Store, q queue.Queue, boards leaderboard.Boards, log *slog.Logger) *Server {
+	return &Server{Store: st, Queue: q, Boards: boards, Log: log, Now: time.Now, NewID: randomID}
 }
 
 var (

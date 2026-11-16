@@ -6,6 +6,11 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import { BlitzPage } from '@/pages/blitz';
 import { DailyPage } from '@/pages/daily';
+import { FriendsPage } from '@/pages/friends';
+import { LeaderboardPage } from '@/pages/leaderboard';
+import { MePage } from '@/pages/me';
+import { ProfilePage } from '@/pages/profile';
+import { QuickBuildPage } from '@/pages/quick-build';
 import { HomePage } from '@/pages/home';
 import { ResultPage } from '@/pages/result';
 
@@ -23,6 +28,15 @@ const blitz = createRoute({
   },
 });
 
+const quickBuild = createRoute({
+  getParentRoute: () => root,
+  path: '/quick/$id',
+  component: function QuickBuild() {
+    const { id } = quickBuild.useParams();
+    return <QuickBuildPage key={id} id={id} />;
+  },
+});
+
 const result = createRoute({
   getParentRoute: () => root,
   path: '/result/$id',
@@ -34,7 +48,23 @@ const result = createRoute({
 
 const dailyOutage = createRoute({ getParentRoute: () => root, path: '/daily', component: DailyPage });
 
-const router = createRouter({ routeTree: root.addChildren([home, blitz, result, dailyOutage]), basepath: '/play' });
+const me = createRoute({ getParentRoute: () => root, path: '/me', component: MePage });
+const leaderboard = createRoute({ getParentRoute: () => root, path: '/leaderboard', component: LeaderboardPage });
+const friends = createRoute({ getParentRoute: () => root, path: '/friends', component: FriendsPage });
+
+const profile = createRoute({
+  getParentRoute: () => root,
+  path: '/u/$handle',
+  component: function Profile() {
+    const { handle } = profile.useParams();
+    return <ProfilePage key={handle} handle={handle} />;
+  },
+});
+
+const router = createRouter({
+  routeTree: root.addChildren([home, blitz, quickBuild, result, dailyOutage, me, leaderboard, friends, profile]),
+  basepath: '/play',
+});
 
 declare module '@tanstack/react-router' {
   interface Register {

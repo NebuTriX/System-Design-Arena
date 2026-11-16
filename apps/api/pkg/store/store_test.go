@@ -351,6 +351,134 @@ func contract(t *testing.T, newStore func(*testing.T) Store) {
 		}
 	})
 
+	t.Run("players claim unique handles and group by college", func(t *testing.T) {
+		s := newStore(t)
+		a, b := uniq(t, "pa"), uniq(t, "pb")
+		handle := "h" + time.Unix(0, runID).Format("150405000")
+		college := uniq(t, "col")
+		if _, err := s.GetPlayer(ctx, a); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("unclaimed player: %v", err)
+		}
+		if err := s.SavePlayer(ctx, Player{ID: a, Handle: handle, CollegeName: "First " + college, CollegeSlug: college}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SavePlayer(ctx, Player{ID: b, Handle: "X" + handle[1:]}); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SavePlayer(ctx, Player{ID: b, Handle: handle}); !errors.Is(err, ErrConflict) {
+			t.Fatalf("taking a handle ignoring case: %v", err)
+		}
+		if p, err := s.FindPlayer(ctx, "H"+handle[1:]); err != nil || p.ID != a || p.CollegeSlug != college || p.Joined.IsZero() {
+			t.Fatalf("find = %+v %v", p, err)
+		}
+		if err := s.SavePlayer(ctx, Player{ID: b, Handle: "X" + handle[1:], CollegeName: "Second Name", CollegeSlug: college}); err != nil {
+			t.Fatal(err)
+		}
+		if c, err := s.GetCollege(ctx, college); err != nil || c.Name != "First "+college || c.Players != 2 {
+			t.Fatalf("college = %+v %v", c, err)
+		}
+		if got, err := s.SearchColleges(ctx, college, 50); err != nil || !hasCollege(got, college) {
+			t.Fatalf("search by a word = %+v %v", got, err)
+		}
+		if got, _ := s.SearchColleges(ctx, college[1:], 50); hasCollege(got, college) {
+			t.Fatal("search matched the middle of a word")
+		}
+		if ps, err := s.Players(ctx, []string{a, b, "nobody"}); err != nil || len(ps) != 2 {
+			t.Fatalf("players = %v %v", ps, err)
+		}
+	})
+
+	t.Run("rated games record history, best runs and ratings", func(t *testing.T) {
+		s := newStore(t)
+		player := uniq(t, "player")
+		for i, score := range []int32{400, 900} {
+			m := sampleMatch(uniq(t, "mch") + string(rune('a'+i)))
+			_ = s.CreateMatch(ctx, m)
+			sub := sampleSubmission(uniq(t, "sub")+string(rune('a'+i)), m.GetId())
+			sub.PlayerId = player
+			_ = s.CreateSubmission(ctx, sub)
+			_ = s.StartSimulating(ctx, sub.GetId())
+			c := Completion{
+				Result:   &arenav1.SimResult{Summary: &arenav1.Summary{Score: score}},
+				Showdown: &arenav1.Showdown{Opponent: m.GetOpponent(), OpponentResult: &arenav1.SimResult{}},
+				Rated: &Rated{
+					PlayerID: player, Format: arenav1.Format_FORMAT_QUICK_BUILD, OpponentRating: 1200, Score: 1,
+					Ghost: Ghost{ID: uniq(t, "gst") + string(rune('a'+i)), Format: arenav1.Format_FORMAT_QUICK_BUILD, ScenarioID: "flash-sale", Name: "x", PlayerID: player, Design: sub.GetDesign()},
+				},
+			}
+			if err := s.Complete(ctx, sub.GetId(), c); err != nil {
+				t.Fatal(err)
+			}
+		}
+		h, err := s.RatingHistory(ctx, player, 10)
+		if err != nil || len(h) != 2 || h[0].Rating != 1216 || h[1].Rating <= h[0].Rating {
+			t.Fatalf("history = %+v %v", h, err)
+		}
+		if last, _ := s.RatingHistory(ctx, player, 1); len(last) != 1 || last[0].Rating != h[1].Rating {
+			t.Fatalf("last point = %+v", last)
+		}
+		best, err := s.BestRuns(ctx, player, 1)
+		if err != nil || len(best) != 1 || best[0].Score != 900 || best[0].ScenarioTitle != "Flash sale" || best[0].Format != arenav1.Format_FORMAT_QUICK_BUILD {
+			t.Fatalf("best = %+v %v", best, err)
+		}
+		rows, err := s.Ratings(ctx, []string{player, "nobody"}, arenav1.Format_FORMAT_QUICK_BUILD)
+		if err != nil || len(rows) != 1 || rows[0].Games != 2 {
+			t.Fatalf("ratings = %+v %v", rows, err)
+		}
+		all, err := s.AllRatings(ctx)
+		if err != nil || !hasRating(all, player) {
+			t.Fatalf("all ratings miss the player: %v", err)
+		}
+	})
+
+	t.Run("friend requests become friendships", func(t *testing.T) {
+		s := newStore(t)
+		a, b, c := uniq(t, "a"), uniq(t, "b"), uniq(t, "c")
+		if st, err := s.SendFriendRequest(ctx, a, b); err != nil || st != RequestSent {
+			t.Fatalf("send = %v %v", st, err)
+		}
+		if st, _ := s.SendFriendRequest(ctx, a, b); st != RequestSent {
+			t.Fatalf("send again = %v", st)
+		}
+		if st, _ := s.FriendStateOf(ctx, b, a); st != RequestReceived {
+			t.Fatalf("b sees %v", st)
+		}
+		in, out, err := s.FriendRequests(ctx, b)
+		if err != nil || len(in) != 1 || in[0].PlayerID != a || len(out) != 0 {
+			t.Fatalf("b's requests = %v %v %v", in, out, err)
+		}
+		if st, err := s.AnswerFriendRequest(ctx, b, a, true); err != nil || st != AreFriends {
+			t.Fatalf("accept = %v %v", st, err)
+		}
+		if _, err := s.AnswerFriendRequest(ctx, b, a, true); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("accept twice: %v", err)
+		}
+		// Crossing requests: c asks a, then a asks c.
+		_, _ = s.SendFriendRequest(ctx, c, a)
+		if st, _ := s.SendFriendRequest(ctx, a, c); st != AreFriends {
+			t.Fatalf("crossing requests = %v", st)
+		}
+		if fs, err := s.Friends(ctx, a); err != nil || len(fs) != 2 {
+			t.Fatalf("a's friends = %v %v", fs, err)
+		}
+		if err := s.RemoveFriend(ctx, b, a); err != nil {
+			t.Fatal(err)
+		}
+		if st, _ := s.FriendStateOf(ctx, a, b); st != NotFriends {
+			t.Fatalf("after removing: %v", st)
+		}
+		// Declining clears the request; withdrawing does too.
+		_, _ = s.SendFriendRequest(ctx, b, c)
+		if st, err := s.AnswerFriendRequest(ctx, c, b, false); err != nil || st != NotFriends {
+			t.Fatalf("decline = %v %v", st, err)
+		}
+		_, _ = s.SendFriendRequest(ctx, b, c)
+		_ = s.RemoveFriend(ctx, b, c)
+		if st, _ := s.FriendStateOf(ctx, c, b); st != NotFriends {
+			t.Fatalf("after withdrawing: %v", st)
+		}
+	})
+
 	t.Run("daily days list answered days in order", func(t *testing.T) {
 		s := newStore(t)
 		player := uniq(t, "player")
@@ -375,6 +503,24 @@ func contract(t *testing.T, newStore func(*testing.T) Store) {
 			t.Fatalf("a new player has days: %+v", other)
 		}
 	})
+}
+
+func hasCollege(cs []College, slug string) bool {
+	for _, c := range cs {
+		if c.Slug == slug {
+			return true
+		}
+	}
+	return false
+}
+
+func hasRating(rows []RatingRow, player string) bool {
+	for _, r := range rows {
+		if r.PlayerID == player {
+			return true
+		}
+	}
+	return false
 }
 
 func ids(gs []Ghost) []string {

@@ -10,6 +10,8 @@ import (
 	"time"
 
 	arenav1 "arena/apps/api/gen/arena/v1"
+	"arena/apps/api/pkg/leaderboard"
+	"arena/apps/api/pkg/players"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/rating"
 	"arena/apps/api/pkg/simconv"
@@ -24,7 +26,11 @@ import (
 // A nil return means the job is finished (scored, failed for good, or already
 // handled) and may be acknowledged. A non-nil return means a transient problem
 // (the store is down); the job should be redelivered.
-func Process(ctx context.Context, st store.Store, submissionID string) error {
+//
+// A rated result also moves the player on the leaderboards. That happens after
+// the rating is committed, so a failure there is logged, not retried: the
+// boards are rebuilt from Postgres when the API starts.
+func Process(ctx context.Context, st store.Store, boards leaderboard.Boards, log *slog.Logger, submissionID string) error {
 	if err := st.StartSimulating(ctx, submissionID); err != nil {
 		if errors.Is(err, store.ErrConflict) || errors.Is(err, store.ErrNotFound) {
 			return nil
@@ -45,7 +51,25 @@ func Process(ctx context.Context, st store.Store, submissionID string) error {
 	} else if err != nil {
 		return err
 	}
+	if c.Rated != nil {
+		if err := rank(ctx, st, boards, c.Rated.PlayerID, c.Rated.Format); err != nil {
+			log.Error("leaderboard update failed; the next rebuild repairs it", "submission", submissionID, "err", err)
+		}
+	}
 	return nil
+}
+
+// rank puts the player's settled rating on their boards.
+func rank(ctx context.Context, st store.Store, boards leaderboard.Boards, player string, format arenav1.Format) error {
+	r, _, err := st.GetRating(ctx, player, format)
+	if err != nil {
+		return err
+	}
+	p, err := st.GetPlayer(ctx, player)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	return boards.Set(ctx, format, player, p.CollegeSlug, r)
 }
 
 // simulate runs the player's design and, when the match has an opponent, the
@@ -85,11 +109,16 @@ func simulate(ctx context.Context, st store.Store, submissionID string) (store.C
 		Opponent: opp, OpponentDesign: ghost.Design, OpponentResult: ghostResult, Outcome: outcomeOf(score),
 	}
 	if sub.GetUnrated() == arenav1.Unrated_UNRATED_UNSPECIFIED {
+		// The ghost carries the player's handle as it is now.
+		p, err := st.GetPlayer(ctx, sub.GetPlayerId())
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return store.Completion{}, err
+		}
 		c.Rated = &store.Rated{
 			PlayerID: sub.GetPlayerId(), Format: match.GetFormat(), OpponentRating: int(opp.GetRating()), Score: score,
 			Ghost: store.Ghost{
 				ID: "gst_" + sub.GetId(), Format: match.GetFormat(), ScenarioID: match.GetScenarioInfo().GetId(),
-				Name: GhostName(sub.GetPlayerId()), PlayerID: sub.GetPlayerId(), Design: sub.GetDesign(),
+				Name: players.Name(p.Handle, sub.GetPlayerId()), PlayerID: sub.GetPlayerId(), Design: sub.GetDesign(),
 			},
 		}
 	}
@@ -118,18 +147,9 @@ func outcomeOf(score float64) arenav1.Outcome {
 	return arenav1.Outcome_OUTCOME_DRAW
 }
 
-// GhostName is how a player's ghost is shown to others until profiles exist.
-func GhostName(playerID string) string {
-	tail := playerID
-	if len(tail) > 4 {
-		tail = tail[len(tail)-4:]
-	}
-	return "Player " + tail
-}
-
 // Loop receives jobs until ctx is done, processing each and acknowledging the
 // ones that finished. It returns ctx's error.
-func Loop(ctx context.Context, q queue.Queue, st store.Store, log *slog.Logger) error {
+func Loop(ctx context.Context, q queue.Queue, st store.Store, boards leaderboard.Boards, log *slog.Logger) error {
 	for {
 		msgs, err := q.Receive(ctx)
 		if err != nil {
@@ -145,7 +165,7 @@ func Loop(ctx context.Context, q queue.Queue, st store.Store, log *slog.Logger) 
 			continue
 		}
 		for _, m := range msgs {
-			if err := Process(ctx, st, m.Job.SubmissionID); err != nil {
+			if err := Process(ctx, st, boards, log, m.Job.SubmissionID); err != nil {
 				log.Error("job failed, leaving for redelivery", "submission", m.Job.SubmissionID, "err", err)
 				continue
 			}

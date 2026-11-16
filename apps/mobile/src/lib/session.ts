@@ -1,9 +1,7 @@
 // What the app remembers about each match while it is open, so "try again" can
 // start from the design you just submitted and show the score to beat. In memory
 // only: a restart forgets it, and the server stays the record of results.
-import type { Graph } from '@arena/core';
-
-import type { Slots } from '@/lib/design';
+import type { Graph, Slots } from '@arena/core';
 
 /** A match is played either in the slot builder (Quick Build) or the free-form one (Blitz); only one of these is set. */
 interface Memory {
