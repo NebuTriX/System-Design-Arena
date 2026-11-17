@@ -9,22 +9,33 @@ import "google/protobuf/timestamp.proto";
 // Profiles, friends and leaderboards. Until real sign-in lands, a player is
 // the X-Player-Id their device sends; claiming a handle names them.
 
-message College {
-  // As the first player to use it typed it.
-  string name = 1;
-  // Lowercase words joined by dashes; the key for its board.
-  string slug = 2;
-  // Players who have chosen it.
-  int32 players = 3;
+// What a clan says it is. A label only, not verified.
+enum ClanType {
+  CLAN_TYPE_UNSPECIFIED = 0;
+  CLAN_TYPE_COLLEGE = 1;
+  CLAN_TYPE_SCHOOL = 2;
+  CLAN_TYPE_OFFICE = 3;
+  CLAN_TYPE_COMMUNITY = 4;
+}
+
+// A clan as it shows next to a player (clan.proto has the rest).
+message ClanRef {
+  string id = 1;
+  // 2 to 5 capital letters or digits, unique; shown as [TAG].
+  string tag = 2;
+  string name = 3;
+  ClanType type = 4;
 }
 
 // Who a player is, as others see them.
 message PlayerRef {
+  reserved 3;
+  reserved "college";
   string player_id = 1;
   // Empty until they claim one; clients then show a generated name.
   string handle = 2;
-  // Unset when they have not chosen one.
-  College college = 3;
+  // Unset when they are in no clan. A player is in at most one.
+  ClanRef clan = 4;
 }
 
 // The caller's own account.
@@ -86,12 +97,14 @@ message Profile {
 }
 
 enum Board {
+  reserved 2;
+  reserved "BOARD_COLLEGE";
   BOARD_UNSPECIFIED = 0;
   BOARD_GLOBAL = 1;
-  // Players who chose the same college.
-  BOARD_COLLEGE = 2;
   // The caller and their friends.
   BOARD_FRIENDS = 3;
+  // The members of one clan.
+  BOARD_CLAN = 4;
 }
 
 message LeaderboardEntry {
@@ -109,11 +122,10 @@ message GetMeResponse {
 }
 
 message UpdateProfileRequest {
+  reserved 2;
+  reserved "college";
   // 3 to 20 letters, digits or underscores; unique ignoring case.
   string handle = 1;
-  // Free text; matched to an existing college when the words are the same.
-  // Empty clears it.
-  string college = 2;
 }
 
 message UpdateProfileResponse {
@@ -129,24 +141,18 @@ message GetProfileResponse {
   Profile profile = 1;
 }
 
-message SearchCollegesRequest {
-  // Matches the start of any word; empty lists the largest.
-  string query = 1;
-}
-
-message SearchCollegesResponse {
-  // Most players first, at most 10.
-  repeated College colleges = 1;
-}
-
 message GetLeaderboardRequest {
+  reserved 3;
+  reserved "college_slug";
   Format format = 1;
   Board board = 2;
-  // For the college board: which college. Empty means the caller's.
-  string college_slug = 3;
+  // For the clan board: which clan. Empty means the caller's.
+  string clan_id = 4;
 }
 
 message GetLeaderboardResponse {
+  reserved 4;
+  reserved "college";
   // The top 50.
   repeated LeaderboardEntry entries = 1;
   // The caller's own entry, also when it is outside the top 50; unset when
@@ -154,8 +160,8 @@ message GetLeaderboardResponse {
   LeaderboardEntry me = 2;
   // Players on the board.
   int32 total = 3;
-  // The college the college board shows.
-  College college = 4;
+  // The clan the clan board shows.
+  ClanRef clan = 5;
 }
 
 message FriendRequest {
@@ -200,10 +206,9 @@ message RemoveFriendResponse {}
 
 service ProfileService {
   rpc GetMe(GetMeRequest) returns (GetMeResponse);
-  // Claims or changes the caller's handle and college.
+  // Claims or changes the caller's handle.
   rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse);
   rpc GetProfile(GetProfileRequest) returns (GetProfileResponse);
-  rpc SearchColleges(SearchCollegesRequest) returns (SearchCollegesResponse);
   rpc GetLeaderboard(GetLeaderboardRequest) returns (GetLeaderboardResponse);
   rpc ListFriends(ListFriendsRequest) returns (ListFriendsResponse);
   rpc SendFriendRequest(SendFriendRequestRequest) returns (SendFriendRequestResponse);

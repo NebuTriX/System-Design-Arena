@@ -1,0 +1,129 @@
+syntax = "proto3";
+
+package arena.v1;
+
+import "arena/v1/match.proto";
+import "arena/v1/profile.proto";
+import "google/protobuf/timestamp.proto";
+
+// Clans: groups of players such as a college, a school or an office. A player
+// is in at most one clan. A clan is open (anyone joins from its page) or
+// invite-only (joining needs the code its owner shares).
+
+message Clan {
+  ClanRef ref = 1;
+  // Anyone can join; otherwise joining needs the invite code.
+  bool open = 2;
+  int32 members = 3;
+  PlayerRef owner = 4;
+  google.protobuf.Timestamp created = 5;
+}
+
+message ClanMember {
+  PlayerRef player = 1;
+  repeated Rating ratings = 2;
+  google.protobuf.Timestamp joined = 3;
+  bool owner = 4;
+}
+
+message CreateClanRequest {
+  // 3 to 40 characters; unique ignoring case.
+  string name = 1;
+  // 2 to 5 capital letters or digits; unique.
+  string tag = 2;
+  ClanType type = 3;
+  bool open = 4;
+}
+
+message CreateClanResponse {
+  Clan clan = 1;
+  // For an invite-only clan: the code to share.
+  string invite_code = 2;
+}
+
+message GetClanRequest {
+  // A clan ID or tag.
+  string clan = 1;
+}
+
+message GetClanResponse {
+  Clan clan = 1;
+  // Highest Blitz rating first.
+  repeated ClanMember members = 2;
+  // Whether the caller is a member.
+  bool member = 3;
+  // Set only for the owner of an invite-only clan.
+  string invite_code = 4;
+}
+
+message SearchClansRequest {
+  // Matches the start of any word of the name, or the tag. Empty lists the largest.
+  string query = 1;
+  // Unspecified lists every type.
+  ClanType type = 2;
+}
+
+message SearchClansResponse {
+  // Most members first, at most 20.
+  repeated Clan clans = 1;
+}
+
+message JoinClanRequest {
+  string clan_id = 1;
+  // Needed for an invite-only clan.
+  string invite_code = 2;
+}
+
+message JoinClanResponse {
+  Me me = 1;
+}
+
+message LeaveClanRequest {}
+
+message LeaveClanResponse {
+  Me me = 1;
+}
+
+message UpdateClanRequest {
+  string clan_id = 1;
+  string name = 2;
+  ClanType type = 3;
+  bool open = 4;
+}
+
+message UpdateClanResponse {
+  Clan clan = 1;
+}
+
+message RotateInviteCodeRequest {
+  string clan_id = 1;
+}
+
+message RotateInviteCodeResponse {
+  // The old code stops working.
+  string invite_code = 1;
+}
+
+message RemoveMemberRequest {
+  string clan_id = 1;
+  string handle = 2;
+}
+
+message RemoveMemberResponse {}
+
+service ClanService {
+  // Creates a clan with the caller as its owner and only member. The caller
+  // needs a handle and must not be in a clan.
+  rpc CreateClan(CreateClanRequest) returns (CreateClanResponse);
+  rpc GetClan(GetClanRequest) returns (GetClanResponse);
+  rpc SearchClans(SearchClansRequest) returns (SearchClansResponse);
+  // Joins a clan, leaving the caller's current one.
+  rpc JoinClan(JoinClanRequest) returns (JoinClanResponse);
+  // An owner who leaves hands the clan to the longest-standing member; the
+  // last member to leave closes it.
+  rpc LeaveClan(LeaveClanRequest) returns (LeaveClanResponse);
+  // Owner only. The tag never changes.
+  rpc UpdateClan(UpdateClanRequest) returns (UpdateClanResponse);
+  rpc RotateInviteCode(RotateInviteCodeRequest) returns (RotateInviteCodeResponse);
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse);
+}
