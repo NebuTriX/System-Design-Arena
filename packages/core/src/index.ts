@@ -13,3 +13,4 @@ export * from "./gen/arena/v1/sim_pb";
 export * from "./gen/arena/v1/match_pb";
 export * from "./gen/arena/v1/daily_pb";
 export * from "./gen/arena/v1/profile_pb";
+export * from "./gen/arena/v1/clan_pb";

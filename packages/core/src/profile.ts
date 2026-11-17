@@ -1,7 +1,7 @@
 // Profiles, friends and leaderboards, shared by web and mobile: names, the
 // rating graph's series, the streak heatmap's grid, and the words.
 import { Format, type Rating } from './gen/arena/v1/match_pb';
-import { Board, FriendState, type DayMark, type PlayerRef, type RatingPoint } from './gen/arena/v1/profile_pb';
+import { Board, ClanType, FriendState, type ClanRef, type DayMark, type PlayerRef, type RatingPoint } from './gen/arena/v1/profile_pb';
 
 /** A player's name: their handle, or "Player" and the end of their ID until they claim one. Mirrors the server. */
 export function playerName(p: PlayerRef | undefined): string {
@@ -25,9 +25,46 @@ export function handleProblem(h: string): string | undefined {
 export const boardLabel: Record<Board, string> = {
   [Board.UNSPECIFIED]: 'Global',
   [Board.GLOBAL]: 'Global',
-  [Board.COLLEGE]: 'College',
+  [Board.CLAN]: 'Clan',
   [Board.FRIENDS]: 'Friends',
 };
+
+/** The kinds of clan a player can pick, in the order forms list them. */
+export const CLAN_TYPES = [ClanType.COLLEGE, ClanType.SCHOOL, ClanType.OFFICE, ClanType.COMMUNITY] as const;
+
+export const clanTypeLabel: Record<ClanType, string> = {
+  [ClanType.UNSPECIFIED]: 'Clan',
+  [ClanType.COLLEGE]: 'College',
+  [ClanType.SCHOOL]: 'School',
+  [ClanType.OFFICE]: 'Office',
+  [ClanType.COMMUNITY]: 'Community',
+};
+
+/** "[ACME]", the tag as it shows next to a name. */
+export function clanTag(c: ClanRef | undefined): string {
+  return c ? `[${c.tag}]` : '';
+}
+
+/** Where a clan's page lives in the apps: by its tag, which never changes. */
+export function clanKey(c: ClanRef): string {
+  return c.tag;
+}
+
+/** The rules the server applies to clan names, so forms can say so before sending. */
+export function clanNameProblem(name: string): string | undefined {
+  const tidy = name.trim().replace(/\s+/g, ' ');
+  if ([...tidy].length < 3 || [...tidy].length > 40) return 'Use 3 to 40 characters.';
+  if (!/[\p{L}\p{N}]/u.test(tidy)) return 'Use some letters or digits.';
+  return undefined;
+}
+
+/** The rules the server applies to tags (it upper-cases them). */
+export function tagProblem(tag: string): string | undefined {
+  const t = tag.trim().toUpperCase();
+  if (t.length < 2 || t.length > 5) return 'Use 2 to 5 characters.';
+  if (!/^[A-Z0-9]+$/.test(t)) return 'Use letters and digits only.';
+  return undefined;
+}
 
 /** What the friend button says and does for each state. */
 export const friendAction: Record<FriendState, { label: string; action?: 'send' | 'accept' | 'remove' }> = {
