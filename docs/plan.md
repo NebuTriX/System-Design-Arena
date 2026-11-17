@@ -26,7 +26,7 @@ The MVP proves one loop on both platforms: **queue → short match → simulator
 | Weekly Showdown | Sunday, 60 minutes, 3 scenarios, live standings, 15-minute light hacking phase | Compete | Standings, hacking phase, alerts |
 | Rating and ranks | Elo per format (Blitz, Quick Build), ranks Intern → Junior → SDE → Senior → Staff → Principal | Yes | Yes |
 | Post-match review | Side-by-side replay, the failure moment, 1–3 labelled decisions, one tip | Yes | Yes |
-| Profile and leaderboards | Rating graph, streaks, best replays; global, college and friends boards | Yes | Yes |
+| Profile and leaderboards | Rating graph, streaks, best replays; global, clan and friends boards; clans (a college, school, office or community, one per player) | Yes | Yes |
 | Notifications | Streak at risk, Showdown starting, you were hacked, rival passed you | Web push | Native push |
 
 **Simulator v1:** 8 components (client, CDN, load balancer, app server, cache, SQL DB with replicas, NoSQL DB, queue with workers), 6 chaos events (traffic spike, node crash, DB primary failure, cache flush, hot key, slow dependency) and 3 resilience settings (failover, retry with backoff, circuit breaker).
@@ -176,8 +176,8 @@ Growth comes from three channels: campuses, shareable results and search.
 
 **Campuses and communities**
 
-- Closed beta with 3–5 college coding clubs and Bengaluru tech communities, with a college leaderboard from day one.
-- An inter-college Weekly Showdown after launch, with recognition for the top colleges and players.
+- Closed beta with 3–5 college coding clubs and Bengaluru tech communities, each as a clan with its own leaderboard from day one.
+- A clan ranking in the Weekly Showdown (colleges, offices and communities alike), with recognition for the top clans and players.
 
 **Shareable by default**
 
@@ -194,7 +194,7 @@ Growth comes from three channels: campuses, shareable results and search.
 | Outage breakdown | `/outages/<incident>` | news about a real outage, then "fix it yourself" |
 | Replay | `/replay/<id>` | shared links and backlinks |
 | Profile | `/u/<handle>` | linked from resumes and LinkedIn |
-| College board | `/colleges/<college>` | students searching their college ranking |
+| Clan board | `/clans/<tag>` | players searching their college's, school's or office's ranking |
 
 Technical basics: server-rendered HTML, JSON-LD structured data, sitemaps, generated Open Graph images, fast Core Web Vitals, and Hindi learn pages later.
 
@@ -225,7 +225,7 @@ The beta succeeds if people replay matches, return within a week and share resul
 | Replays aren't exciting enough | Treat the replay as the core fun moment; playtest it in week 8 before building competitive features |
 | Simulator results differ between preview and ranked runs | Server is authoritative; determinism tests in CI on every engine change |
 | Too few players for matches | Ghost matching and 50 seed designs per format at launch |
-| A competitor adds contests | Move fast on community: ratings, college boards, weekly events |
+| A competitor adds contests | Move fast on community: ratings, clan boards, weekly events |
 | App store review delays fixes | EAS Update for JavaScript changes; native builds only when needed |
 
 **Open decisions**
