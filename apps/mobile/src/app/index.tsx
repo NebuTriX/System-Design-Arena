@@ -1,13 +1,27 @@
-import { Format, clanKey, profileKey, streakText, type GetStreakResponse, type Me, type Rating } from '@arena/core';
+import {
+  Format,
+  ShowdownPhase,
+  clanKey,
+  phaseAt,
+  profileKey,
+  streakText,
+  type GetShowdownResponse,
+  type GetStreakResponse,
+  type Me,
+  type Rating,
+} from '@arena/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { RankBadge } from '@/components/opponent';
 import { ClanLine } from '@/components/player';
+import { PhaseLine } from '@/components/showdown';
 import { Button, Card, Heading, Muted, Num, Screen } from '@/components/ui';
-import { daily, matches, profiles } from '@/lib/api';
+import { daily, matches, profiles, showdowns } from '@/lib/api';
 import { requestWord } from '@/lib/profile';
+import { startText } from '@/lib/showdown';
+import { useNow } from '@/lib/use-showdown';
 
 /** Who you are, with the way to your profile, the leaderboard and friends. Hidden until the server answers. */
 function YouCard({ me }: { me?: Me }) {
@@ -69,6 +83,39 @@ function YouCard({ me }: { me?: Me }) {
   );
 }
 
+/** This week's showdown: phase, a ticking countdown and the way in. Hidden until the server answers. */
+function ShowdownCard({ res }: { res?: GetShowdownResponse }) {
+  const now = useNow();
+  const sd = res?.showdown;
+  if (!sd) return null;
+  const phase = phaseAt(sd, now);
+  const live = phase === ShowdownPhase.BUILD || phase === ShowdownPhase.HACK;
+  const blurb =
+    phase === ShowdownPhase.UPCOMING
+      ? `${startText(sd.starts)}. Three scenarios, 45 minutes to build on the web, then 15 minutes to hack rivals.`
+      : phase === ShowdownPhase.BUILD
+        ? 'Building is open in the web app. Follow the standings here.'
+        : phase === ShowdownPhase.HACK
+          ? 'Hacking is open: throw one more chaos event at a rival’s design.'
+          : 'This week’s showdown is over. See the final standings.';
+  return (
+    <Card className={`gap-3 ${live ? 'border-warn' : ''}`}>
+      <View className="flex-row items-baseline justify-between gap-2">
+        <Heading>Weekly Showdown</Heading>
+        <Num className="text-xs text-text-muted">#{sd.number}</Num>
+      </View>
+      <Text className="font-sans-medium text-base text-text">{sd.title}</Text>
+      <PhaseLine showdown={sd} now={now} />
+      <Muted>{blurb}</Muted>
+      <Button
+        label={phase === ShowdownPhase.HACK ? 'Hack a rival' : phase === ShowdownPhase.UPCOMING ? 'How it works' : 'See the standings'}
+        variant={live ? 'primary' : 'secondary'}
+        onPress={() => router.push('/showdown')}
+      />
+    </Card>
+  );
+}
+
 function RatingLine({ rating }: { rating?: Rating }) {
   if (!rating) return null;
   return (
@@ -84,8 +131,9 @@ export default function Home() {
   const [ratings, setRatings] = useState<Rating[]>([]);
   const [streak, setStreak] = useState<GetStreakResponse>();
   const [me, setMe] = useState<Me>();
+  const [showdown, setShowdown] = useState<GetShowdownResponse>();
 
-  // Refresh ratings and the streak whenever home comes back into view.
+  // Refresh ratings, the streak and the showdown whenever home comes back into view.
   useFocusEffect(
     useCallback(() => {
       let live = true;
@@ -100,6 +148,10 @@ export default function Home() {
       profiles
         .getMe({})
         .then((r) => live && setMe(r.me))
+        .catch(() => {});
+      showdowns
+        .getShowdown({})
+        .then((r) => live && setShowdown(r))
         .catch(() => {});
       return () => {
         live = false;
@@ -143,6 +195,7 @@ export default function Home() {
           </Muted>
           <Button label={streak?.playedToday ? "See today's result" : "Play today's outage"} onPress={() => router.push('/daily')} />
         </Card>
+        <ShowdownCard res={showdown} />
         <Card className="gap-3">
           <View className="flex-row items-baseline justify-between">
             <Heading>Quick Build</Heading>

@@ -1,12 +1,13 @@
 import { Code, ConnectError, createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
-import { ClanService, DailyService, MatchService, PreviewService, ProfileService } from '@arena/core';
+import { ClanService, DailyService, MatchService, PreviewService, ProfileService, ShowdownService } from '@arena/core';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
 // A device cannot reach the dev machine through localhost; the Android emulator maps it to 10.0.2.2.
 // Set EXPO_PUBLIC_API_URL to the machine's LAN address for a physical device.
-const baseUrl =
+// The live showdown socket is opened on it too.
+export const baseUrl =
   process.env.EXPO_PUBLIC_API_URL ??
   (Platform.OS === 'android' ? 'http://10.0.2.2:8080' : 'http://localhost:8080');
 
@@ -37,6 +38,12 @@ export const previews = createClient(PreviewService, transport);
 export const daily = createClient(DailyService, transport);
 export const profiles = createClient(ProfileService, transport);
 export const clans = createClient(ClanService, transport);
+export const showdowns = createClient(ShowdownService, transport);
+
+/** This install's stand-in player ID (the X-Player-Id every request sends). */
+export function myPlayerId(): Promise<string> {
+  return playerId;
+}
 
 /** A thrown value as words for an error line. */
 export function errorText(e: unknown): string {
