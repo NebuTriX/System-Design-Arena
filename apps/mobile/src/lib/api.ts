@@ -1,6 +1,6 @@
 import { Code, ConnectError, createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
-import { DailyService, MatchService, PreviewService, ProfileService } from '@arena/core';
+import { ClanService, DailyService, MatchService, PreviewService, ProfileService } from '@arena/core';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
@@ -36,6 +36,7 @@ export const matches = createClient(MatchService, transport);
 export const previews = createClient(PreviewService, transport);
 export const daily = createClient(DailyService, transport);
 export const profiles = createClient(ProfileService, transport);
+export const clans = createClient(ClanService, transport);
 
 /** A thrown value as words for an error line. */
 export function errorText(e: unknown): string {

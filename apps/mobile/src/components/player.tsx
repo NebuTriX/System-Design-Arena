@@ -1,6 +1,6 @@
-// A player's name, college and rating as the profile, leaderboard and friends
+// A player's name, clan and rating as the profile, leaderboard and friends
 // screens show them. Rank colour always comes with the rank's name.
-import { playerName, rankOf, type PlayerRef } from '@arena/core';
+import { clanTag, playerName, rankOf, type ClanRef, type PlayerRef } from '@arena/core';
 import { Text, View } from 'react-native';
 
 import { Num } from '@/components/ui';
@@ -17,7 +17,7 @@ export function RankedRating({ rating, size = 'text-sm' }: { rating: number; siz
   );
 }
 
-/** Name over college (or nothing when they have not chosen one). */
+/** Name over clan tag and name (or nothing when they are in no clan). */
 export function PlayerLine({ player, you }: { player?: PlayerRef; you?: boolean }) {
   return (
     <View className="flex-1 gap-0.5">
@@ -25,12 +25,17 @@ export function PlayerLine({ player, you }: { player?: PlayerRef; you?: boolean 
         {playerName(player)}
         {you ? <Text className="font-sans text-sm text-accent"> · you</Text> : null}
       </Text>
-      {player?.college ? (
-        <Text numberOfLines={1} className="font-sans text-xs text-text-muted">
-          {player.college.name}
-        </Text>
-      ) : null}
+      {player?.clan ? <ClanLine clan={player.clan} /> : null}
     </View>
+  );
+}
+
+/** "[ACME] Acme University" in one muted line; the tag is in mono so it reads as a code. */
+export function ClanLine({ clan, size = 'text-xs' }: { clan: ClanRef; size?: string }) {
+  return (
+    <Text numberOfLines={1} className={`font-sans ${size} text-text-muted`}>
+      <Text className={`font-mono-medium ${size} text-text-muted`}>{clanTag(clan)}</Text> {clan.name}
+    </Text>
   );
 }
 

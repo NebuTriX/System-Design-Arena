@@ -1,36 +1,45 @@
-import { handleProblem, type College } from '@arena/core';
+import { clanKey, clanTag, clanTypeLabel, handleProblem, type ClanRef } from '@arena/core';
 import { Code } from '@connectrpc/connect';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ErrorLine } from '@/components/player';
-import { Button, Card, Field, Heading, Muted, Num, Screen } from '@/components/ui';
+import { Button, Card, Field, Heading, Muted, Screen } from '@/components/ui';
 import { errorText, isCode, profiles } from '@/lib/api';
 
-const SEARCH_DELAY_MS = 250;
-
-/** College suggestions as the player types; tapping one fills the field. */
-function Suggestions({ colleges, onPick }: { colleges: College[]; onPick: (c: College) => void }) {
-  if (colleges.length === 0) return null;
+/** Your clan with a way to its page, or the way to find or start one. */
+function ClanSection({ clan, claimed }: { clan?: ClanRef; claimed: boolean }) {
   return (
-    <View className="overflow-hidden rounded-xl border border-border">
-      {colleges.map((c, i) => (
+    <Card className="gap-3">
+      <Text accessibilityRole="header" className="font-sans-semibold text-lg text-text">
+        Clan
+      </Text>
+      {clan ? (
         <Pressable
-          key={c.slug}
-          accessibilityRole="button"
-          accessibilityLabel={`${c.name}, ${c.players} ${c.players === 1 ? 'player' : 'players'}`}
-          onPress={() => onPick(c)}
-          className={`min-h-11 flex-row items-center justify-between gap-2 bg-surface-2 px-4 active:opacity-80 ${i > 0 ? 'border-t border-border' : ''}`}>
-          <Text numberOfLines={1} className="flex-1 font-sans text-sm text-text">
-            {c.name}
-          </Text>
-          <Text className="font-sans text-xs text-text-muted">
-            <Num className="text-xs text-text-muted">{c.players}</Num> {c.players === 1 ? 'player' : 'players'}
-          </Text>
+          accessibilityRole="link"
+          accessibilityLabel={`Your clan, ${clan.tag}, ${clan.name}, ${clanTypeLabel[clan.type]}. Open the clan page.`}
+          onPress={() => router.push({ pathname: '/clan/[tag]', params: { tag: clanKey(clan) } })}
+          className="min-h-12 flex-row items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 active:opacity-80">
+          <View className="flex-1 gap-0.5">
+            <Text numberOfLines={1} className="font-sans-semibold text-base text-text">
+              <Text className="font-mono-medium text-base text-text">{clanTag(clan)}</Text> {clan.name}
+            </Text>
+            <Text className="font-sans text-xs text-text-muted">{clanTypeLabel[clan.type]}</Text>
+          </View>
+          <Text className="font-sans-medium text-sm text-accent">Open ›</Text>
         </Pressable>
-      ))}
-    </View>
+      ) : (
+        <>
+          <Muted>
+            {claimed
+              ? 'You are in no clan. Join your college, school, office or community, or start one.'
+              : 'Claim your handle first, then join or start a clan.'}
+          </Muted>
+          <Button variant="secondary" label="Find or start a clan" onPress={() => router.push('/clans')} disabled={!claimed} />
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -38,10 +47,7 @@ export default function Me() {
   const [loaded, setLoaded] = useState(false);
   const [claimed, setClaimed] = useState(false);
   const [handle, setHandle] = useState('');
-  const [college, setCollege] = useState('');
-  // Only search once the player has typed in the college field, not for the prefill.
-  const [typing, setTyping] = useState(false);
-  const [suggestions, setSuggestions] = useState<College[]>([]);
+  const [clan, setClan] = useState<ClanRef>();
   const [taken, setTaken] = useState<string>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -54,7 +60,7 @@ export default function Me() {
         if (!live) return;
         const p = r.me?.player;
         setHandle(p?.handle ?? '');
-        setCollege(p?.college?.name ?? '');
+        setClan(p?.clan);
         setClaimed(!!p?.handle);
         setLoaded(true);
       })
@@ -68,21 +74,6 @@ export default function Me() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!typing) return;
-    let live = true;
-    const t = setTimeout(() => {
-      profiles
-        .searchColleges({ query: college.trim() })
-        .then((r) => live && setSuggestions(r.colleges))
-        .catch(() => live && setSuggestions([]));
-    }, SEARCH_DELAY_MS);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [college, typing]);
-
   const problem = handle ? handleProblem(handle) : undefined;
 
   async function save() {
@@ -91,7 +82,7 @@ export default function Me() {
     setError(undefined);
     setTaken(undefined);
     try {
-      const r = await profiles.updateProfile({ handle, college: college.trim() });
+      const r = await profiles.updateProfile({ handle });
       const saved = r.me?.player?.handle || handle;
       router.replace({ pathname: '/profile/[handle]', params: { handle: saved } });
     } catch (e) {
@@ -117,7 +108,7 @@ export default function Me() {
       <ScrollView contentContainerClassName="gap-3 p-4 pb-8" keyboardShouldPersistTaps="handled">
         <Card className="gap-4">
           <View className="gap-1">
-            <Heading>{claimed ? 'Edit your profile' : 'Claim your handle'}</Heading>
+            <Heading>{claimed ? 'Change your handle' : 'Claim your handle'}</Heading>
             <Muted>Your handle is how friends find you and how you appear on leaderboards.</Muted>
           </View>
           <Field
@@ -131,33 +122,10 @@ export default function Me() {
             problem={taken ?? problem}
             hint="3 to 20 letters, digits or underscores."
           />
-          <View className="gap-2">
-            <Field
-              label="College (optional)"
-              value={college}
-              onChangeText={(s) => {
-                setCollege(s);
-                setTyping(true);
-              }}
-              onFocus={() => setTyping(true)}
-              placeholder="Start typing to find yours"
-              autoCapitalize="words"
-              hint="Pick a suggestion or type your own. Leave it empty to show no college."
-            />
-            {typing && (
-              <Suggestions
-                colleges={suggestions.filter((c) => c.name !== college)}
-                onPick={(c) => {
-                  setCollege(c.name);
-                  setTyping(false);
-                  setSuggestions([]);
-                }}
-              />
-            )}
-          </View>
           <Button label={busy ? 'Saving…' : 'Save'} onPress={save} disabled={busy || !handle || !!problem} />
           {error && <ErrorLine>{error}</ErrorLine>}
         </Card>
+        <ClanSection clan={clan} claimed={claimed} />
       </ScrollView>
     </Screen>
   );

@@ -9,7 +9,24 @@ export const formatName: Partial<Record<Format, string>> = {
   [Format.BLITZ]: 'Blitz',
 };
 
-export const BOARDS = [Board.GLOBAL, Board.COLLEGE, Board.FRIENDS] as const;
+export const BOARDS = [Board.GLOBAL, Board.CLAN, Board.FRIENDS] as const;
+
+/** The board a `?board=` route param opens on: `friends`, `clan`, or the global board for anything else. */
+export function boardFromParam(param: string | undefined): Board {
+  if (param === 'friends') return Board.FRIENDS;
+  if (param === 'clan') return Board.CLAN;
+  return Board.GLOBAL;
+}
+
+/** The word after a member count: "1 member", "2 members". */
+export function memberWord(n: number): string {
+  return n === 1 ? 'member' : 'members';
+}
+
+/** Invite codes are 8 characters; tidy what the player typed or pasted. */
+export function tidyInviteCode(s: string): string {
+  return s.replace(/\s+/g, '').toUpperCase().slice(0, 8);
+}
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
