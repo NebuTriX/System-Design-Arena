@@ -15,6 +15,9 @@ import { ProfilePage } from '@/pages/profile';
 import { QuickBuildPage } from '@/pages/quick-build';
 import { HomePage } from '@/pages/home';
 import { ResultPage } from '@/pages/result';
+import { ShowdownPage } from '@/pages/showdown';
+import { ShowdownBuildPage } from '@/pages/showdown-build';
+import { ShowdownPlayerPage } from '@/pages/showdown-player';
 
 const root = createRootRoute({ component: () => <Outlet /> });
 
@@ -73,6 +76,23 @@ const clanPage = createRoute({
     return <ClanPage key={tag} tag={tag} created={created === true} />;
   },
 });
+const showdown = createRoute({ getParentRoute: () => root, path: '/showdown', component: ShowdownPage });
+const showdownBuild = createRoute({
+  getParentRoute: () => root,
+  path: '/showdown/build/$scenario',
+  component: function ShowdownBuild() {
+    const { scenario } = showdownBuild.useParams();
+    return <ShowdownBuildPage scenario={Number(scenario)} />;
+  },
+});
+const showdownPlayer = createRoute({
+  getParentRoute: () => root,
+  path: '/showdown/u/$player',
+  component: function ShowdownPlayer() {
+    const { player } = showdownPlayer.useParams();
+    return <ShowdownPlayerPage key={player} player={player} />;
+  },
+});
 const friends = createRoute({ getParentRoute: () => root, path: '/friends', component: FriendsPage });
 
 const profile = createRoute({
@@ -85,7 +105,7 @@ const profile = createRoute({
 });
 
 const router = createRouter({
-  routeTree: root.addChildren([home, blitz, quickBuild, result, dailyOutage, me, leaderboard, friends, profile, clanList, clanPage]),
+  routeTree: root.addChildren([home, blitz, quickBuild, result, dailyOutage, me, leaderboard, friends, profile, clanList, clanPage, showdown, showdownBuild, showdownPlayer]),
   basepath: '/play',
 });
 
