@@ -1,0 +1,248 @@
+syntax = "proto3";
+
+package arena.v1;
+
+import "arena/v1/match.proto";
+import "arena/v1/profile.proto";
+import "arena/v1/sim.proto";
+import "google/protobuf/timestamp.proto";
+
+// The Weekly Showdown: every Sunday evening (India time) everyone plays the
+// same three scenarios on the same seeds. A build phase, where a player's last
+// scored design per scenario counts, then a hacking phase, where players throw
+// one extra chaos event at each other's designs. No rating changes; a showdown
+// has its own standings.
+
+enum ShowdownPhase {
+  SHOWDOWN_PHASE_UNSPECIFIED = 0;
+  // Before it starts: the title and brief are known, the scenarios are not.
+  SHOWDOWN_PHASE_UPCOMING = 1;
+  // Players submit designs; the last scored one per scenario counts.
+  SHOWDOWN_PHASE_BUILD = 2;
+  // Designs are frozen and revealed; players hack each other.
+  SHOWDOWN_PHASE_HACK = 3;
+  SHOWDOWN_PHASE_FINISHED = 4;
+}
+
+// One of a showdown's three scenarios.
+message ShowdownScenario {
+  // 0, 1 or 2.
+  int32 index = 1;
+  ScenarioInfo info = 2;
+  // What the simulator runs; the chaos is drawn from seed.
+  Scenario scenario = 3;
+  uint64 seed = 4;
+}
+
+message WeeklyShowdown {
+  // The showdown's Sunday, YYYY-MM-DD.
+  string id = 1;
+  // #1 is the first showdown, counting up weekly.
+  int32 number = 2;
+  string title = 3;
+  string brief = 4;
+  google.protobuf.Timestamp starts = 5;
+  google.protobuf.Timestamp hack_starts = 6;
+  google.protobuf.Timestamp ends = 7;
+  ShowdownPhase phase = 8;
+  // Empty until the showdown starts.
+  repeated ShowdownScenario scenarios = 9;
+  Prices prices = 10;
+}
+
+// One design a player submitted to one scenario.
+message Entry {
+  string id = 1;
+  string showdown_id = 2;
+  int32 scenario = 3;
+  PlayerRef player = 4;
+  // Shown to its player at once and to everyone from the hacking phase.
+  Design design = 5;
+  SubmissionStatus status = 6;
+  // Set when scored. The run on the scenario's own seed and chaos.
+  SimResult result = 7;
+  // Set when status is FAILED.
+  string error = 8;
+  google.protobuf.Timestamp created_at = 9;
+  // Set when a hack landed on it: the hack, and the score that now counts.
+  string hacked_by = 10;
+  int32 hacked_score = 11;
+}
+
+enum HackOutcome {
+  HACK_OUTCOME_UNSPECIFIED = 0;
+  // Still being simulated.
+  HACK_OUTCOME_PENDING = 1;
+  // The design held before and fails with the extra chaos: +100 to the hacker.
+  HACK_OUTCOME_LANDED = 2;
+  // The design still held: -25 to the hacker.
+  HACK_OUTCOME_MISSED = 3;
+  // Another hack landed on the design first; no points either way.
+  HACK_OUTCOME_BEATEN = 4;
+  // The run could not be simulated; no points either way.
+  HACK_OUTCOME_VOID = 5;
+}
+
+// Points a hack is worth to the hacker.
+message HackPoints {
+  int32 landed = 1;
+  int32 missed = 2;
+}
+
+message Hack {
+  string id = 1;
+  string showdown_id = 2;
+  string entry_id = 3;
+  int32 scenario = 4;
+  PlayerRef hacker = 5;
+  PlayerRef target = 6;
+  // The extra chaos event, appended to the scenario's own. Its timing comes
+  // from the seed and its target from the design, so the scenario's own events
+  // are unchanged.
+  ChaosKind chaos = 7;
+  HackOutcome outcome = 8;
+  // Set once simulated: the target design's run with the extra chaos.
+  SimResult result = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+// One player's place in a showdown.
+message Standing {
+  int32 rank = 1;
+  PlayerRef player = 2;
+  // Scenario scores (hacked ones replaced) plus hack points.
+  int32 total = 3;
+  // Per scenario, in order; -1 when there is no scored entry.
+  repeated int32 scores = 4;
+  // Which scenario scores were replaced by a landed hack.
+  repeated bool hacked = 5;
+  int32 hack_points = 6;
+  // When the last counted entry was submitted; earlier wins a tie.
+  google.protobuf.Timestamp finished_at = 7;
+}
+
+// A clan's place: the sum of its best members' totals.
+message ClanStanding {
+  int32 rank = 1;
+  ClanRef clan = 2;
+  int32 total = 3;
+  // Members with a score this showdown.
+  int32 players = 4;
+}
+
+message GetShowdownRequest {
+  // A showdown's Sunday; empty for the one players are looking at now (this
+  // week's until it ends, then next week's).
+  string id = 1;
+}
+
+message GetShowdownResponse {
+  WeeklyShowdown showdown = 1;
+  // The caller's entries that count, at most one per scenario: the last scored
+  // one, or the newest when none is scored yet.
+  repeated Entry entries = 2;
+  // The caller's hacks, newest first.
+  repeated Hack hacks = 3;
+  // Hacks that landed on the caller, newest first.
+  repeated Hack hacked = 4;
+  // How many scores the clan ranking adds up per clan.
+  int32 clan_counted = 5;
+  HackPoints hack_points = 6;
+}
+
+message SubmitEntryRequest {
+  string showdown_id = 1;
+  int32 scenario = 2;
+  Design design = 3;
+}
+
+message SubmitEntryResponse {
+  Entry entry = 1;
+}
+
+message GetEntryRequest {
+  string id = 1;
+}
+
+message GetEntryResponse {
+  Entry entry = 1;
+}
+
+message GetStandingsRequest {
+  string showdown_id = 1;
+  // Only this clan's members; empty for everyone.
+  string clan_id = 2;
+  // Default 50, at most 200.
+  int32 limit = 3;
+}
+
+message GetStandingsResponse {
+  repeated Standing standings = 1;
+  // The caller's standing when they have one.
+  Standing me = 2;
+  // Players with a standing (in the clan, when one was asked for).
+  int32 total = 3;
+  // The clan ranking, best first (top 20).
+  repeated ClanStanding clans = 4;
+}
+
+message GetPlayerEntriesRequest {
+  string showdown_id = 1;
+  // A player ID or a handle.
+  string player = 2;
+}
+
+message GetPlayerEntriesResponse {
+  PlayerRef player = 1;
+  // The entries that count, one per scenario they played. Designs only from
+  // the hacking phase, or for the caller's own.
+  repeated Entry entries = 2;
+}
+
+message HackRequest {
+  string entry_id = 1;
+  ChaosKind chaos = 2;
+}
+
+message HackResponse {
+  Hack hack = 1;
+}
+
+message GetHackRequest {
+  string id = 1;
+}
+
+message GetHackResponse {
+  Hack hack = 1;
+}
+
+// Pushed over the live socket (/live/showdown/<id>) when something changes, so
+// clients refetch what they show. Sent as protobuf JSON.
+message ShowdownEvent {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    // A score or hack changed the standings.
+    KIND_STANDINGS = 1;
+    // A hack landed; target is who was hacked.
+    KIND_HACKED = 2;
+  }
+  Kind kind = 1;
+  string showdown_id = 2;
+  string hack_id = 3;
+  PlayerRef hacker = 4;
+  PlayerRef target = 5;
+  int32 scenario = 6;
+}
+
+service ShowdownService {
+  rpc GetShowdown(GetShowdownRequest) returns (GetShowdownResponse);
+  // Build phase only. Queues the design; the last one scored per scenario counts.
+  rpc SubmitEntry(SubmitEntryRequest) returns (SubmitEntryResponse);
+  rpc GetEntry(GetEntryRequest) returns (GetEntryResponse);
+  rpc GetStandings(GetStandingsRequest) returns (GetStandingsResponse);
+  rpc GetPlayerEntries(GetPlayerEntriesRequest) returns (GetPlayerEntriesResponse);
+  // Hacking phase only. Queues the target design's run with one extra chaos
+  // event; the target must have held, and one hack per hacker per entry.
+  rpc Hack(HackRequest) returns (HackResponse);
+  rpc GetHack(GetHackRequest) returns (GetHackResponse);
+}
