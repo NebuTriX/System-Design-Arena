@@ -9,6 +9,7 @@ require (
 	github.com/aws/aws-sdk-go-v2 v1.47.5
 	github.com/aws/aws-sdk-go-v2/config v1.33.13
 	github.com/aws/aws-sdk-go-v2/service/sqs v1.52.8
+	github.com/coder/websocket v1.8.13
 	github.com/jackc/pgx/v5 v5.12.0
 	github.com/valkey-io/valkey-go v1.0.79
 	google.golang.org/protobuf v1.36.12

@@ -4,10 +4,29 @@ package queue
 
 import "context"
 
-// Job asks a worker to simulate one submission. The worker loads everything
+// Job asks a worker to simulate one thing: a match submission, a Weekly
+// Showdown entry or a hack. Exactly one ID is set. The worker loads everything
 // else from the store, so jobs stay tiny and stale data is never simulated.
 type Job struct {
 	SubmissionID string
+	EntryID      string
+	HackID       string
+}
+
+// ID is the job's one ID, for logs.
+func (j Job) ID() string {
+	return j.SubmissionID + j.EntryID + j.HackID
+}
+
+// valid says exactly one ID is set.
+func (j Job) valid() bool {
+	n := 0
+	for _, id := range []string{j.SubmissionID, j.EntryID, j.HackID} {
+		if id != "" {
+			n++
+		}
+	}
+	return n == 1
 }
 
 // Message is a received job plus what is needed to acknowledge it.

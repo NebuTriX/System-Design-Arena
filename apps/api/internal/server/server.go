@@ -17,6 +17,7 @@ import (
 	arenav1 "arena/apps/api/gen/arena/v1"
 	"arena/apps/api/gen/arena/v1/arenav1connect"
 	"arena/apps/api/pkg/leaderboard"
+	"arena/apps/api/pkg/live"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/scenarios"
 	"arena/apps/api/pkg/simconv"
@@ -50,20 +51,25 @@ const (
 	anonymousUser = "anonymous"
 )
 
-// Server implements MatchService, PreviewService, DailyService and
-// ProfileService.
+// Server implements the Connect services and the live showdown socket.
 type Server struct {
 	Store  store.Store
 	Queue  queue.Queue
 	Boards leaderboard.Boards
-	Log    *slog.Logger
+	// Bus carries showdown events to live sockets; in memory unless replaced.
+	Bus live.Bus
+	// LiveOrigins are the hosts browser sockets may come from (see LiveOrigins).
+	LiveOrigins []string
+	// Schedule, when set, moves the current showdown (dev only).
+	Schedule *Schedule
+	Log      *slog.Logger
 	// Now and NewID are replaceable for tests.
 	Now   func() time.Time
 	NewID func(prefix string) string
 }
 
 func New(st store.Store, q queue.Queue, boards leaderboard.Boards, log *slog.Logger) *Server {
-	return &Server{Store: st, Queue: q, Boards: boards, Log: log, Now: time.Now, NewID: randomID}
+	return &Server{Store: st, Queue: q, Boards: boards, Bus: live.NewMemory(), Log: log, Now: time.Now, NewID: randomID}
 }
 
 var (

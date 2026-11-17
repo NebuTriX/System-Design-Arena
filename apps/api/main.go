@@ -5,9 +5,12 @@
 //	ADDR             listen address, default :8080
 //	DATABASE_URL     Postgres URL; unset uses an in-memory store
 //	SQS_QUEUE_URL    SQS queue URL; unset uses an in-memory queue
-//	VALKEY_URL       Valkey for leaderboards, e.g. redis://localhost:6379/0; unset keeps them in memory
+//	VALKEY_URL       Valkey for leaderboards and live showdown events, e.g. redis://localhost:6379/0; unset keeps them in memory
 //	CORS_ORIGIN      browser origins allowed to call the API, comma-separated (web dev only); unset disables CORS
 //	AWS_ENDPOINT_URL override for LocalStack, e.g. http://localhost:4566
+//	SHOWDOWN_DEV_START  dev only: run the current Weekly Showdown from this time ("now" or RFC 3339) instead of Sunday 20:00 IST
+//	SHOWDOWN_DEV_BUILD  dev only: its build phase, default 45m
+//	SHOWDOWN_DEV_HACK   dev only: its hacking phase, default 15m
 //
 // With SQS_QUEUE_URL unset the queue is in memory, so a worker runs inside this
 // process and a single `go run` is a complete dev environment. With it set, run
@@ -17,6 +20,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -29,6 +33,7 @@ import (
 	"arena/apps/api/gen/arena/v1/arenav1connect"
 	"arena/apps/api/internal/server"
 	"arena/apps/api/pkg/leaderboard"
+	"arena/apps/api/pkg/live"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/runner"
 	"arena/apps/api/pkg/scenarios"
@@ -85,6 +90,17 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	// Workers announce showdown scores and hacks; sockets on any instance hear them.
+	var bus live.Bus = live.NewMemory()
+	if url := os.Getenv("VALKEY_URL"); url != "" {
+		v, err := live.NewValkey(url, log)
+		if err != nil {
+			return err
+		}
+		defer v.Close()
+		bus = v
+	}
+
 	var q queue.Queue = queue.NewMemory()
 	if url := os.Getenv("SQS_QUEUE_URL"); url != "" {
 		sq, err := queue.NewSQS(ctx, url, os.Getenv("AWS_ENDPOINT_URL"))
@@ -96,10 +112,20 @@ func run(log *slog.Logger) error {
 	if os.Getenv("SQS_QUEUE_URL") == "" {
 		// An in-memory queue can only be drained inside this process.
 		log.Warn("no SQS_QUEUE_URL: using an in-memory queue with an in-process worker (dev only)")
-		go func() { _ = runner.Loop(ctx, q, st, boards, log) }()
+		go func() { _ = runner.Loop(ctx, q, runner.Worker{Store: st, Boards: boards, Live: bus, Log: log}) }()
 	}
 
 	svc := server.New(st, q, boards, log)
+	svc.Bus = bus
+	svc.LiveOrigins = server.LiveOrigins(os.Getenv("CORS_ORIGIN"))
+	schedule, err := devSchedule()
+	if err != nil {
+		return err
+	}
+	if schedule != nil {
+		log.Warn("Weekly Showdown schedule overridden (dev only)", "starts", schedule.Starts, "build", schedule.Build, "hack", schedule.Hack)
+		svc.Schedule = schedule
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	opts := connect.WithHandlerOptions(connect.WithReadMaxBytes(server.MaxRequestBytes))
@@ -108,6 +134,8 @@ func run(log *slog.Logger) error {
 	mux.Handle(arenav1connect.NewDailyServiceHandler(svc, opts))
 	mux.Handle(arenav1connect.NewProfileServiceHandler(svc, opts))
 	mux.Handle(arenav1connect.NewClanServiceHandler(svc, opts))
+	mux.Handle(arenav1connect.NewShowdownServiceHandler(svc, opts))
+	mux.HandleFunc("GET "+server.LivePath, svc.LiveSocket)
 
 	addr := os.Getenv("ADDR")
 	if addr == "" {
@@ -125,4 +153,30 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	return nil
+}
+
+// devSchedule reads the SHOWDOWN_DEV_* variables; nil when unset.
+func devSchedule() (*server.Schedule, error) {
+	start := os.Getenv("SHOWDOWN_DEV_START")
+	if start == "" {
+		return nil, nil
+	}
+	s := &server.Schedule{Starts: time.Now(), Build: 45 * time.Minute, Hack: 15 * time.Minute}
+	if start != "now" {
+		t, err := time.Parse(time.RFC3339, start)
+		if err != nil {
+			return nil, fmt.Errorf("SHOWDOWN_DEV_START: %w", err)
+		}
+		s.Starts = t
+	}
+	for env, d := range map[string]*time.Duration{"SHOWDOWN_DEV_BUILD": &s.Build, "SHOWDOWN_DEV_HACK": &s.Hack} {
+		if v := os.Getenv(env); v != "" {
+			parsed, err := time.ParseDuration(v)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", env, err)
+			}
+			*d = parsed
+		}
+	}
+	return s, nil
 }

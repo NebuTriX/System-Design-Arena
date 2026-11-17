@@ -29,7 +29,9 @@ type SQS struct {
 }
 
 type body struct {
-	SubmissionID string `json:"submission_id"`
+	SubmissionID string `json:"submission_id,omitempty"`
+	EntryID      string `json:"entry_id,omitempty"`
+	HackID       string `json:"hack_id,omitempty"`
 }
 
 // NewSQS builds a queue on url. Credentials and region come from the standard
@@ -48,7 +50,10 @@ func NewSQS(ctx context.Context, url, endpoint string) (*SQS, error) {
 }
 
 func (q *SQS) Send(ctx context.Context, j Job) error {
-	b, err := json.Marshal(body{SubmissionID: j.SubmissionID})
+	if !j.valid() {
+		return errors.New("queue: a job needs exactly one ID")
+	}
+	b, err := json.Marshal(body{SubmissionID: j.SubmissionID, EntryID: j.EntryID, HackID: j.HackID})
 	if err != nil {
 		return err
 	}
@@ -85,10 +90,11 @@ func decode(m types.Message) (Job, error) {
 	if err := json.Unmarshal([]byte(aws.ToString(m.Body)), &b); err != nil {
 		return Job{}, err
 	}
-	if b.SubmissionID == "" {
-		return Job{}, errors.New("empty submission id")
+	j := Job{SubmissionID: b.SubmissionID, EntryID: b.EntryID, HackID: b.HackID}
+	if !j.valid() {
+		return Job{}, errors.New("a job needs exactly one id")
 	}
-	return Job{SubmissionID: b.SubmissionID}, nil
+	return j, nil
 }
 
 func (q *SQS) Ack(ctx context.Context, m Message) error {

@@ -15,6 +15,7 @@ import (
 	arenav1 "arena/apps/api/gen/arena/v1"
 	"arena/apps/api/gen/arena/v1/arenav1connect"
 	"arena/apps/api/pkg/leaderboard"
+	"arena/apps/api/pkg/live"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/runner"
 	"arena/apps/api/pkg/scenarios"
@@ -29,6 +30,10 @@ type env struct {
 	daily   arenav1connect.DailyServiceClient
 	profile arenav1connect.ProfileServiceClient
 	clans   arenav1connect.ClanServiceClient
+	sd      arenav1connect.ShowdownServiceClient
+	svc     *Server
+	bus     *live.Memory
+	url     string
 	store   *store.Memory
 	queue   *queue.Memory
 	boards  *leaderboard.Memory
@@ -55,19 +60,25 @@ func newEnv(t *testing.T) *env {
 	}
 	svc := New(st, q, e.boards, e.log)
 	svc.Now = e.now
+	e.svc, e.bus = svc, live.NewMemory()
+	svc.Bus = e.bus
 	mux := http.NewServeMux()
 	mux.Handle(arenav1connect.NewMatchServiceHandler(svc))
 	mux.Handle(arenav1connect.NewPreviewServiceHandler(svc))
 	mux.Handle(arenav1connect.NewDailyServiceHandler(svc))
 	mux.Handle(arenav1connect.NewProfileServiceHandler(svc))
 	mux.Handle(arenav1connect.NewClanServiceHandler(svc))
+	mux.Handle(arenav1connect.NewShowdownServiceHandler(svc))
+	mux.HandleFunc("GET "+LivePath, svc.LiveSocket)
 	ts := httptest.NewServer(mux)
+	e.url = ts.URL
 	t.Cleanup(ts.Close)
 	e.match = arenav1connect.NewMatchServiceClient(ts.Client(), ts.URL)
 	e.preview = arenav1connect.NewPreviewServiceClient(ts.Client(), ts.URL)
 	e.daily = arenav1connect.NewDailyServiceClient(ts.Client(), ts.URL)
 	e.profile = arenav1connect.NewProfileServiceClient(ts.Client(), ts.URL)
 	e.clans = arenav1connect.NewClanServiceClient(ts.Client(), ts.URL)
+	e.sd = arenav1connect.NewShowdownServiceClient(ts.Client(), ts.URL)
 	return e
 }
 
@@ -131,10 +142,14 @@ func (e *env) drain(t *testing.T) {
 		t.Fatalf("no job queued: %v", err)
 	}
 	for _, m := range msgs {
-		if err := runner.Process(ctx, e.store, e.boards, e.log, m.Job.SubmissionID); err != nil {
+		if err := e.worker().Handle(ctx, m.Job); err != nil {
 			t.Fatal(err)
 		}
 	}
+}
+
+func (e *env) worker() runner.Worker {
+	return runner.Worker{Store: e.store, Boards: e.boards, Live: e.bus, Log: e.log}
 }
 
 func (e *env) get(t *testing.T, id string) *arenav1.Submission {
