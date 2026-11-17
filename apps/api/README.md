@@ -13,8 +13,8 @@ runs the queued simulations.
 | `pkg/simconv` | wire types (`proto/`) to and from `engine/sim` types |
 | `pkg/scenarios` | picks a match's scenario from `content/` (module `arena/content`) and builds its wire form |
 | `pkg/daily` | Daily Outage: evidence without the cause, incident log, fix moves, grading and streaks |
-| `pkg/leaderboard` | ranked boards per format, global and per college; Valkey sorted sets, in-memory version |
-| `pkg/players` | rules for handles and college names, and the name a player shows |
+| `pkg/leaderboard` | ranked boards per format, global and per clan; Valkey sorted sets, in-memory version |
+| `pkg/players` | rules for handles, clan names and tags, and the name a player shows |
 | `pkg/store` | `Store` interface, in-memory and Postgres, SQL migrations in `migrations/` |
 | `pkg/queue` | `Queue` interface, in-memory and SQS |
 | `pkg/runner` | one submission to one authoritative result; shared by the worker and dev mode |
@@ -92,20 +92,27 @@ reveals the full outage and explanation; `Fix` runs one move on the same seed. P
 (migration `0004`); streaks count days answered in a row, and a day stays in the streak until the next one is
 missed. Fixed designs and results are rebuilt from the content, not stored.
 
-## Profiles, friends and leaderboards
+## Profiles, friends, clans and leaderboards
 
-`ProfileService`. A player claims a handle (3 to 20 letters, digits or underscores, unique ignoring case) and
-optionally a college, typed freely: names with the same words share a slug, so they share a board, named as the
-first player typed it. Both are tied to the stand-in `X-Player-Id` until sign-in lands. A profile shows ratings, a
-rating graph (`rating_history`, written in the same transaction as the rating), the five best rated runs, the Daily
-Outage streak and a year of days for a heatmap. Friends are mutual: a request waits for an answer, and asking someone
-who already asked you makes you friends.
+`ProfileService` and `ClanService`. A player claims a handle (3 to 20 letters, digits or underscores, unique ignoring
+case), tied to the stand-in `X-Player-Id` until sign-in lands. A profile shows ratings, a rating graph
+(`rating_history`, written in the same transaction as the rating), the five best rated runs, the Daily Outage streak
+and a year of days for a heatmap. Friends are mutual: a request waits for an answer, and asking someone who already
+asked you makes you friends.
 
-Boards live in Valkey (`VALKEY_URL`; in memory without it): one sorted set per format, globally and per college,
-scored by rating. Postgres stays the source of truth. The worker moves a player after each rated game, the API when
-they change college, and the API rebuilds every board from Postgres at startup (built under temporary names and
-swapped in with `RENAME`), so a missed update is repaired on the next start. Players on the same rating share a rank.
-The friends board is small, so it is ranked from Postgres per request. Migration `0005`.
+A clan is a group such as a college, a school, an office or a community (the type is a label only). A player is in at
+most one (`clan_members` is keyed by player); joining another clan leaves the current one. A clan has a unique tag
+(2 to 5 capital letters or digits, never changes) and a unique name, and is open or invite-only; an invite-only clan
+is joined with an 8-character code its owner shares and can rotate. Only the owner edits the clan, rotates the code
+or removes members. An owner who leaves hands the clan to the longest-standing member, and the last member to leave
+closes it; membership changes lock the clan's row so two members leaving at once take turns. Migrations `0005` and
+`0006` (which dropped the earlier free-text college columns).
+
+Boards live in Valkey (`VALKEY_URL`; in memory without it): one sorted set per format, globally and per clan, scored by
+rating. Postgres stays the source of truth. The worker moves a player after each rated game, the API when they join or
+leave a clan, and the API rebuilds every board from Postgres at startup (built under temporary names and swapped in
+with `RENAME`), so a missed update is repaired on the next start. Players on the same rating share a rank. The friends
+board is small, so it is ranked from Postgres per request.
 
 ## Tests
 

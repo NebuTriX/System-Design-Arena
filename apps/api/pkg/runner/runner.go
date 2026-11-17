@@ -69,7 +69,7 @@ func rank(ctx context.Context, st store.Store, boards leaderboard.Boards, player
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return err
 	}
-	return boards.Set(ctx, format, player, p.CollegeSlug, r)
+	return boards.Set(ctx, format, player, p.Clan.ID, r)
 }
 
 // simulate runs the player's design and, when the match has an opponent, the

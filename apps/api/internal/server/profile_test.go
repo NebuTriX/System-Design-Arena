@@ -9,9 +9,9 @@ import (
 	arenav1 "arena/apps/api/gen/arena/v1"
 )
 
-func (e *env) claim(t *testing.T, player, handle, college string) *arenav1.Me {
+func (e *env) claim(t *testing.T, player, handle string) *arenav1.Me {
 	t.Helper()
-	res, err := e.profile.UpdateProfile(context.Background(), as(&arenav1.UpdateProfileRequest{Handle: handle, College: college}, player))
+	res, err := e.profile.UpdateProfile(context.Background(), as(&arenav1.UpdateProfileRequest{Handle: handle}, player))
 	if err != nil {
 		t.Fatalf("claim %s: %v", handle, err)
 	}
@@ -45,43 +45,34 @@ func handles(es []*arenav1.LeaderboardEntry) []string {
 	return out
 }
 
-func TestClaimHandleAndCollege(t *testing.T) {
+func TestClaimHandle(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	if _, err := e.profile.UpdateProfile(ctx, as(&arenav1.UpdateProfileRequest{Handle: "a b"}, "p1")); code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bad handle: %v", err)
 	}
-	me := e.claim(t, "p1", "ana", "IIT Bombay")
-	if me.GetPlayer().GetHandle() != "ana" || me.GetPlayer().GetCollege().GetSlug() != "iit-bombay" || len(me.GetRatings()) != 2 {
+	me := e.claim(t, "p1", "ana")
+	if me.GetPlayer().GetHandle() != "ana" || me.GetPlayer().GetClan() != nil || len(me.GetRatings()) != 2 {
 		t.Fatalf("me = %v", me)
 	}
 	if _, err := e.profile.UpdateProfile(ctx, as(&arenav1.UpdateProfileRequest{Handle: "ANA"}, "p2")); code(err) != connect.CodeAlreadyExists {
 		t.Fatalf("taken handle: %v", err)
 	}
-	// The same words are the same college, named as it was first typed.
-	if bob := e.claim(t, "p2", "bob", "  iit   bombay"); bob.GetPlayer().GetCollege().GetName() != "IIT Bombay" {
-		t.Fatalf("bob's college = %v", bob.GetPlayer().GetCollege())
-	}
-	cs, err := e.profile.SearchColleges(ctx, as(&arenav1.SearchCollegesRequest{Query: "bom"}, "p3"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c := cs.Msg.GetColleges(); len(c) != 1 || c[0].GetName() != "IIT Bombay" || c[0].GetPlayers() != 2 {
-		t.Fatalf("colleges = %v", c)
-	}
 	// Renaming keeps the player; their old handle is free again.
-	e.claim(t, "p1", "ana_k", "")
-	e.claim(t, "p3", "ana", "")
+	e.claim(t, "p1", "ana_k")
+	e.claim(t, "p3", "ana")
 	got, err := e.profile.GetMe(ctx, as(&arenav1.GetMeRequest{}, "p1"))
-	if err != nil || got.Msg.GetMe().GetPlayer().GetHandle() != "ana_k" || got.Msg.GetMe().GetPlayer().GetCollege() != nil {
+	if err != nil || got.Msg.GetMe().GetPlayer().GetHandle() != "ana_k" {
 		t.Fatalf("after renaming: %v %v", got.Msg, err)
 	}
 }
 
 func TestLeaderboardsFollowRatedGames(t *testing.T) {
 	e := newEnv(t)
-	e.claim(t, "p1", "ana", "IIT Bombay")
-	e.claim(t, "p2", "bob", "NIT Trichy")
+	e.claim(t, "p1", "ana")
+	e.claim(t, "p2", "bob")
+	acme := e.createClan(t, "p1", "Acme", "ACME", true)
+	globex := e.createClan(t, "p2", "Globex", "GLBX", true)
 	sub := e.playRated(t, "p1")
 	e.playRated(t, "p2")
 	e.playRated(t, "p2")
@@ -91,22 +82,25 @@ func TestLeaderboardsFollowRatedGames(t *testing.T) {
 		t.Fatalf("global board = %v", global)
 	}
 	for _, en := range global.GetEntries() {
-		if en.GetGames() == 0 || en.GetRank() < 1 {
-			t.Fatalf("entry without games or rank: %v", en)
+		if en.GetGames() == 0 || en.GetRank() < 1 || en.GetPlayer().GetClan() == nil {
+			t.Fatalf("entry without games, rank or clan: %v", en)
 		}
 	}
-	college := e.board(t, "p1", arenav1.Board_BOARD_COLLEGE)
-	if got := handles(college.GetEntries()); len(got) != 1 || got[0] != "ana" || college.GetCollege().GetName() != "IIT Bombay" {
-		t.Fatalf("college board = %v", college)
+	mine := e.board(t, "p1", arenav1.Board_BOARD_CLAN)
+	if got := handles(mine.GetEntries()); len(got) != 1 || got[0] != "ana" || mine.GetClan().GetTag() != "ACME" {
+		t.Fatalf("clan board = %v", mine)
 	}
-	// A player with no college sees an empty college board, not an error.
-	if none := e.board(t, "p9", arenav1.Board_BOARD_COLLEGE); len(none.GetEntries()) != 0 || none.GetCollege() != nil {
-		t.Fatalf("no-college board = %v", none)
+	// A player in no clan sees an empty clan board, not an error.
+	if none := e.board(t, "p9", arenav1.Board_BOARD_CLAN); len(none.GetEntries()) != 0 || none.GetClan() != nil {
+		t.Fatalf("no-clan board = %v", none)
 	}
-	// Changing college moves the player's entry.
-	e.claim(t, "p1", "ana", "NIT Trichy")
-	if moved := e.board(t, "p1", arenav1.Board_BOARD_COLLEGE); moved.GetTotal() != 2 {
-		t.Fatalf("after moving college: %v", moved)
+	// Joining another clan moves the player's entry; the empty clan closes.
+	e.joinClan(t, "p1", globex.GetRef().GetId(), "")
+	if moved := e.board(t, "p1", arenav1.Board_BOARD_CLAN); moved.GetTotal() != 2 || moved.GetClan().GetTag() != "GLBX" {
+		t.Fatalf("after moving clan: %v", moved)
+	}
+	if _, err := e.clans.GetClan(context.Background(), as(&arenav1.GetClanRequest{Clan: acme.GetRef().GetId()}, "p1")); code(err) != connect.CodeNotFound {
+		t.Fatalf("empty clan: %v", err)
 	}
 	// The ghost recorded from ana's game carries her handle.
 	if g, err := e.store.GetGhost(context.Background(), "gst_"+sub.GetId()); err != nil || g.Name != "ana" {
@@ -128,9 +122,9 @@ func TestFriendRequests(t *testing.T) {
 	if _, err := e.profile.SendFriendRequest(ctx, as(&arenav1.SendFriendRequestRequest{Handle: "bob"}, "p1")); code(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("request without a handle: %v", err)
 	}
-	e.claim(t, "p1", "ana", "")
-	e.claim(t, "p2", "bob", "")
-	e.claim(t, "p3", "cyd", "")
+	e.claim(t, "p1", "ana")
+	e.claim(t, "p2", "bob")
+	e.claim(t, "p3", "cyd")
 	if _, err := e.profile.SendFriendRequest(ctx, as(&arenav1.SendFriendRequestRequest{Handle: "ana"}, "p1")); code(err) != connect.CodeInvalidArgument {
 		t.Fatalf("befriending yourself: %v", err)
 	}
@@ -138,7 +132,7 @@ func TestFriendRequests(t *testing.T) {
 		t.Fatalf("send = %v", s)
 	}
 	if me, _ := e.profile.GetMe(ctx, as(&arenav1.GetMeRequest{}, "p2")); me.Msg.GetMe().GetIncomingRequests() != 1 {
-		t.Fatalf("bo's incoming = %v", me.Msg.GetMe())
+		t.Fatalf("bob's incoming = %v", me.Msg.GetMe())
 	}
 	ans, err := e.profile.AnswerFriendRequest(ctx, as(&arenav1.AnswerFriendRequestRequest{Handle: "ana", Accept: true}, "p2"))
 	if err != nil || ans.Msg.GetState() != arenav1.FriendState_FRIEND_STATE_FRIENDS {
@@ -164,7 +158,7 @@ func TestFriendRequests(t *testing.T) {
 		t.Fatalf("friends board = %v", fb)
 	}
 	if fb := e.board(t, "p3", arenav1.Board_BOARD_FRIENDS); fb.GetTotal() != 1 || fb.GetMe() != nil {
-		t.Fatalf("cy, who has not played, sees ana only: %v", fb)
+		t.Fatalf("cyd, who has not played, sees ana only: %v", fb)
 	}
 
 	if _, err := e.profile.RemoveFriend(ctx, as(&arenav1.RemoveFriendRequest{Handle: "bob"}, "p1")); err != nil {
@@ -179,7 +173,7 @@ func TestFriendRequests(t *testing.T) {
 func TestProfile(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
-	e.claim(t, "p1", "ana", "IIT Bombay")
+	e.claim(t, "p1", "ana")
 	sub := e.playRated(t, "p1")
 	day, p := e.today(t)
 	e.openDaily(t, "p1")

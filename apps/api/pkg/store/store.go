@@ -16,6 +16,9 @@ var (
 	ErrNotFound = errors.New("store: not found")
 	// ErrConflict means the submission was not in the state the caller expected.
 	ErrConflict = errors.New("store: state conflict")
+	// ErrTagTaken and ErrNameTaken mean another clan has the tag or name.
+	ErrTagTaken  = errors.New("store: clan tag taken")
+	ErrNameTaken = errors.New("store: clan name taken")
 )
 
 // Ghost is a design players can be matched against: a seed design from
@@ -101,28 +104,49 @@ type Store interface {
 	// DailyDays lists the days the player answered, oldest first.
 	DailyDays(ctx context.Context, playerID string) ([]DailyDay, error)
 
-	// GetPlayer returns a player's profile row, or ErrNotFound when they have
-	// never claimed a handle.
+	// GetPlayer returns a player's profile row with their clan, or ErrNotFound
+	// when they have never claimed a handle.
 	GetPlayer(ctx context.Context, playerID string) (Player, error)
 	// FindPlayer looks a player up by handle, ignoring case.
 	FindPlayer(ctx context.Context, handle string) (Player, error)
-	// SavePlayer creates or updates a player's handle and college. ErrConflict
-	// means another player has the handle.
+	// SavePlayer creates or updates a player's handle (p.Clan is ignored).
+	// ErrConflict means another player has the handle.
 	SavePlayer(ctx context.Context, p Player) error
 	// Players returns the profile rows of the given players that have one.
 	Players(ctx context.Context, playerIDs []string) (map[string]Player, error)
-	// SearchColleges lists colleges whose name has a word starting with query
-	// (all of them when it is empty), most players first, then by name.
-	SearchColleges(ctx context.Context, query string, n int) ([]College, error)
-	// GetCollege returns a college by slug, or ErrNotFound when nobody chose it.
-	GetCollege(ctx context.Context, slug string) (College, error)
+
+	// CreateClan creates a clan with its owner as the only member.
+	// ErrTagTaken or ErrNameTaken when another clan has them; ErrConflict when
+	// the owner is already in a clan.
+	CreateClan(ctx context.Context, c Clan) error
+	// GetClan returns a clan by ID or tag (ignoring case), or ErrNotFound.
+	GetClan(ctx context.Context, idOrTag string) (Clan, error)
+	// SearchClans lists clans whose tag is query or whose name has a word
+	// starting with it (all when empty), of type t (any when unspecified), most
+	// members first, then by name.
+	SearchClans(ctx context.Context, query string, t arenav1.ClanType, n int) ([]Clan, error)
+	// ClanMembers lists a clan's members, longest-standing first.
+	ClanMembers(ctx context.Context, clanID string) ([]ClanMember, error)
+	// JoinClan moves the player into the clan, leaving their current one as
+	// LeaveClan does, and returns the clan they left ("" for none). ErrNotFound
+	// when the clan does not exist. Joining one's own clan changes nothing.
+	JoinClan(ctx context.Context, playerID, clanID string) (left string, err error)
+	// LeaveClan takes the player out of their clan and returns its ID ("" when
+	// they were in none). An owner who leaves hands the clan to the
+	// longest-standing member; the last member to leave deletes it.
+	LeaveClan(ctx context.Context, playerID string) (left string, err error)
+	// UpdateClan saves a clan's name, type and openness. ErrNameTaken when
+	// another clan has the name.
+	UpdateClan(ctx context.Context, c Clan) error
+	// SetInviteCode replaces a clan's invite code.
+	SetInviteCode(ctx context.Context, clanID, code string) error
 
 	// RatingHistory returns the player's rating after each of their last n
 	// rated games, oldest first.
 	RatingHistory(ctx context.Context, playerID string, n int) ([]RatingPoint, error)
 	// BestRuns returns the player's n highest-scoring rated submissions.
 	BestRuns(ctx context.Context, playerID string, n int) ([]BestRun, error)
-	// AllRatings returns every rating with the player's college, to rebuild
+	// AllRatings returns every rating with the player's clan, to rebuild
 	// leaderboards.
 	AllRatings(ctx context.Context) ([]RatingRow, error)
 	// Ratings returns the given players' ratings in a format; players who have
@@ -145,20 +169,39 @@ type Store interface {
 	FriendRequests(ctx context.Context, me string) (incoming, outgoing []Request, err error)
 }
 
-// Player is a player who has claimed a handle. A college is optional.
+// Player is a player who has claimed a handle, with their clan (zero when
+// they are in none).
 type Player struct {
-	ID          string
-	Handle      string
-	CollegeName string
-	CollegeSlug string
-	Joined      time.Time
+	ID     string
+	Handle string
+	Clan   ClanRef
+	Joined time.Time
 }
 
-// College is one players have chosen, with how many have.
-type College struct {
-	Name    string
-	Slug    string
-	Players int
+// ClanRef names a clan.
+type ClanRef struct {
+	ID   string
+	Tag  string
+	Name string
+	Type arenav1.ClanType
+}
+
+// Clan is a group of players. A player is in at most one.
+type Clan struct {
+	ClanRef
+	// Anyone can join; otherwise joining needs InviteCode.
+	Open       bool
+	InviteCode string
+	OwnerID    string
+	// Filled in when read.
+	Members int
+	Created time.Time
+}
+
+// ClanMember is one player in a clan.
+type ClanMember struct {
+	PlayerID string
+	Joined   time.Time
 }
 
 // RatingPoint is a player's rating after one rated game.
@@ -183,7 +226,7 @@ type RatingRow struct {
 	Format      arenav1.Format
 	Rating      int
 	Games       int
-	CollegeSlug string
+	ClanID      string
 }
 
 // FriendState is how one player stands with another.

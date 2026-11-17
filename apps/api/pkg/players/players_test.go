@@ -14,20 +14,26 @@ func TestCheckHandle(t *testing.T) {
 	}
 }
 
-func TestCollege(t *testing.T) {
-	for _, c := range []struct{ in, tidy, slug string }{
-		{"IIT Bombay", "IIT Bombay", "iit-bombay"},
-		{"  iit   bombay ", "iit bombay", "iit-bombay"},
-		{"R.V. College of Engineering", "R.V. College of Engineering", "r-v-college-of-engineering"},
-		{"", "", ""},
+func TestClanName(t *testing.T) {
+	for in, want := range map[string]string{
+		"IIT Bombay": "IIT Bombay", "  Acme   Payments ": "Acme Payments", "R.V. College": "R.V. College",
+		"!!!": "", "ab": "", "": "", "a name that is far too long to be a clan name": "",
 	} {
-		tidy, slug, err := College(c.in)
-		if err != nil || tidy != c.tidy || slug != c.slug {
-			t.Errorf("College(%q) = %q, %q, %v; want %q, %q", c.in, tidy, slug, err, c.tidy, c.slug)
+		got, err := ClanName(in)
+		if (err == nil) != (want != "") || got != want {
+			t.Errorf("ClanName(%q) = %q, %v; want %q", in, got, err, want)
 		}
 	}
-	if _, _, err := College("!!!"); err == nil {
-		t.Error("a college with no letters was accepted")
+}
+
+func TestTag(t *testing.T) {
+	for in, want := range map[string]string{
+		"iitb": "IITB", " Acme ": "ACME", "X1": "X1", "a": "", "toolong": "", "a-b": "", "": "",
+	} {
+		got, err := Tag(in)
+		if (err == nil) != (want != "") || got != want {
+			t.Errorf("Tag(%q) = %q, %v; want %q", in, got, err, want)
+		}
 	}
 }
 

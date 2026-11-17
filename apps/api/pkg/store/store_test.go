@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -351,15 +353,14 @@ func contract(t *testing.T, newStore func(*testing.T) Store) {
 		}
 	})
 
-	t.Run("players claim unique handles and group by college", func(t *testing.T) {
+	t.Run("players claim unique handles", func(t *testing.T) {
 		s := newStore(t)
 		a, b := uniq(t, "pa"), uniq(t, "pb")
 		handle := "h" + time.Unix(0, runID).Format("150405000")
-		college := uniq(t, "col")
 		if _, err := s.GetPlayer(ctx, a); !errors.Is(err, ErrNotFound) {
 			t.Fatalf("unclaimed player: %v", err)
 		}
-		if err := s.SavePlayer(ctx, Player{ID: a, Handle: handle, CollegeName: "First " + college, CollegeSlug: college}); err != nil {
+		if err := s.SavePlayer(ctx, Player{ID: a, Handle: handle}); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.SavePlayer(ctx, Player{ID: b, Handle: "X" + handle[1:]}); err != nil {
@@ -368,23 +369,104 @@ func contract(t *testing.T, newStore func(*testing.T) Store) {
 		if err := s.SavePlayer(ctx, Player{ID: b, Handle: handle}); !errors.Is(err, ErrConflict) {
 			t.Fatalf("taking a handle ignoring case: %v", err)
 		}
-		if p, err := s.FindPlayer(ctx, "H"+handle[1:]); err != nil || p.ID != a || p.CollegeSlug != college || p.Joined.IsZero() {
+		if p, err := s.FindPlayer(ctx, "H"+handle[1:]); err != nil || p.ID != a || p.Clan.ID != "" || p.Joined.IsZero() {
 			t.Fatalf("find = %+v %v", p, err)
-		}
-		if err := s.SavePlayer(ctx, Player{ID: b, Handle: "X" + handle[1:], CollegeName: "Second Name", CollegeSlug: college}); err != nil {
-			t.Fatal(err)
-		}
-		if c, err := s.GetCollege(ctx, college); err != nil || c.Name != "First "+college || c.Players != 2 {
-			t.Fatalf("college = %+v %v", c, err)
-		}
-		if got, err := s.SearchColleges(ctx, college, 50); err != nil || !hasCollege(got, college) {
-			t.Fatalf("search by a word = %+v %v", got, err)
-		}
-		if got, _ := s.SearchColleges(ctx, college[1:], 50); hasCollege(got, college) {
-			t.Fatal("search matched the middle of a word")
 		}
 		if ps, err := s.Players(ctx, []string{a, b, "nobody"}); err != nil || len(ps) != 2 {
 			t.Fatalf("players = %v %v", ps, err)
+		}
+	})
+
+	t.Run("clans have one owner and hand themselves on", func(t *testing.T) {
+		s := newStore(t)
+		ids := []string{uniq(t, "ca"), uniq(t, "cb"), uniq(t, "cc")}
+		stamp := time.Unix(0, runID).Format("150405000")
+		for i, id := range ids {
+			if err := s.SavePlayer(ctx, Player{ID: id, Handle: "c" + string(rune('a'+i)) + stamp}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// Tags are 2..5 characters; four from the run keep reruns apart, and the
+		// test empties its clan, which deletes it.
+		tag := "T" + strings.ToUpper(strconv.FormatInt(runID%1679616, 36))
+		clan := Clan{
+			ClanRef: ClanRef{ID: uniq(t, "cln"), Tag: tag, Name: "Clan " + stamp, Type: arenav1.ClanType_CLAN_TYPE_OFFICE},
+			InviteCode: "code1", OwnerID: ids[0],
+		}
+		if err := s.CreateClan(ctx, clan); err != nil {
+			t.Fatal(err)
+		}
+		other := clan
+		other.ID, other.OwnerID = uniq(t, "cln2"), ids[1]
+		if err := s.CreateClan(ctx, other); !errors.Is(err, ErrTagTaken) {
+			t.Fatalf("same tag: %v", err)
+		}
+		other.Tag, other.Name = "Z"+tag[1:], "CLAN "+stamp
+		if err := s.CreateClan(ctx, other); !errors.Is(err, ErrNameTaken) {
+			t.Fatalf("same name ignoring case: %v", err)
+		}
+		other.Name, other.OwnerID = "Other "+stamp, ids[0]
+		if err := s.CreateClan(ctx, other); !errors.Is(err, ErrConflict) {
+			t.Fatalf("owner already in a clan: %v", err)
+		}
+		if p, _ := s.GetPlayer(ctx, ids[0]); p.Clan.ID != clan.ID || p.Clan.Tag != tag || p.Clan.Type != arenav1.ClanType_CLAN_TYPE_OFFICE {
+			t.Fatalf("owner's clan = %+v", p.Clan)
+		}
+		for _, id := range ids[1:] {
+			if left, err := s.JoinClan(ctx, id, clan.ID); err != nil || left != "" {
+				t.Fatalf("join = %q %v", left, err)
+			}
+		}
+		if _, err := s.JoinClan(ctx, ids[1], "no-such-clan"); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("joining a missing clan: %v", err)
+		}
+		got, err := s.GetClan(ctx, strings.ToLower(tag))
+		if err != nil || got.ID != clan.ID || got.Members != 3 || got.InviteCode != "code1" || got.Created.IsZero() {
+			t.Fatalf("get by tag = %+v %v", got, err)
+		}
+		if found, err := s.SearchClans(ctx, "clan", arenav1.ClanType_CLAN_TYPE_OFFICE, 50); err != nil || !hasClan(found, clan.ID) {
+			t.Fatalf("search by a word = %+v %v", found, err)
+		}
+		if found, _ := s.SearchClans(ctx, "lan", arenav1.ClanType_CLAN_TYPE_UNSPECIFIED, 50); hasClan(found, clan.ID) {
+			t.Fatal("search matched the middle of a word")
+		}
+		if found, _ := s.SearchClans(ctx, tag, arenav1.ClanType_CLAN_TYPE_COLLEGE, 50); hasClan(found, clan.ID) {
+			t.Fatal("search ignored the type")
+		}
+		clan.Name, clan.Open = "Renamed "+stamp, true
+		if err := s.UpdateClan(ctx, clan); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SetInviteCode(ctx, clan.ID, "code2"); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := s.GetClan(ctx, clan.ID); got.Name != clan.Name || !got.Open || got.InviteCode != "code2" {
+			t.Fatalf("after update = %+v", got)
+		}
+		if rows, err := s.Ratings(ctx, ids, arenav1.Format_FORMAT_BLITZ); err != nil || len(rows) != 0 {
+			t.Fatalf("ratings of players who never played = %v %v", rows, err)
+		}
+		// The owner leaves: the next to join takes over.
+		if left, err := s.LeaveClan(ctx, ids[0]); err != nil || left != clan.ID {
+			t.Fatalf("owner leaves = %q %v", left, err)
+		}
+		if got, _ := s.GetClan(ctx, clan.ID); got.OwnerID != ids[1] || got.Members != 2 {
+			t.Fatalf("handed on = %+v", got)
+		}
+		if ms, err := s.ClanMembers(ctx, clan.ID); err != nil || len(ms) != 2 || ms[0].PlayerID != ids[1] {
+			t.Fatalf("members = %+v %v", ms, err)
+		}
+		if left, err := s.LeaveClan(ctx, ids[0]); err != nil || left != "" {
+			t.Fatalf("leaving no clan = %q %v", left, err)
+		}
+		// The last two leave; the clan closes.
+		for _, id := range ids[1:] {
+			if _, err := s.LeaveClan(ctx, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := s.GetClan(ctx, clan.ID); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("empty clan still there: %v", err)
 		}
 	})
 
@@ -505,9 +587,9 @@ func contract(t *testing.T, newStore func(*testing.T) Store) {
 	})
 }
 
-func hasCollege(cs []College, slug string) bool {
+func hasClan(cs []Clan, id string) bool {
 	for _, c := range cs {
-		if c.Slug == slug {
+		if c.ID == id {
 			return true
 		}
 	}

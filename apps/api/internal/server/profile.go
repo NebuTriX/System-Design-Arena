@@ -24,7 +24,6 @@ const (
 	historyPoints = 200
 	bestRuns      = 5
 	boardSize     = 50
-	collegeHits   = 10
 	heatmapDays   = 365
 )
 
@@ -41,11 +40,15 @@ func (s *Server) player(ctx context.Context, id string) (store.Player, error) {
 }
 
 func refOf(p store.Player) *arenav1.PlayerRef {
-	ref := &arenav1.PlayerRef{PlayerId: p.ID, Handle: p.Handle}
-	if p.CollegeSlug != "" {
-		ref.College = &arenav1.College{Name: p.CollegeName, Slug: p.CollegeSlug}
+	return &arenav1.PlayerRef{PlayerId: p.ID, Handle: p.Handle, Clan: clanRefOf(p.Clan)}
+}
+
+// clanRefOf is nil for a player in no clan.
+func clanRefOf(c store.ClanRef) *arenav1.ClanRef {
+	if c.ID == "" {
+		return nil
 	}
-	return ref
+	return &arenav1.ClanRef{Id: c.ID, Tag: c.Tag, Name: c.Name, Type: c.Type}
 }
 
 // refs names each of the given players, claimed handle or not.
@@ -101,8 +104,7 @@ func (s *Server) GetMe(ctx context.Context, req *connect.Request[arenav1.GetMeRe
 	return connect.NewResponse(&arenav1.GetMeResponse{Me: me}), nil
 }
 
-// UpdateProfile claims or changes the caller's handle and college, and moves
-// them between college boards when the college changes.
+// UpdateProfile claims or changes the caller's handle.
 func (s *Server) UpdateProfile(ctx context.Context, req *connect.Request[arenav1.UpdateProfileRequest]) (*connect.Response[arenav1.UpdateProfileResponse], error) {
 	id := playerOf(req.Header())
 	if id == anonymousUser {
@@ -111,46 +113,11 @@ func (s *Server) UpdateProfile(ctx context.Context, req *connect.Request[arenav1
 	if err := players.CheckHandle(req.Msg.GetHandle()); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	name, slug, err := players.College(req.Msg.GetCollege())
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
-	}
-	old, err := s.player(ctx, id)
-	if err != nil {
-		return nil, s.internal(err)
-	}
-	// A college others already joined keeps the name it was first typed with,
-	// unless the caller is its only player and is fixing the spelling.
-	if slug != "" {
-		c, err := s.Store.GetCollege(ctx, slug)
-		switch {
-		case err == nil && !(c.Players == 1 && old.CollegeSlug == slug):
-			name = c.Name
-		case err != nil && !errors.Is(err, store.ErrNotFound):
-			return nil, s.internal(err)
-		}
-	}
-	p := store.Player{ID: id, Handle: req.Msg.GetHandle(), CollegeName: name, CollegeSlug: slug}
-	switch err := s.Store.SavePlayer(ctx, p); {
+	switch err := s.Store.SavePlayer(ctx, store.Player{ID: id, Handle: req.Msg.GetHandle()}); {
 	case errors.Is(err, store.ErrConflict):
 		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("that handle is taken"))
 	case err != nil:
 		return nil, s.internal(err)
-	}
-	if old.CollegeSlug != slug {
-		played := map[arenav1.Format]int{}
-		for _, f := range ratedFormats {
-			r, games, err := s.Store.GetRating(ctx, id, f)
-			if err != nil {
-				return nil, s.internal(err)
-			}
-			if games > 0 {
-				played[f] = r
-			}
-		}
-		if err := s.Boards.Move(ctx, id, old.CollegeSlug, slug, played); err != nil {
-			s.Log.Error("leaderboard move failed; the next rebuild repairs it", "player", id, "err", err)
-		}
 	}
 	me, err := s.me(ctx, id)
 	if err != nil {
@@ -247,19 +214,7 @@ func (s *Server) GetProfile(ctx context.Context, req *connect.Request[arenav1.Ge
 	return connect.NewResponse(&arenav1.GetProfileResponse{Profile: prof}), nil
 }
 
-func (s *Server) SearchColleges(ctx context.Context, req *connect.Request[arenav1.SearchCollegesRequest]) (*connect.Response[arenav1.SearchCollegesResponse], error) {
-	cs, err := s.Store.SearchColleges(ctx, req.Msg.GetQuery(), collegeHits)
-	if err != nil {
-		return nil, s.internal(err)
-	}
-	res := &arenav1.SearchCollegesResponse{}
-	for _, c := range cs {
-		res.Colleges = append(res.Colleges, &arenav1.College{Name: c.Name, Slug: c.Slug, Players: int32(c.Players)})
-	}
-	return connect.NewResponse(res), nil
-}
-
-// GetLeaderboard ranks a board. The global and college boards come from the
+// GetLeaderboard ranks a board. The global and clan boards come from the
 // leaderboard store; the friends board is small, so it is ranked here from the
 // ratings in Postgres.
 func (s *Server) GetLeaderboard(ctx context.Context, req *connect.Request[arenav1.GetLeaderboardRequest]) (*connect.Response[arenav1.GetLeaderboardResponse], error) {
@@ -281,27 +236,27 @@ func (s *Server) GetLeaderboard(ctx context.Context, req *connect.Request[arenav
 		if len(entries) > boardSize {
 			entries = entries[:boardSize]
 		}
-	case arenav1.Board_BOARD_COLLEGE:
-		slug := req.Msg.GetCollegeSlug()
-		if slug == "" {
+	case arenav1.Board_BOARD_CLAN:
+		clanID := req.Msg.GetClanId()
+		if clanID == "" {
 			p, err := s.player(ctx, caller)
 			if err != nil {
 				return nil, s.internal(err)
 			}
-			slug = p.CollegeSlug
+			clanID = p.Clan.ID
 		}
-		if slug == "" {
-			return connect.NewResponse(res), nil // no college chosen: an empty board
+		if clanID == "" {
+			return connect.NewResponse(res), nil // in no clan: an empty board
 		}
-		c, err := s.Store.GetCollege(ctx, slug)
+		c, err := s.Store.GetClan(ctx, clanID)
 		if errors.Is(err, store.ErrNotFound) {
-			return nil, connect.NewError(connect.CodeNotFound, errors.New("no such college"))
+			return nil, connect.NewError(connect.CodeNotFound, errors.New("no such clan"))
 		}
 		if err != nil {
 			return nil, s.internal(err)
 		}
-		res.College = &arenav1.College{Name: c.Name, Slug: c.Slug, Players: int32(c.Players)}
-		entries, mine, res.Total, err = s.storedBoard(ctx, leaderboard.Key{Format: format, College: slug}, caller)
+		res.Clan = clanRefOf(c.ClanRef)
+		entries, mine, res.Total, err = s.storedBoard(ctx, leaderboard.Key{Format: format, Clan: c.ID}, caller)
 		if err != nil {
 			return nil, s.internal(err)
 		}
