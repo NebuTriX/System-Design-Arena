@@ -1,6 +1,6 @@
 // A player's profile: ratings and their graph, the Daily Outage heatmap, best
 // runs to replay, and the friend button.
-import { Format, FriendState, friendAction, playerName, ratingIn, streakText } from '@arena/core';
+import { Format, FriendState, clanKey, clanTag, clanTypeLabel, friendAction, playerName, ratingIn, streakText } from '@arena/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -73,7 +73,13 @@ export function ProfilePage({ handle }: { handle: string }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col">
             <h1 className="text-2xl font-semibold">{playerName(p.player)}</h1>
-            <span className="text-sm text-text-muted">{p.player?.college?.name ?? 'No college set'}</span>
+            {p.player?.clan ? (
+              <Link to="/clans/$tag" params={{ tag: clanKey(p.player.clan) }} className="text-sm text-text-muted hover:text-accent focus-visible:shadow-glow focus-visible:outline-none">
+                <span className="font-mono">{clanTag(p.player.clan)}</span> {p.player.clan.name} · {clanTypeLabel[p.player.clan.type]}
+              </Link>
+            ) : (
+              <span className="text-sm text-text-muted">{self ? 'Not in a clan yet' : 'No clan'}</span>
+            )}
           </div>
           {self ? (
             <Link to="/me">

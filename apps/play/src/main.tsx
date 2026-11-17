@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client';
 
 import './index.css';
 import { BlitzPage } from '@/pages/blitz';
+import { ClanPage } from '@/pages/clan';
+import { ClansPage } from '@/pages/clans';
 import { DailyPage } from '@/pages/daily';
 import { FriendsPage } from '@/pages/friends';
 import { LeaderboardPage } from '@/pages/leaderboard';
@@ -49,7 +51,28 @@ const result = createRoute({
 const dailyOutage = createRoute({ getParentRoute: () => root, path: '/daily', component: DailyPage });
 
 const me = createRoute({ getParentRoute: () => root, path: '/me', component: MePage });
-const leaderboard = createRoute({ getParentRoute: () => root, path: '/leaderboard', component: LeaderboardPage });
+const leaderboard = createRoute({
+  getParentRoute: () => root,
+  path: '/leaderboard',
+  // ?clan=<id> opens that clan's board.
+  validateSearch: (s: Record<string, unknown>): { clan?: string } => (typeof s.clan === 'string' ? { clan: s.clan } : {}),
+  component: function Leaderboard() {
+    const { clan } = leaderboard.useSearch();
+    return <LeaderboardPage key={clan ?? ''} clanId={clan} />;
+  },
+});
+const clanList = createRoute({ getParentRoute: () => root, path: '/clans', component: ClansPage });
+const clanPage = createRoute({
+  getParentRoute: () => root,
+  path: '/clans/$tag',
+  // ?created=1 right after starting the clan.
+  validateSearch: (s: Record<string, unknown>): { created?: boolean } => (s.created === true ? { created: true } : {}),
+  component: function Clan() {
+    const { tag } = clanPage.useParams();
+    const { created } = clanPage.useSearch();
+    return <ClanPage key={tag} tag={tag} created={created === true} />;
+  },
+});
 const friends = createRoute({ getParentRoute: () => root, path: '/friends', component: FriendsPage });
 
 const profile = createRoute({
@@ -62,7 +85,7 @@ const profile = createRoute({
 });
 
 const router = createRouter({
-  routeTree: root.addChildren([home, blitz, quickBuild, result, dailyOutage, me, leaderboard, friends, profile]),
+  routeTree: root.addChildren([home, blitz, quickBuild, result, dailyOutage, me, leaderboard, friends, profile, clanList, clanPage]),
   basepath: '/play',
 });
 

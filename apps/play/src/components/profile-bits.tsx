@@ -1,5 +1,18 @@
 // Pieces shared by the profile, leaderboard and friends pages.
-import { heatmap, playerName, profileKey, ratingSeries, seriesPoints, type DayMark, type Format, type PlayerRef, type RatingPoint } from '@arena/core';
+import {
+  clanKey,
+  clanTag,
+  heatmap,
+  playerName,
+  profileKey,
+  ratingSeries,
+  seriesPoints,
+  type ClanRef,
+  type DayMark,
+  type Format,
+  type PlayerRef,
+  type RatingPoint,
+} from '@arena/core';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
@@ -9,15 +22,30 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
   return <section className={`flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 ${className}`}>{children}</section>;
 }
 
-/** A player's name linking to their profile, with their college when they have one. */
-export function PlayerLink({ player, college = false }: { player?: PlayerRef; college?: boolean }) {
+/** A clan's [TAG] linking to its page; the name rides along for screen readers and on hover. */
+export function ClanTag({ clan, className = '' }: { clan?: ClanRef; className?: string }) {
+  if (!clan) return null;
+  return (
+    <Link
+      to="/clans/$tag"
+      params={{ tag: clanKey(clan) }}
+      title={clan.name}
+      aria-label={`Clan ${clan.name}`}
+      className={`font-mono text-xs font-medium text-text-muted hover:text-accent focus-visible:shadow-glow focus-visible:outline-none ${className}`}>
+      {clanTag(clan)}
+    </Link>
+  );
+}
+
+/** A player's name linking to their profile, with their clan's tag when asked and they have one. */
+export function PlayerLink({ player, clan = false }: { player?: PlayerRef; clan?: boolean }) {
   if (!player) return <span className="text-text-muted">Unknown player</span>;
   return (
-    <span className="flex min-w-0 flex-col">
+    <span className="flex min-w-0 items-baseline gap-1.5">
+      {clan && <ClanTag clan={player.clan} className="shrink-0" />}
       <Link to="/u/$handle" params={{ handle: profileKey(player) }} className="truncate font-medium hover:text-accent focus-visible:shadow-glow focus-visible:outline-none">
         {playerName(player)}
       </Link>
-      {college && player.college && <span className="truncate text-xs text-text-muted">{player.college.name}</span>}
     </span>
   );
 }

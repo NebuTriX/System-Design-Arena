@@ -1,5 +1,5 @@
-// Leaderboards per format: global, your college, and your friends.
-import { Board, Format, boardLabel, boardRankText, rankOf, type LeaderboardEntry } from '@arena/core';
+// Leaderboards per format: global, a clan's (yours unless one is named), and your friends.
+import { Board, Format, boardLabel, boardRankText, clanKey, clanTag, rankOf, type LeaderboardEntry } from '@arena/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -13,7 +13,7 @@ const FORMATS = [
   { value: Format.BLITZ, label: 'Blitz' },
   { value: Format.QUICK_BUILD, label: 'Quick Build' },
 ];
-const BOARDS = [Board.GLOBAL, Board.COLLEGE, Board.FRIENDS].map((b) => ({ value: b, label: boardLabel[b] }));
+const BOARDS = [Board.GLOBAL, Board.CLAN, Board.FRIENDS].map((b) => ({ value: b, label: boardLabel[b] }));
 
 function Row({ e, me }: { e: LeaderboardEntry; me: boolean }) {
   const rank = rankOf(e.rating);
@@ -21,7 +21,7 @@ function Row({ e, me }: { e: LeaderboardEntry; me: boolean }) {
     <li className={`grid grid-cols-[3rem_1fr_auto_4rem] items-center gap-3 px-3 py-2 text-sm ${me ? 'rounded-lg bg-surface-2' : ''}`}>
       <Num className="text-text-muted">#{e.rank}</Num>
       <span className="flex min-w-0 items-center gap-2">
-        <PlayerLink player={e.player} college />
+        <PlayerLink player={e.player} clan />
         {me && <span className="text-xs text-accent">you</span>}
       </span>
       <span className="flex items-baseline gap-1.5">
@@ -35,10 +35,14 @@ function Row({ e, me }: { e: LeaderboardEntry; me: boolean }) {
   );
 }
 
-export function LeaderboardPage() {
+/** clan opens a clan's board (by ID); oard picks the starting tab. */
+export function LeaderboardPage({ initialBoard = Board.GLOBAL, clanId = '' }: { initialBoard?: Board; clanId?: string }) {
   const [format, setFormat] = useState(Format.BLITZ);
-  const [board, setBoard] = useState(Board.GLOBAL);
-  const q = useQuery({ queryKey: ['board', format, board], queryFn: () => profiles.getLeaderboard({ format, board }) });
+  const [board, setBoard] = useState(clanId ? Board.CLAN : initialBoard);
+  const q = useQuery({
+    queryKey: ['board', format, board, clanId],
+    queryFn: () => profiles.getLeaderboard({ format, board, clanId: board === Board.CLAN ? clanId : '' }),
+  });
   const res = q.data;
   const myId = res?.me?.player?.playerId;
   const shown = res?.entries ?? [];
@@ -61,20 +65,23 @@ export function LeaderboardPage() {
       </div>
 
       <Card className="gap-1 p-2">
-        {board === Board.COLLEGE && res?.college && (
+        {board === Board.CLAN && res?.clan && (
           <p className="px-3 py-1 text-sm text-text-muted">
-            {res.college.name} · <Num>{res.college.players}</Num> {res.college.players === 1 ? 'player' : 'players'}
+            <Link to="/clans/$tag" params={{ tag: clanKey(res.clan) }} className="hover:text-accent">
+              <span className="font-mono">{clanTag(res.clan)}</span> {res.clan.name}
+            </Link>{' '}
+            · <Num>{res.total}</Num> {res.total === 1 ? 'player' : 'players'} rated
           </p>
         )}
         {q.error && <p className="p-3 text-sm text-fail">✕ {errorText(q.error)}</p>}
         {q.isPending && <p className="p-3 text-sm text-text-muted">Loading…</p>}
         {res && shown.length === 0 && (
           <p className="p-3 text-sm text-text-muted">
-            {board === Board.COLLEGE && !res.college ? (
+            {board === Board.CLAN && !res.clan ? (
               <>
-                Set your college in{' '}
-                <Link to="/me" className="text-accent hover:underline">
-                  your profile
+                You are not in a clan.{' '}
+                <Link to="/clans" className="text-accent hover:underline">
+                  Find or start one
                 </Link>{' '}
                 to see its board.
               </>
@@ -86,6 +93,8 @@ export function LeaderboardPage() {
                 </Link>{' '}
                 to race them.
               </>
+            ) : board === Board.CLAN ? (
+              'Nobody in this clan has a rating in this format yet.'
             ) : (
               'Nobody has a rating in this format yet.'
             )}

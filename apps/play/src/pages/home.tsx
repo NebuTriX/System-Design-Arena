@@ -1,4 +1,4 @@
-import { Format, formatLabel, streakText } from '@arena/core';
+import { Format, clanKey, clanTag, formatLabel, streakText } from '@arena/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -48,6 +48,17 @@ export function HomePage() {
         <Link to="/leaderboard">
           <Button variant="secondary">Leaderboards</Button>
         </Link>
+        {me.data?.player?.clan ? (
+          <Link to="/clans/$tag" params={{ tag: clanKey(me.data.player.clan) }}>
+            <Button variant="secondary">
+              <span className="font-mono">{clanTag(me.data.player.clan)}</span> Clan
+            </Button>
+          </Link>
+        ) : (
+          <Link to="/clans">
+            <Button variant="secondary">Clans</Button>
+          </Link>
+        )}
         <Link to="/friends">
           <Button variant="secondary">
             Friends
