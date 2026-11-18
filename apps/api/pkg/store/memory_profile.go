@@ -9,6 +9,15 @@ import (
 	arenav1 "arena/apps/api/gen/arena/v1"
 )
 
+// withClan fills in the player's clan. Must be called with m.mu held.
+func (m *Memory) withClan(p Player) Player {
+	p.Clan = ClanRef{}
+	if id, ok := m.memberOf[p.ID]; ok {
+		p.Clan = m.clans[id].ClanRef
+	}
+	return p
+}
+
 func (m *Memory) GetPlayer(_ context.Context, id string) (Player, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -16,7 +25,7 @@ func (m *Memory) GetPlayer(_ context.Context, id string) (Player, error) {
 	if !ok {
 		return Player{}, ErrNotFound
 	}
-	return p, nil
+	return m.withClan(p), nil
 }
 
 func (m *Memory) FindPlayer(_ context.Context, handle string) (Player, error) {
@@ -24,7 +33,7 @@ func (m *Memory) FindPlayer(_ context.Context, handle string) (Player, error) {
 	defer m.mu.Unlock()
 	for _, p := range m.players {
 		if strings.EqualFold(p.Handle, handle) {
-			return p, nil
+			return m.withClan(p), nil
 		}
 	}
 	return Player{}, ErrNotFound
@@ -43,6 +52,7 @@ func (m *Memory) SavePlayer(_ context.Context, p Player) error {
 	} else {
 		p.Joined = time.Now()
 	}
+	p.Clan = ClanRef{}
 	m.players[p.ID] = p
 	return nil
 }
@@ -53,53 +63,8 @@ func (m *Memory) Players(_ context.Context, ids []string) (map[string]Player, er
 	out := map[string]Player{}
 	for _, id := range ids {
 		if p, ok := m.players[id]; ok {
-			out[id] = p
+			out[id] = m.withClan(p)
 		}
-	}
-	return out, nil
-}
-
-// colleges groups players by college, naming each as its first player typed it.
-// Must be called with m.mu held.
-func (m *Memory) colleges() map[string]*College {
-	first := map[string]time.Time{}
-	out := map[string]*College{}
-	for _, p := range m.players {
-		if p.CollegeSlug == "" {
-			continue
-		}
-		c, ok := out[p.CollegeSlug]
-		if !ok {
-			c = &College{Slug: p.CollegeSlug}
-			out[p.CollegeSlug] = c
-		}
-		c.Players++
-		if t, seen := first[p.CollegeSlug]; !seen || p.Joined.Before(t) {
-			first[p.CollegeSlug] = p.Joined
-			c.Name = p.CollegeName
-		}
-	}
-	return out
-}
-
-func (m *Memory) SearchColleges(_ context.Context, query string, n int) ([]College, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	q := strings.ToLower(strings.TrimSpace(query))
-	var out []College
-	for _, c := range m.colleges() {
-		if q == "" || wordPrefix(strings.ToLower(c.Name), q) {
-			out = append(out, *c)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Players != out[j].Players {
-			return out[i].Players > out[j].Players
-		}
-		return out[i].Name < out[j].Name
-	})
-	if len(out) > n {
-		out = out[:n]
 	}
 	return out, nil
 }
@@ -112,16 +77,6 @@ func wordPrefix(name, q string) bool {
 		}
 	}
 	return strings.HasPrefix(name, q)
-}
-
-func (m *Memory) GetCollege(_ context.Context, slug string) (College, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	c, ok := m.colleges()[slug]
-	if !ok {
-		return College{}, ErrNotFound
-	}
-	return *c, nil
 }
 
 func (m *Memory) RatingHistory(_ context.Context, player string, n int) ([]RatingPoint, error) {
@@ -171,7 +126,7 @@ func (m *Memory) AllRatings(_ context.Context) ([]RatingRow, error) {
 	defer m.mu.Unlock()
 	out := make([]RatingRow, 0, len(m.ratings))
 	for k, r := range m.ratings {
-		out = append(out, RatingRow{PlayerID: k.player, Format: k.format, Rating: r.rating, Games: r.games, CollegeSlug: m.players[k.player].CollegeSlug})
+		out = append(out, RatingRow{PlayerID: k.player, Format: k.format, Rating: r.rating, Games: r.games, ClanID: m.memberOf[k.player]})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].PlayerID != out[j].PlayerID {
@@ -188,7 +143,7 @@ func (m *Memory) Ratings(_ context.Context, ids []string, format arenav1.Format)
 	var out []RatingRow
 	for _, id := range ids {
 		if r, ok := m.ratings[ratingKey{id, format}]; ok {
-			out = append(out, RatingRow{PlayerID: id, Format: format, Rating: r.rating, Games: r.games, CollegeSlug: m.players[id].CollegeSlug})
+			out = append(out, RatingRow{PlayerID: id, Format: format, Rating: r.rating, Games: r.games, ClanID: m.memberOf[id]})
 		}
 	}
 	return out, nil

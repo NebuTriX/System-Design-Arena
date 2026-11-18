@@ -1,16 +1,20 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import {
+  ClanRefSchema,
   DayMarkSchema,
   Format,
   PlayerRefSchema,
   RatingPointSchema,
+  clanNameProblem,
+  clanTag,
   handleProblem,
   heatmap,
   playerName,
   profileKey,
   ratingSeries,
   seriesPoints,
+  tagProblem,
 } from "../src";
 
 describe("playerName", () => {
@@ -62,5 +66,21 @@ describe("heatmap", () => {
     expect(week[2]).toEqual({ date: "2026-11-18", level: "none" });
     expect(week[3]?.level).toBe("future");
     expect(grid[0]?.[0]?.date).toBe("2026-11-09");
+  });
+});
+
+describe("clan rules", () => {
+  it("match the server's name and tag rules", () => {
+    expect(clanNameProblem("  Acme   Corp ")).toBeUndefined();
+    expect(clanNameProblem("Ac")).toBeDefined();
+    expect(clanNameProblem("!!!")).toBeDefined();
+    expect(tagProblem("iitb")).toBeUndefined();
+    expect(tagProblem("A")).toBeDefined();
+    expect(tagProblem("AC-ME")).toBeDefined();
+  });
+
+  it("shows a tag in brackets, or nothing for no clan", () => {
+    expect(clanTag(create(ClanRefSchema, { tag: "ACME" }))).toBe("[ACME]");
+    expect(clanTag(undefined)).toBe("");
   });
 });

@@ -3,6 +3,8 @@ import {
   Format,
   boardLabel,
   boardRankText,
+  clanKey,
+  clanTag,
   playerName,
   profileKey,
   type GetLeaderboardResponse,
@@ -15,7 +17,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { ErrorLine, PlayerLine, RankedRating } from '@/components/player';
 import { Button, Card, Chip, Muted, Num, Screen } from '@/components/ui';
 import { errorText, profiles } from '@/lib/api';
-import { BOARDS, FORMATS, formatName } from '@/lib/profile';
+import { BOARDS, FORMATS, boardFromParam, formatName } from '@/lib/profile';
 
 function Row({ entry, you, rankLabel }: { entry: LeaderboardEntry; you: boolean; rankLabel?: string }) {
   const name = playerName(entry.player);
@@ -40,9 +42,12 @@ function Row({ entry, you, rankLabel }: { entry: LeaderboardEntry; you: boolean;
 
 export default function Leaderboard() {
   const [format, setFormat] = useState<Format>(FORMATS[0]);
-  // `?board=friends` opens on the Friends board (from the friends screen).
-  const params = useLocalSearchParams<{ board?: string }>();
-  const [board, setBoard] = useState<Board>(params.board === 'friends' ? Board.FRIENDS : Board.GLOBAL);
+  // `?board=friends` opens on the Friends board (from the friends screen);
+  // `?board=clan&clan=<id>` opens one clan's board (from its page). Without a
+  // clan ID the Clan tab shows the caller's own clan.
+  const params = useLocalSearchParams<{ board?: string; clan?: string }>();
+  const [board, setBoard] = useState<Board>(boardFromParam(params.board));
+  const clanId = params.clan ?? '';
   const [res, setRes] = useState<GetLeaderboardResponse>();
   const [error, setError] = useState<string>();
 
@@ -52,13 +57,13 @@ export default function Leaderboard() {
       setRes(undefined);
       setError(undefined);
       profiles
-        .getLeaderboard({ format, board })
+        .getLeaderboard({ format, board, clanId: board === Board.CLAN ? clanId : '' })
         .then((r) => live && setRes(r))
         .catch((e) => live && setError(errorText(e)));
       return () => {
         live = false;
       };
-    }, [format, board]),
+    }, [format, board, clanId]),
   );
 
   const meId = res?.me?.player?.playerId;
@@ -68,20 +73,29 @@ export default function Leaderboard() {
   function body() {
     if (error) return <ErrorLine>{`Could not load the leaderboard: ${error}`}</ErrorLine>;
     if (!res) return <Muted>Loading…</Muted>;
-    if (board === Board.COLLEGE && !res.college) {
+    if (board === Board.CLAN && !res.clan) {
       return (
         <Card className="gap-3">
-          <Muted>Choose your college to see how you stack up against classmates.</Muted>
-          <Button label="Set your college" onPress={() => router.push('/me')} />
+          <Muted>You are in no clan. Join or start one to see how you stack up against your college, school, office or community.</Muted>
+          <Button label="Find a clan" onPress={() => router.push('/clans')} />
         </Card>
       );
     }
+    const clan = board === Board.CLAN ? res.clan : undefined;
     return (
       <View className="gap-2">
-        {board === Board.COLLEGE && res.college && (
-          <Text className="font-sans-medium text-sm text-text">
-            {res.college.name} · <Num className="text-sm">{res.total}</Num> {res.total === 1 ? 'player' : 'players'}
-          </Text>
+        {clan && (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Clan ${clan.tag}, ${clan.name}, ${res.total} ${res.total === 1 ? 'player' : 'players'}. Open the clan page.`}
+            onPress={() => router.push({ pathname: '/clan/[tag]', params: { tag: clanKey(clan) } })}
+            className="min-h-11 flex-row items-center gap-2 active:opacity-80">
+            <Text numberOfLines={1} className="flex-1 font-sans-medium text-sm text-text">
+              <Text className="font-mono-medium text-sm text-text">{clanTag(clan)}</Text> {clan.name} ·{' '}
+              <Num className="text-sm">{res.total}</Num> {res.total === 1 ? 'player' : 'players'}
+            </Text>
+            <Text className="font-sans-medium text-sm text-accent">Clan ›</Text>
+          </Pressable>
         )}
         {res.entries.length === 0 ? (
           board !== Board.FRIENDS && <Muted>No rated {formatName[format]} games on this board yet.</Muted>

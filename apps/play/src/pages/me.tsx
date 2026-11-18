@@ -1,11 +1,11 @@
-// Claim or change your handle and college.
-import { handleProblem } from '@arena/core';
+// Claim or change your handle, and see your clan.
+import { clanKey, clanTag, clanTypeLabel, handleProblem } from '@arena/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { Card } from '@/components/profile-bits';
-import { Button, Num } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { errorText, profiles } from '@/lib/api';
 
 export function MePage() {
@@ -13,31 +13,20 @@ export function MePage() {
   const queries = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: async () => (await profiles.getMe({})).me });
   const [handle, setHandle] = useState<string>();
-  const [college, setCollege] = useState<string>();
-  const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  // Fields start from what is saved, until the player types.
+  // The field starts from what is saved, until the player types.
   const shownHandle = handle ?? me.data?.player?.handle ?? '';
-  const shownCollege = college ?? me.data?.player?.college?.name ?? '';
   const claimed = !!me.data?.player?.handle;
-
-  // Suggest colleges others chose, a moment after typing stops.
-  useEffect(() => {
-    const h = setTimeout(() => setQuery(shownCollege.trim()), 250);
-    return () => clearTimeout(h);
-  }, [shownCollege]);
-  const colleges = useQuery({ queryKey: ['colleges', query], queryFn: async () => (await profiles.searchColleges({ query })).colleges });
-  const suggestions = (colleges.data ?? []).filter((c) => c.name !== shownCollege);
-
+  const clan = me.data?.player?.clan;
   const problem = shownHandle ? handleProblem(shownHandle) : 'Pick a handle.';
 
   async function save() {
     setBusy(true);
     setError(undefined);
     try {
-      const r = await profiles.updateProfile({ handle: shownHandle, college: shownCollege });
+      const r = await profiles.updateProfile({ handle: shownHandle });
       queries.setQueryData(['me'], r.me);
       await queries.invalidateQueries({ queryKey: ['board'] });
       await navigate({ to: '/u/$handle', params: { handle: shownHandle } });
@@ -72,29 +61,6 @@ export function MePage() {
             {shownHandle && problem ? `✕ ${problem}` : '3 to 20 letters, digits or underscores.'}
           </span>
         </label>
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          College <span className="font-normal text-text-muted">(optional, for your college leaderboard)</span>
-          <input
-            value={shownCollege}
-            onChange={(e) => setCollege(e.target.value)}
-            maxLength={80}
-            autoComplete="off"
-            className="h-10 rounded-lg border border-border bg-surface-2 px-3 text-text outline-none focus-visible:shadow-glow"
-          />
-        </label>
-        {suggestions.length > 0 && (
-          <div className="flex flex-wrap gap-1.5" aria-label="Colleges other players chose">
-            {suggestions.slice(0, 6).map((c) => (
-              <button
-                key={c.slug}
-                type="button"
-                onClick={() => setCollege(c.name)}
-                className="rounded-full border border-border px-2.5 py-0.5 text-xs text-text-muted hover:text-text focus-visible:shadow-glow focus-visible:outline-none">
-                {c.name} · <Num>{c.players}</Num>
-              </button>
-            ))}
-          </div>
-        )}
         <Button className="h-11" onClick={save} disabled={busy || !!problem}>
           {busy ? 'Saving…' : claimed ? 'Save' : 'Claim handle'}
         </Button>
@@ -103,6 +69,27 @@ export function MePage() {
             ✕ {error}
           </p>
         )}
+      </Card>
+      <Card>
+        <h2 className="text-lg font-semibold">Clan</h2>
+        {clan ? (
+          <p className="text-sm">
+            You are in{' '}
+            <Link to="/clans/$tag" params={{ tag: clanKey(clan) }} className="font-medium text-accent hover:underline">
+              <span className="font-mono">{clanTag(clan)}</span> {clan.name}
+            </Link>{' '}
+            <span className="text-text-muted">· {clanTypeLabel[clan.type]}</span>
+          </p>
+        ) : (
+          <p className="text-sm text-text-muted">
+            A clan is your college, school, office or any group you play with. It has its own leaderboard and counts together in the Weekly Showdown.
+          </p>
+        )}
+        <Link to="/clans">
+          <Button variant="secondary" className="w-full">
+            {clan ? 'Find other clans' : 'Find or start a clan'}
+          </Button>
+        </Link>
       </Card>
     </main>
   );

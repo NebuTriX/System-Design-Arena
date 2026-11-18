@@ -1,6 +1,9 @@
 import {
   Format,
   FriendState,
+  clanKey,
+  clanTag,
+  clanTypeLabel,
   friendAction,
   heatmap,
   playerName,
@@ -261,6 +264,7 @@ export default function ProfileScreen() {
   const self = profile.friend === FriendState.SELF;
   const action = friendAction[profile.friend];
   const name = playerName(profile.player);
+  const clan = profile.player.clan;
 
   return (
     <Screen>
@@ -271,7 +275,20 @@ export default function ProfileScreen() {
             <Text accessibilityRole="header" className="font-sans-semibold text-2xl text-text">
               {name}
             </Text>
-            <Muted>{profile.player.college?.name ?? 'No college chosen'}</Muted>
+            {clan ? (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`Clan ${clan.tag}, ${clan.name}, ${clanTypeLabel[clan.type]}. Open the clan page.`}
+                onPress={() => router.push({ pathname: '/clan/[tag]', params: { tag: clanKey(clan) } })}
+                className="min-h-11 flex-row items-center gap-1 active:opacity-80">
+                <Text numberOfLines={1} className="flex-1 font-sans text-sm text-text-muted">
+                  <Text className="font-mono-medium text-sm text-text">{clanTag(clan)}</Text> {clan.name} · {clanTypeLabel[clan.type]}
+                </Text>
+                <Text className="font-sans-medium text-sm text-accent">Clan ›</Text>
+              </Pressable>
+            ) : (
+              <Muted>No clan</Muted>
+            )}
             {profile.joined && <Muted>Joined {shortDate(profile.joined)}</Muted>}
           </View>
           <Ratings profile={profile} />

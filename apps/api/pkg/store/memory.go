@@ -24,6 +24,9 @@ type Memory struct {
 	history     []historyRow
 	requests    map[pair]time.Time // from, to
 	friends     map[pair]time.Time // smaller ID first
+	clans       map[string]Clan    // Members is filled in on the way out
+	members     map[string]ClanMember
+	memberOf    map[string]string // player to clan
 }
 
 type pair struct{ a, b string }
@@ -47,6 +50,7 @@ func NewMemory() *Memory {
 		matches: map[string]*arenav1.Match{}, submissions: map[string]*arenav1.Submission{},
 		ghosts: map[string]Ghost{}, ratings: map[ratingKey]ratingRow{}, daily: map[dailyKey]DailyPlay{},
 		players: map[string]Player{}, requests: map[pair]time.Time{}, friends: map[pair]time.Time{},
+		clans: map[string]Clan{}, members: map[string]ClanMember{}, memberOf: map[string]string{},
 	}
 }
 

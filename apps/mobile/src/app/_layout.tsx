@@ -50,6 +50,8 @@ export default function RootLayout() {
         <Stack.Screen name="profile/[handle]" options={{ title: 'Profile' }} />
         <Stack.Screen name="leaderboard" options={{ title: 'Leaderboard' }} />
         <Stack.Screen name="friends" options={{ title: 'Friends' }} />
+        <Stack.Screen name="clans" options={{ title: 'Clans' }} />
+        <Stack.Screen name="clan/[tag]" options={{ title: 'Clan' }} />
       </Stack>
     </>
   );

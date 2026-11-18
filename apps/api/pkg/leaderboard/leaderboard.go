@@ -1,4 +1,4 @@
-// Package leaderboard ranks players by rating, globally and per college, in
+// Package leaderboard ranks players by rating, globally and per clan, in
 // each format. Postgres is the source of truth for ratings; boards mirror them
 // and can be rebuilt from it at any time. Valkey (sorted sets) is the real
 // implementation; Memory backs tests and running the API with nothing else.
@@ -14,18 +14,18 @@ import (
 	"arena/apps/api/pkg/store"
 )
 
-// Key names one board: a format, and a college slug or "" for the global board.
+// Key names one board: a format, and a clan ID or "" for the global board.
 type Key struct {
 	Format  arenav1.Format
-	College string
+	Clan string
 }
 
 func (k Key) name() string {
 	base := "arena:lb:" + strconv.Itoa(int(k.Format))
-	if k.College == "" {
+	if k.Clan == "" {
 		return base + ":global"
 	}
-	return base + ":college:" + k.College
+	return base + ":clan:" + k.Clan
 }
 
 // Entry is a player's place on a board. Players on the same rating share a
@@ -39,10 +39,10 @@ type Entry struct {
 // Boards is the leaderboard store.
 type Boards interface {
 	// Set records a player's rating on the format's global board and, when
-	// college is not empty, on that college's board.
-	Set(ctx context.Context, format arenav1.Format, playerID, college string, rating int) error
-	// Move takes a player off one college's boards and onto another's, with
-	// their rating in each format they have played. Either college may be "".
+	// clan is not empty, on that clan's board.
+	Set(ctx context.Context, format arenav1.Format, playerID, clan string, rating int) error
+	// Move takes a player off one clan's boards and onto another's, with
+	// their rating in each format they have played. Either clan may be "".
 	Move(ctx context.Context, playerID, from, to string, ratings map[arenav1.Format]int) error
 	// Top returns the board's first n entries, and how many players it has.
 	Top(ctx context.Context, k Key, n int) ([]Entry, int, error)
@@ -83,12 +83,12 @@ func (m *Memory) set(k Key, player string, rating int) {
 	b[player] = rating
 }
 
-func (m *Memory) Set(_ context.Context, format arenav1.Format, player, college string, rating int) error {
+func (m *Memory) Set(_ context.Context, format arenav1.Format, player, clan string, rating int) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.set(Key{Format: format}, player, rating)
-	if college != "" {
-		m.set(Key{Format: format, College: college}, player, rating)
+	if clan != "" {
+		m.set(Key{Format: format, Clan: clan}, player, rating)
 	}
 	return nil
 }
@@ -98,10 +98,10 @@ func (m *Memory) Move(_ context.Context, player, from, to string, ratings map[ar
 	defer m.mu.Unlock()
 	for f, r := range ratings {
 		if from != "" {
-			delete(m.boards[Key{Format: f, College: from}], player)
+			delete(m.boards[Key{Format: f, Clan: from}], player)
 		}
 		if to != "" {
-			m.set(Key{Format: f, College: to}, player, r)
+			m.set(Key{Format: f, Clan: to}, player, r)
 		}
 	}
 	return nil
@@ -162,8 +162,8 @@ func (m *Memory) Rebuild(_ context.Context, rows []store.RatingRow) error {
 	m.boards = map[Key]map[string]int{}
 	for _, r := range rows {
 		m.set(Key{Format: r.Format}, r.PlayerID, r.Rating)
-		if r.CollegeSlug != "" {
-			m.set(Key{Format: r.Format, College: r.CollegeSlug}, r.PlayerID, r.Rating)
+		if r.ClanID != "" {
+			m.set(Key{Format: r.Format, Clan: r.ClanID}, r.PlayerID, r.Rating)
 		}
 	}
 	return nil

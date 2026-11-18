@@ -54,7 +54,7 @@ export function FriendsPage() {
             return (
               <li key={r.player?.playerId} className="flex items-center gap-2 py-2">
                 <span className="flex-1">
-                  <PlayerLink player={r.player} college />
+                  <PlayerLink player={r.player} clan />
                 </span>
                 {incoming ? (
                   <>
@@ -133,7 +133,7 @@ export function FriendsPage() {
           <ul className="flex flex-col divide-y divide-border">
             {list.data?.friends.map((f) => (
               <li key={f.playerId} className="py-2">
-                <PlayerLink player={f} college />
+                <PlayerLink player={f} clan />
               </li>
             ))}
           </ul>

@@ -1,9 +1,10 @@
-import { Format, profileKey, streakText, type GetStreakResponse, type Me, type Rating } from '@arena/core';
+import { Format, clanKey, profileKey, streakText, type GetStreakResponse, type Me, type Rating } from '@arena/core';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { RankBadge } from '@/components/opponent';
+import { ClanLine } from '@/components/player';
 import { Button, Card, Heading, Muted, Num, Screen } from '@/components/ui';
 import { daily, matches, profiles } from '@/lib/api';
 import { requestWord } from '@/lib/profile';
@@ -27,18 +28,14 @@ function YouCard({ me }: { me?: Me }) {
     <Card className="gap-3">
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={`Your profile, ${player.handle}`}
+        accessibilityLabel={`Your profile, ${player.handle}${player.clan ? `, clan ${player.clan.tag} ${player.clan.name}` : ''}`}
         onPress={() => router.push({ pathname: '/profile/[handle]', params: { handle: profileKey(player) } })}
         className="min-h-11 flex-row items-center justify-between active:opacity-80">
         <View className="flex-1">
           <Text numberOfLines={1} className="font-sans-semibold text-lg text-text">
             {player.handle}
           </Text>
-          {player.college && (
-            <Text numberOfLines={1} className="font-sans text-xs text-text-muted">
-              {player.college.name}
-            </Text>
-          )}
+          {player.clan && <ClanLine clan={player.clan} />}
         </View>
         <Text className="font-sans-medium text-sm text-accent">Profile ›</Text>
       </Pressable>
@@ -57,6 +54,15 @@ function YouCard({ me }: { me?: Me }) {
               · <Num className="text-sm text-accent">{n}</Num> {requestWord(n)}
             </Text>
           )}
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={player.clan ? `Your clan, ${player.clan.name}` : 'Find a clan'}
+          onPress={() =>
+            player.clan ? router.push({ pathname: '/clan/[tag]', params: { tag: clanKey(player.clan) } }) : router.push('/clans')
+          }
+          className={pill}>
+          <Text className="font-sans-semibold text-sm text-text">Clan</Text>
         </Pressable>
       </View>
     </Card>

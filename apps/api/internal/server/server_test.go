@@ -28,6 +28,7 @@ type env struct {
 	preview arenav1connect.PreviewServiceClient
 	daily   arenav1connect.DailyServiceClient
 	profile arenav1connect.ProfileServiceClient
+	clans   arenav1connect.ClanServiceClient
 	store   *store.Memory
 	queue   *queue.Memory
 	boards  *leaderboard.Memory
@@ -59,12 +60,14 @@ func newEnv(t *testing.T) *env {
 	mux.Handle(arenav1connect.NewPreviewServiceHandler(svc))
 	mux.Handle(arenav1connect.NewDailyServiceHandler(svc))
 	mux.Handle(arenav1connect.NewProfileServiceHandler(svc))
+	mux.Handle(arenav1connect.NewClanServiceHandler(svc))
 	ts := httptest.NewServer(mux)
 	t.Cleanup(ts.Close)
 	e.match = arenav1connect.NewMatchServiceClient(ts.Client(), ts.URL)
 	e.preview = arenav1connect.NewPreviewServiceClient(ts.Client(), ts.URL)
 	e.daily = arenav1connect.NewDailyServiceClient(ts.Client(), ts.URL)
 	e.profile = arenav1connect.NewProfileServiceClient(ts.Client(), ts.URL)
+	e.clans = arenav1connect.NewClanServiceClient(ts.Client(), ts.URL)
 	return e
 }
 

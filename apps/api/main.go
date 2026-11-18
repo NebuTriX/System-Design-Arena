@@ -107,6 +107,7 @@ func run(log *slog.Logger) error {
 	mux.Handle(arenav1connect.NewPreviewServiceHandler(svc, opts))
 	mux.Handle(arenav1connect.NewDailyServiceHandler(svc, opts))
 	mux.Handle(arenav1connect.NewProfileServiceHandler(svc, opts))
+	mux.Handle(arenav1connect.NewClanServiceHandler(svc, opts))
 
 	addr := os.Getenv("ADDR")
 	if addr == "" {

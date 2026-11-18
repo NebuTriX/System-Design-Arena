@@ -48,10 +48,10 @@ func (v *Valkey) all(ctx context.Context, cmds valkey.Commands) error {
 	return nil
 }
 
-func (v *Valkey) Set(ctx context.Context, format arenav1.Format, player, college string, rating int) error {
+func (v *Valkey) Set(ctx context.Context, format arenav1.Format, player, clan string, rating int) error {
 	cmds := valkey.Commands{v.zadd(Key{Format: format}, player, rating)}
-	if college != "" {
-		cmds = append(cmds, v.zadd(Key{Format: format, College: college}, player, rating))
+	if clan != "" {
+		cmds = append(cmds, v.zadd(Key{Format: format, Clan: clan}, player, rating))
 	}
 	return v.all(ctx, cmds)
 }
@@ -60,10 +60,10 @@ func (v *Valkey) Move(ctx context.Context, player, from, to string, ratings map[
 	var cmds valkey.Commands
 	for f, r := range ratings {
 		if from != "" {
-			cmds = append(cmds, v.c.B().Zrem().Key(Key{Format: f, College: from}.name()).Member(player).Build())
+			cmds = append(cmds, v.c.B().Zrem().Key(Key{Format: f, Clan: from}.name()).Member(player).Build())
 		}
 		if to != "" {
-			cmds = append(cmds, v.zadd(Key{Format: f, College: to}, player, r))
+			cmds = append(cmds, v.zadd(Key{Format: f, Clan: to}, player, r))
 		}
 	}
 	if len(cmds) == 0 {
@@ -116,8 +116,8 @@ func (v *Valkey) Rebuild(ctx context.Context, rows []store.RatingRow) error {
 	for _, r := range rows {
 		k := Key{Format: r.Format}.name()
 		boards[k] = append(boards[k], r)
-		if r.CollegeSlug != "" {
-			k := Key{Format: r.Format, College: r.CollegeSlug}.name()
+		if r.ClanID != "" {
+			k := Key{Format: r.Format, Clan: r.ClanID}.name()
 			boards[k] = append(boards[k], r)
 		}
 	}

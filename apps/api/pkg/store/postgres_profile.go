@@ -11,37 +11,37 @@ import (
 	arenav1 "arena/apps/api/gen/arena/v1"
 )
 
-const playerColumns = `player_id, handle, coalesce(college_name, ''), coalesce(college_slug, ''), created_at`
+// playerColumns reads a player with their clan, if any.
+const playerColumns = `pl.player_id, pl.handle, coalesce(c.id, ''), coalesce(c.tag, ''), coalesce(c.name, ''),
+	coalesce(c.type, 0), pl.created_at
+	FROM players pl LEFT JOIN clan_members cm ON cm.player_id = pl.player_id LEFT JOIN clans c ON c.id = cm.clan_id`
 
 func scanPlayer(row pgx.Row) (Player, error) {
-	var p Player
-	err := row.Scan(&p.ID, &p.Handle, &p.CollegeName, &p.CollegeSlug, &p.Joined)
+	var (
+		p  Player
+		ct int16
+	)
+	err := row.Scan(&p.ID, &p.Handle, &p.Clan.ID, &p.Clan.Tag, &p.Clan.Name, &ct, &p.Joined)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Player{}, ErrNotFound
 	}
+	p.Clan.Type = arenav1.ClanType(ct)
 	return p, err
 }
 
 func (p *Postgres) GetPlayer(ctx context.Context, id string) (Player, error) {
-	return scanPlayer(p.pool.QueryRow(ctx, `SELECT `+playerColumns+` FROM players WHERE player_id = $1`, id))
+	return scanPlayer(p.pool.QueryRow(ctx, `SELECT `+playerColumns+` WHERE pl.player_id = $1`, id))
 }
 
 func (p *Postgres) FindPlayer(ctx context.Context, handle string) (Player, error) {
-	return scanPlayer(p.pool.QueryRow(ctx, `SELECT `+playerColumns+` FROM players WHERE lower(handle) = lower($1)`, handle))
-}
-
-func nullable(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
+	return scanPlayer(p.pool.QueryRow(ctx, `SELECT `+playerColumns+` WHERE lower(pl.handle) = lower($1)`, handle))
 }
 
 func (p *Postgres) SavePlayer(ctx context.Context, pl Player) error {
 	_, err := p.pool.Exec(ctx,
-		`INSERT INTO players (player_id, handle, college_name, college_slug) VALUES ($1, $2, $3, $4)
-		 ON CONFLICT (player_id) DO UPDATE SET handle = $2, college_name = $3, college_slug = $4, updated_at = now()`,
-		pl.ID, pl.Handle, nullable(pl.CollegeName), nullable(pl.CollegeSlug))
+		`INSERT INTO players (player_id, handle) VALUES ($1, $2)
+		 ON CONFLICT (player_id) DO UPDATE SET handle = $2, updated_at = now()`,
+		pl.ID, pl.Handle)
 	if pgCode(err) == pgUniqueViolation {
 		return ErrConflict
 	}
@@ -49,7 +49,7 @@ func (p *Postgres) SavePlayer(ctx context.Context, pl Player) error {
 }
 
 func (p *Postgres) Players(ctx context.Context, ids []string) (map[string]Player, error) {
-	rows, err := p.pool.Query(ctx, `SELECT `+playerColumns+` FROM players WHERE player_id = ANY($1)`, ids)
+	rows, err := p.pool.Query(ctx, `SELECT `+playerColumns+` WHERE pl.player_id = ANY($1)`, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -65,54 +65,9 @@ func (p *Postgres) Players(ctx context.Context, ids []string) (map[string]Player
 	return out, rows.Err()
 }
 
-// collegeQuery groups players by college, naming each as its first player typed it.
-const collegeQuery = `SELECT (array_agg(college_name ORDER BY created_at, player_id))[1], college_slug, count(*)
-	FROM players WHERE college_slug IS NOT NULL`
-
-func scanColleges(rows pgx.Rows) ([]College, error) {
-	defer rows.Close()
-	var out []College
-	for rows.Next() {
-		var c College
-		if err := rows.Scan(&c.Name, &c.Slug, &c.Players); err != nil {
-			return nil, err
-		}
-		out = append(out, c)
-	}
-	return out, rows.Err()
-}
-
-func (p *Postgres) SearchColleges(ctx context.Context, query string, n int) ([]College, error) {
-	q := strings.ToLower(strings.TrimSpace(query))
-	// A word of the name starts with q: the start of the name, or after a space.
-	rows, err := p.pool.Query(ctx, collegeQuery+`
-		 AND ($1 = '' OR lower(college_name) LIKE $2 || '%' OR lower(college_name) LIKE '% ' || $2 || '%')
-		 GROUP BY college_slug ORDER BY count(*) DESC, 1 LIMIT $3`,
-		q, likeEscape(q), n)
-	if err != nil {
-		return nil, err
-	}
-	return scanColleges(rows)
-}
-
 // likeEscape stops LIKE treating % and _ in a search as wildcards.
 func likeEscape(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
-}
-
-func (p *Postgres) GetCollege(ctx context.Context, slug string) (College, error) {
-	rows, err := p.pool.Query(ctx, collegeQuery+` AND college_slug = $1 GROUP BY college_slug`, slug)
-	if err != nil {
-		return College{}, err
-	}
-	cs, err := scanColleges(rows)
-	if err != nil {
-		return College{}, err
-	}
-	if len(cs) == 0 {
-		return College{}, ErrNotFound
-	}
-	return cs[0], nil
 }
 
 func (p *Postgres) RatingHistory(ctx context.Context, player string, n int) ([]RatingPoint, error) {
@@ -173,7 +128,7 @@ func scanRatings(rows pgx.Rows) ([]RatingRow, error) {
 			r      RatingRow
 			format int16
 		)
-		if err := rows.Scan(&r.PlayerID, &format, &r.Rating, &r.Games, &r.CollegeSlug); err != nil {
+		if err := rows.Scan(&r.PlayerID, &format, &r.Rating, &r.Games, &r.ClanID); err != nil {
 			return nil, err
 		}
 		r.Format = arenav1.Format(format)
@@ -182,8 +137,8 @@ func scanRatings(rows pgx.Rows) ([]RatingRow, error) {
 	return out, rows.Err()
 }
 
-const ratingColumns = `r.player_id, r.format, r.rating, r.games, coalesce(pl.college_slug, '')
-	FROM ratings r LEFT JOIN players pl ON pl.player_id = r.player_id`
+const ratingColumns = `r.player_id, r.format, r.rating, r.games, coalesce(cm.clan_id, '')
+	FROM ratings r LEFT JOIN clan_members cm ON cm.player_id = r.player_id`
 
 func (p *Postgres) AllRatings(ctx context.Context) ([]RatingRow, error) {
 	rows, err := p.pool.Query(ctx, `SELECT `+ratingColumns+` ORDER BY r.player_id, r.format`)
