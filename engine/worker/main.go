@@ -15,6 +15,7 @@ import (
 
 	"arena/apps/api/pkg/leaderboard"
 	"arena/apps/api/pkg/live"
+	"arena/apps/api/pkg/notify"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/runner"
 	"arena/apps/api/pkg/store"
@@ -59,8 +60,14 @@ func run(log *slog.Logger) error {
 	}
 	defer bus.Close()
 
+	// Hack and rival alerts are sent from here.
+	notifier, _, err := notify.FromEnv(st, log)
+	if err != nil {
+		return err
+	}
+
 	log.Info("worker started")
-	if err := runner.Loop(ctx, q, runner.Worker{Store: st, Boards: boards, Live: bus, Log: log}); !errors.Is(err, context.Canceled) {
+	if err := runner.Loop(ctx, q, runner.Worker{Store: st, Boards: boards, Live: bus, Notify: notifier, Log: log}); !errors.Is(err, context.Canceled) {
 		return err
 	}
 	return nil

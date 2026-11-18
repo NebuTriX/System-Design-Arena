@@ -62,6 +62,9 @@ type Server struct {
 	LiveOrigins []string
 	// Schedule, when set, moves the current showdown (dev only).
 	Schedule *Schedule
+	// WebPushKey is the VAPID public key browsers subscribe with; empty when
+	// web push is off.
+	WebPushKey string
 	Log      *slog.Logger
 	// Now and NewID are replaceable for tests.
 	Now   func() time.Time

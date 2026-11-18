@@ -59,6 +59,14 @@ func (s *Server) showdownWeek(id string) (content.Week, error) {
 	return w, nil
 }
 
+// WeekAt is the showdown players are looking at at now, honouring Schedule.
+func (s *Server) WeekAt(now time.Time) content.Week {
+	if o := s.Schedule; o != nil {
+		return o.week()
+	}
+	return content.WeekOf(now)
+}
+
 func (s *Server) phase(w content.Week) arenav1.ShowdownPhase {
 	switch now := s.Now(); {
 	case now.Before(w.Starts):
