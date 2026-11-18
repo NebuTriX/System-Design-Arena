@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { NotificationSettings } from '@/components/notification-settings';
 import { ErrorLine } from '@/components/player';
 import { Button, Card, Field, Heading, Muted, Screen } from '@/components/ui';
 import { errorText, isCode, profiles } from '@/lib/api';
@@ -126,6 +127,7 @@ export default function Me() {
           {error && <ErrorLine>{error}</ErrorLine>}
         </Card>
         <ClanSection clan={clan} claimed={claimed} />
+        <NotificationSettings />
       </ScrollView>
     </Screen>
   );

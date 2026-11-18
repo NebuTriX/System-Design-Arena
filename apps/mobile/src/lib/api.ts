@@ -1,6 +1,6 @@
 import { Code, ConnectError, createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
-import { ClanService, DailyService, MatchService, PreviewService, ProfileService, ShowdownService } from '@arena/core';
+import { ClanService, DailyService, MatchService, NotificationService, PreviewService, ProfileService, ShowdownService } from '@arena/core';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
@@ -39,6 +39,7 @@ export const daily = createClient(DailyService, transport);
 export const profiles = createClient(ProfileService, transport);
 export const clans = createClient(ClanService, transport);
 export const showdowns = createClient(ShowdownService, transport);
+export const notifications = createClient(NotificationService, transport);
 
 /** This install's stand-in player ID (the X-Player-Id every request sends). */
 export function myPlayerId(): Promise<string> {

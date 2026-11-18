@@ -7,11 +7,15 @@ import {
 } from '@expo-google-fonts/geist';
 import { GeistMono_400Regular, GeistMono_500Medium } from '@expo-google-fonts/geist-mono';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { Stack, router, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import tokens from '@arena/config/tokens.json';
+
+import { pathOf, refreshToken } from '@/lib/push';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -27,6 +31,19 @@ export default function RootLayout() {
   useEffect(() => {
     if (loaded || error) SplashScreen.hideAsync();
   }, [loaded, error]);
+
+  // Tapping a notification opens the screen it is about, also from a cold start.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    void refreshToken().catch(() => undefined);
+    const open = (r: Notifications.NotificationResponse | null) => {
+      const path = pathOf(r?.notification.request.content.data);
+      if (path) router.push(path as Href);
+    };
+    void Notifications.getLastNotificationResponseAsync().then(open);
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    return () => sub.remove();
+  }, []);
 
   if (!loaded && !error) return null;
 
