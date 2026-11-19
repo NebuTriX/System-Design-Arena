@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 
+import { NotificationSettings } from '@/components/notification-settings';
 import { Card } from '@/components/profile-bits';
 import { Button } from '@/components/ui';
 import { errorText, profiles } from '@/lib/api';
@@ -41,7 +42,7 @@ export function MePage() {
       <Link to="/" className="text-sm text-text-muted hover:text-text">
         ← Arena
       </Link>
-      <h1 className="text-2xl font-semibold">{claimed ? 'Edit your profile' : 'Claim your handle'}</h1>
+      <h1 className="text-2xl font-semibold">{claimed ? 'Your profile and settings' : 'Claim your handle'}</h1>
       <p className="text-sm text-text-muted">
         Your handle is how other players see you on leaderboards, as a ghost, and when they add you as a friend. Until sign-in arrives it is tied to this browser.
       </p>
@@ -91,6 +92,7 @@ export function MePage() {
           </Button>
         </Link>
       </Card>
+      <NotificationSettings />
     </main>
   );
 }

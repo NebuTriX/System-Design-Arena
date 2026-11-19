@@ -9,6 +9,8 @@ import (
 	arenav1 "arena/apps/api/gen/arena/v1"
 	"arena/apps/api/pkg/leaderboard"
 	"arena/apps/api/pkg/live"
+	"arena/apps/api/pkg/notify"
+	"arena/apps/api/pkg/players"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/scenarios"
 	"arena/apps/api/pkg/simconv"
@@ -23,6 +25,8 @@ type Worker struct {
 	Store  store.Store
 	Boards leaderboard.Boards
 	Live   live.Bus
+	// Notify sends push notifications (hacks, rivals); nil sends none.
+	Notify *notify.Notifier
 	Log    *slog.Logger
 }
 
@@ -35,7 +39,46 @@ func (w Worker) Handle(ctx context.Context, j queue.Job) error {
 	case j.HackID != "":
 		return w.hack(ctx, j.HackID)
 	}
-	return Process(ctx, w.Store, w.Boards, w.Log, j.SubmissionID)
+	if err := Process(ctx, w.Store, w.Boards, w.Log, j.SubmissionID); err != nil {
+		return err
+	}
+	w.rivals(ctx, j.SubmissionID)
+	return nil
+}
+
+// rivals tells the player's friends whose rating this rated game just passed.
+// Keyed by the submission, so a redelivered job tells nobody twice.
+func (w Worker) rivals(ctx context.Context, submissionID string) {
+	if w.Notify == nil {
+		return
+	}
+	sub, err := w.Store.GetSubmission(ctx, submissionID)
+	if err != nil {
+		return
+	}
+	rc := sub.GetShowdown().GetRating()
+	if rc == nil || rc.GetAfter() <= rc.GetBefore() {
+		return
+	}
+	friends, err := w.Store.Friends(ctx, sub.GetPlayerId())
+	if err != nil || len(friends) == 0 {
+		return
+	}
+	rows, err := w.Store.Ratings(ctx, friends, rc.GetFormat())
+	if err != nil {
+		w.Log.Warn("rival alerts: ratings", "err", err)
+		return
+	}
+	me, _ := w.Store.GetPlayer(ctx, sub.GetPlayerId())
+	name := players.Name(me.Handle, sub.GetPlayerId())
+	for _, f := range rows {
+		if f.Rating >= int(rc.GetBefore()) && f.Rating < int(rc.GetAfter()) {
+			m := notify.RivalPassed(f.PlayerID, submissionID, name, rc.GetFormat(), int(rc.GetAfter()), f.Rating)
+			if _, err := w.Notify.Notify(ctx, m); err != nil {
+				w.Log.Warn("rival alert", "player", f.PlayerID, "err", err)
+			}
+		}
+	}
 }
 
 // showdownScenario is the scenario an entry of a showdown plays, as everyone
@@ -143,6 +186,16 @@ func (w Worker) hack(ctx context.Context, id string) error {
 			Kind: arenav1.ShowdownEvent_KIND_HACKED, ShowdownId: h.ShowdownID, HackId: h.ID, Scenario: int32(h.Scenario),
 			Hacker: ref(h.HackerID), Target: ref(h.TargetID),
 		})
+		if w.Notify != nil {
+			title := fmt.Sprintf("scenario %d", h.Scenario+1)
+			if sc, err := showdownScenario(h.ShowdownID, h.Scenario); err == nil {
+				title = sc.GetInfo().GetTitle()
+			}
+			m := notify.Hacked(h.TargetID, h.ID, players.Name(ps[h.HackerID].Handle, h.HackerID), title, h.Chaos, int(result.GetSummary().GetScore()))
+			if _, err := w.Notify.Notify(ctx, m); err != nil {
+				w.Log.Warn("hack alert", "hack", id, "err", err)
+			}
+		}
 	}
 	return nil
 }

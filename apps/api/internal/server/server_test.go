@@ -16,6 +16,7 @@ import (
 	"arena/apps/api/gen/arena/v1/arenav1connect"
 	"arena/apps/api/pkg/leaderboard"
 	"arena/apps/api/pkg/live"
+	"arena/apps/api/pkg/notify"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/runner"
 	"arena/apps/api/pkg/scenarios"
@@ -31,6 +32,8 @@ type env struct {
 	profile arenav1connect.ProfileServiceClient
 	clans   arenav1connect.ClanServiceClient
 	sd      arenav1connect.ShowdownServiceClient
+	notes   arenav1connect.NotificationServiceClient
+	pushes  *pushes
 	svc     *Server
 	bus     *live.Memory
 	url     string
@@ -69,6 +72,7 @@ func newEnv(t *testing.T) *env {
 	mux.Handle(arenav1connect.NewProfileServiceHandler(svc))
 	mux.Handle(arenav1connect.NewClanServiceHandler(svc))
 	mux.Handle(arenav1connect.NewShowdownServiceHandler(svc))
+	mux.Handle(arenav1connect.NewNotificationServiceHandler(svc))
 	mux.HandleFunc("GET "+LivePath, svc.LiveSocket)
 	ts := httptest.NewServer(mux)
 	e.url = ts.URL
@@ -79,6 +83,8 @@ func newEnv(t *testing.T) *env {
 	e.profile = arenav1connect.NewProfileServiceClient(ts.Client(), ts.URL)
 	e.clans = arenav1connect.NewClanServiceClient(ts.Client(), ts.URL)
 	e.sd = arenav1connect.NewShowdownServiceClient(ts.Client(), ts.URL)
+	e.notes = arenav1connect.NewNotificationServiceClient(ts.Client(), ts.URL)
+	e.pushes = &pushes{}
 	return e
 }
 
@@ -149,7 +155,10 @@ func (e *env) drain(t *testing.T) {
 }
 
 func (e *env) worker() runner.Worker {
-	return runner.Worker{Store: e.store, Boards: e.boards, Live: e.bus, Log: e.log}
+	n := &notify.Notifier{Store: e.store, Log: e.log, Now: e.now, Senders: map[arenav1.DeviceKind]notify.Sender{
+		arenav1.DeviceKind_DEVICE_KIND_EXPO: e.pushes, arenav1.DeviceKind_DEVICE_KIND_WEB_PUSH: e.pushes,
+	}}
+	return runner.Worker{Store: e.store, Boards: e.boards, Live: e.bus, Notify: n, Log: e.log}
 }
 
 func (e *env) get(t *testing.T, id string) *arenav1.Submission {
