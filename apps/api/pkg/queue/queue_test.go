@@ -36,9 +36,10 @@ func contract(t *testing.T, q Queue) {
 
 	// Unique ids so leftovers from earlier runs on a shared queue are ignored.
 	prefix := fmt.Sprintf("run-%d", time.Now().UnixNano())
-	want := map[string]bool{prefix + "-a": false, prefix + "-b": false}
-	for id := range want {
-		if err := q.Send(ctx, Job{SubmissionID: id}); err != nil {
+	// Every kind of job comes back as it was sent.
+	want := map[Job]bool{{SubmissionID: prefix + "-sub"}: false, {EntryID: prefix + "-ent"}: false, {HackID: prefix + "-hck"}: false}
+	for j := range want {
+		if err := q.Send(ctx, j); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -48,8 +49,8 @@ func contract(t *testing.T, q Queue) {
 			t.Fatalf("receive (found %d of %d): %v", found, len(want), err)
 		}
 		for _, m := range msgs {
-			if seen, ours := want[m.Job.SubmissionID]; ours && !seen {
-				want[m.Job.SubmissionID] = true
+			if seen, ours := want[m.Job]; ours && !seen {
+				want[m.Job] = true
 				found++
 			}
 			if err := q.Ack(ctx, m); err != nil {

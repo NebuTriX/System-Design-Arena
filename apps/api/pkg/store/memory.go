@@ -27,6 +27,8 @@ type Memory struct {
 	clans       map[string]Clan    // Members is filled in on the way out
 	members     map[string]ClanMember
 	memberOf    map[string]string // player to clan
+	entries     map[string]Entry
+	hacks       map[string]Hack
 }
 
 type pair struct{ a, b string }
@@ -51,6 +53,7 @@ func NewMemory() *Memory {
 		ghosts: map[string]Ghost{}, ratings: map[ratingKey]ratingRow{}, daily: map[dailyKey]DailyPlay{},
 		players: map[string]Player{}, requests: map[pair]time.Time{}, friends: map[pair]time.Time{},
 		clans: map[string]Clan{}, members: map[string]ClanMember{}, memberOf: map[string]string{},
+		entries: map[string]Entry{}, hacks: map[string]Hack{},
 	}
 }
 

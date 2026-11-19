@@ -1,4 +1,4 @@
-import { Format, clanKey, clanTag, formatLabel, streakText } from '@arena/core';
+import { Format, ShowdownPhase, clanKey, clanTag, countdownText, formatLabel, nextChange, phaseAt, phaseLabel, streakText } from '@arena/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -7,6 +7,7 @@ import { RankBadge } from '@/components/opponent';
 import { Button, Num } from '@/components/ui';
 import { daily, matches, profiles } from '@/lib/api';
 import { builderRoute } from '@/lib/routes';
+import { useShowdown, useShowdownClock } from '@/lib/showdown';
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -15,6 +16,11 @@ export function HomePage() {
   const ratings = useQuery({ queryKey: ['ratings'], queryFn: async () => (await matches.getRatings({})).ratings });
   const streak = useQuery({ queryKey: ['streak'], queryFn: () => daily.getStreak({}) });
   const me = useQuery({ queryKey: ['me'], queryFn: async () => (await profiles.getMe({})).me });
+  const sd = useShowdown().data?.showdown;
+  const now = useShowdownClock(sd);
+  const sdPhase = sd ? phaseAt(sd, now) : undefined;
+  const sdNext = sd ? nextChange(sd, now) : undefined;
+  const sdLive = sdPhase === ShowdownPhase.BUILD || sdPhase === ShowdownPhase.HACK;
 
   async function play(format: Format) {
     setBusy(format);
@@ -86,6 +92,28 @@ export function HomePage() {
           </Button>
         </Link>
       </section>
+      {sd && (
+        <section className={`flex flex-col gap-3 rounded-2xl border bg-surface p-5 ${sdLive ? 'border-warn' : 'border-border'}`}>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-lg font-semibold">Weekly Showdown</h2>
+            {sdPhase !== undefined && <span className={`text-sm font-medium ${sdLive ? 'text-warn' : 'text-text-muted'}`}>{sdLive ? '⚡ ' : ''}{phaseLabel[sdPhase]}</span>}
+          </div>
+          <p className="text-sm text-text-muted">
+            <span className="font-medium text-text">#{sd.number} {sd.title}.</span> Three scenarios, 45 minutes to build, 15 to hack each other. Sundays at 8 pm, India time.
+            {sdNext && (
+              <>
+                {' '}
+                {sdNext.label} <Num className="text-text">{countdownText(sdNext.at - now)}</Num>.
+              </>
+            )}
+          </p>
+          <Link to="/showdown">
+            <Button variant={sdLive ? 'primary' : 'secondary'} className="h-11 w-full">
+              {sdLive ? 'Join the showdown' : sdPhase === ShowdownPhase.FINISHED ? 'See the final standings' : 'See what it is'}
+            </Button>
+          </Link>
+        </section>
+      )}
       {FORMATS.map((f) => {
         const rating = ratings.data?.find((r) => r.format === f.format);
         const label = formatLabel[f.format] ?? 'Match';

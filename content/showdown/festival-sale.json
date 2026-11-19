@@ -1,0 +1,40 @@
+{
+  "id": "festival-sale",
+  "number": 1,
+  "title": "Festival Sale Night",
+  "brief": "The big festival sale opens at eight. Three systems have to survive it: the catalogue everyone browses, the checkout that takes the money, and the order pipeline that has to record every purchase. Build all three, then try to break everyone else's.",
+  "seed": 2026112201,
+  "scenarios": [
+    {
+      "id": "sale-catalogue",
+      "title": "Sale catalogue",
+      "brief": "Millions open the sale page at once and scroll the same deals. Almost every request is a read of the same few products, in waves as each new deal goes live.",
+      "tier": "easy",
+      "traffic": { "shape": "wave", "ticks": 120, "base_rps": 400, "peak_rps": 1800, "jitter_pct": 8, "write_pct": 5 },
+      "budget": 28,
+      "chaos": { "pool": ["cache_flush", "hot_key", "traffic_spike", "node_crash"], "count": 2 },
+      "notes": "Read-heavy warm-up. A CDN and a cache in front of a small database carry it; the chaos pool punishes leaning on one cache with no spare app capacity."
+    },
+    {
+      "id": "sale-checkout",
+      "title": "Sale checkout",
+      "brief": "Carts turn into payments. Traffic climbs all evening and a good share of it writes: payments, stock holds, receipts. A lost write here is a lost sale.",
+      "tier": "medium",
+      "traffic": { "shape": "ramp", "ticks": 120, "base_rps": 400, "peak_rps": 1600, "jitter_pct": 8, "write_pct": 40 },
+      "budget": 30,
+      "chaos": { "pool": ["traffic_spike", "node_crash", "db_primary_failure", "slow_dependency"], "count": 2 },
+      "notes": "Mixed load. Caching helps less because 40% are writes; database replicas with failover and a load-balanced app tier are the backbone, and the pool leans on database failures."
+    },
+    {
+      "id": "sale-orders",
+      "title": "Order pipeline",
+      "brief": "When a flash deal drops, everyone who bought writes an order at once. The bursts are short and fierce, and most of what arrives is a write.",
+      "tier": "hard",
+      "traffic": { "shape": "burst", "ticks": 120, "base_rps": 300, "peak_rps": 1500, "jitter_pct": 8, "write_pct": 65 },
+      "budget": 30,
+      "chaos": { "pool": ["traffic_spike", "slow_dependency", "db_primary_failure", "node_crash"], "count": 2 },
+      "notes": "Write bursts. A queue absorbing the write share beside a database for reads should win here (queues pay off from about 60% writes); designs that only scale the database run out of budget."
+    }
+  ],
+  "notes": "Easy, medium, hard in order: read-heavy, mixed, write-heavy, so the best design changes each time and no single template wins all three."
+}

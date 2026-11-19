@@ -55,7 +55,11 @@ func TestBalanceGate(t *testing.T) {
 		t.Skip("the balance gate plays thousands of designs; run without -short")
 	}
 	cat := mustCatalog(t)
-	for _, s := range cat.All() {
+	all := cat.All()
+	for _, sd := range cat.Showdowns() {
+		all = append(all, sd.Scenarios...)
+	}
+	for _, s := range all {
 		t.Run(s.ID, func(t *testing.T) {
 			t.Parallel()
 			fam := family(s.Format, s.Budget)

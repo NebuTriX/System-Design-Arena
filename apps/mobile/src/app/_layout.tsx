@@ -52,6 +52,8 @@ export default function RootLayout() {
         <Stack.Screen name="friends" options={{ title: 'Friends' }} />
         <Stack.Screen name="clans" options={{ title: 'Clans' }} />
         <Stack.Screen name="clan/[tag]" options={{ title: 'Clan' }} />
+        <Stack.Screen name="showdown" options={{ title: 'Weekly Showdown' }} />
+        <Stack.Screen name="showdown/u/[player]" options={{ title: 'Rival' }} />
       </Stack>
     </>
   );

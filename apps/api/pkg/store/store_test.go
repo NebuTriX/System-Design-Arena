@@ -585,6 +585,106 @@ func contract(t *testing.T, newStore func(*testing.T) Store) {
 			t.Fatalf("a new player has days: %+v", other)
 		}
 	})
+
+	t.Run("showdown entries count the newest scored one and hacks land once", func(t *testing.T) {
+		s := newStore(t)
+		// Each run has its own showdown, so earlier runs' rows never count.
+		sd, ana, bo, cy := uniq(t, "sd"), uniq(t, "ana"), uniq(t, "bo"), uniq(t, "cy")
+		at := time.Unix(1_800_000_000, 0)
+		held := &arenav1.SimResult{Seed: 1, Summary: &arenav1.Summary{Score: 900}}
+		fell := &arenav1.SimResult{Seed: 1, Summary: &arenav1.Summary{Score: 300}, Failure: &arenav1.FailureMoment{Tick: 40, NodeId: "db"}}
+		enter := func(id, player string, scenario int, minute int, r *arenav1.SimResult) Entry {
+			t.Helper()
+			e := Entry{
+				ID: uniq(t, id), ShowdownID: sd, Scenario: scenario, PlayerID: player, Design: &arenav1.Design{},
+				Status: arenav1.SubmissionStatus_SUBMISSION_STATUS_QUEUED, CreatedAt: at.Add(time.Duration(minute) * time.Minute),
+			}
+			if err := s.CreateEntry(ctx, e); err != nil {
+				t.Fatal(err)
+			}
+			if r == nil {
+				return e
+			}
+			if err := s.StartEntry(ctx, e.ID); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.StartEntry(ctx, e.ID); !errors.Is(err, ErrConflict) {
+				t.Fatalf("second start: %v", err)
+			}
+			if err := s.CompleteEntry(ctx, e.ID, r); err != nil {
+				t.Fatal(err)
+			}
+			return e
+		}
+		enter("a0", ana, 0, 1, held)
+		a0b := enter("a0b", ana, 0, 2, fell)
+		enter("a0c", ana, 0, 3, nil) // still queued: the scored one before it counts
+		a1 := enter("a1", ana, 1, 4, held)
+		b0 := enter("b0", bo, 0, 5, held)
+
+		mine, err := s.PlayerEntries(ctx, sd, ana)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(mine) != 2 || mine[0].ID != a0b.ID || mine[1].ID != a1.ID || mine[0].Held || !mine[1].Held || mine[1].Score != 900 {
+			t.Fatalf("ana's entries %+v", mine)
+		}
+		if mine[1].Result.GetSummary().GetScore() != 900 || mine[1].Design == nil {
+			t.Fatalf("entry lost its result or design: %+v", mine[1])
+		}
+		counted, err := s.CountedScores(ctx, sd)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(counted) != 3 {
+			t.Fatalf("%d counted scores, want 3: %+v", len(counted), counted)
+		}
+		got, err := s.GetEntry(ctx, b0.ID)
+		if err != nil || got.Score != 900 || !got.Held || got.Status != arenav1.SubmissionStatus_SUBMISSION_STATUS_SCORED {
+			t.Fatalf("entry %+v, err %v", got, err)
+		}
+
+		hack := func(id, hacker string, minute int) Hack {
+			t.Helper()
+			h := Hack{
+				ID: uniq(t, id), ShowdownID: sd, EntryID: b0.ID, Scenario: 0, HackerID: hacker, TargetID: bo,
+				Chaos: arenav1.ChaosKind_CHAOS_KIND_HOT_KEY, Outcome: arenav1.HackOutcome_HACK_OUTCOME_PENDING,
+				CreatedAt: at.Add(time.Duration(minute) * time.Minute),
+			}
+			if err := s.CreateHack(ctx, h); err != nil {
+				t.Fatal(err)
+			}
+			return h
+		}
+		first, second := hack("h1", ana, 30), hack("h2", cy, 31)
+		if err := s.CreateHack(ctx, Hack{ID: uniq(t, "h3"), ShowdownID: sd, EntryID: b0.ID, HackerID: ana, TargetID: bo, CreatedAt: at}); !errors.Is(err, ErrConflict) {
+			t.Fatalf("second hack by the same player: %v", err)
+		}
+		landed, err := s.FinishHack(ctx, first.ID, fell, arenav1.HackOutcome_HACK_OUTCOME_LANDED)
+		if err != nil || landed.Outcome != arenav1.HackOutcome_HACK_OUTCOME_LANDED {
+			t.Fatalf("first hack: %+v, %v", landed, err)
+		}
+		beaten, err := s.FinishHack(ctx, second.ID, fell, arenav1.HackOutcome_HACK_OUTCOME_LANDED)
+		if err != nil || beaten.Outcome != arenav1.HackOutcome_HACK_OUTCOME_BEATEN {
+			t.Fatalf("second landing hack: %+v, %v", beaten, err)
+		}
+		if _, err := s.FinishHack(ctx, first.ID, fell, arenav1.HackOutcome_HACK_OUTCOME_MISSED); !errors.Is(err, ErrConflict) {
+			t.Fatalf("finishing twice: %v", err)
+		}
+		got, _ = s.GetEntry(ctx, b0.ID)
+		if got.HackedBy != first.ID || got.HackedScore != 300 {
+			t.Fatalf("hacked entry %+v", got)
+		}
+		stored, err := s.GetHack(ctx, first.ID)
+		if err != nil || stored.Result.GetFailure().GetNodeId() != "db" || stored.Chaos != arenav1.ChaosKind_CHAOS_KIND_HOT_KEY {
+			t.Fatalf("stored hack %+v, %v", stored, err)
+		}
+		byAna, _ := s.Hacks(ctx, sd, HackFilter{HackerID: ana})
+		onBo, _ := s.Hacks(ctx, sd, HackFilter{TargetID: bo})
+		if len(byAna) != 1 || len(onBo) != 2 || onBo[0].ID != second.ID {
+			t.Fatalf("hacks by ana %d, on bo %d (newest first)", len(byAna), len(onBo))
+		}
+	})
 }
 
 func hasClan(cs []Clan, id string) bool {

@@ -1,8 +1,9 @@
 import { ConnectError, createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
-import { ClanService, DailyService, MatchService, PreviewService, ProfileService } from '@arena/core';
+import { ClanService, DailyService, MatchService, PreviewService, ProfileService, ShowdownService } from '@arena/core';
 
-const baseUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
+/** The API's base URL; the live showdown socket is opened on it too. */
+export const baseUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 
 // Stand-in identity until Cognito: one random id per browser, kept so the
 // rating survives a reload, sent as X-Player-Id.
@@ -32,6 +33,10 @@ export const previews = createClient(PreviewService, transport);
 export const daily = createClient(DailyService, transport);
 export const profiles = createClient(ProfileService, transport);
 export const clans = createClient(ClanService, transport);
+export const showdowns = createClient(ShowdownService, transport);
+
+/** This browser's stand-in player ID. */
+export const myPlayerId = player;
 
 /** The message of a failed call, without Connect's code prefix. */
 export function errorText(e: unknown): string {

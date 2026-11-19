@@ -14,6 +14,7 @@ import (
 	"syscall"
 
 	"arena/apps/api/pkg/leaderboard"
+	"arena/apps/api/pkg/live"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/runner"
 	"arena/apps/api/pkg/store"
@@ -51,9 +52,15 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	defer boards.Close()
+	// Showdown scores and hacks are announced to the API's live sockets.
+	bus, err := live.NewValkey(valkeyURL, log)
+	if err != nil {
+		return err
+	}
+	defer bus.Close()
 
 	log.Info("worker started")
-	if err := runner.Loop(ctx, q, st, boards, log); !errors.Is(err, context.Canceled) {
+	if err := runner.Loop(ctx, q, runner.Worker{Store: st, Boards: boards, Live: bus, Log: log}); !errors.Is(err, context.Canceled) {
 		return err
 	}
 	return nil

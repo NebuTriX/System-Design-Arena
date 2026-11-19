@@ -1,6 +1,7 @@
 // Package content loads the authored game content in this folder: one JSON
 // file per scenario under blitz/ and quick-build/, seed ghosts under ghosts/
-// and one file per Daily Outage under daily-outage/. Files are embedded, so a
+// one file per Daily Outage under daily-outage/ and one per Weekly Showdown set
+// under showdown/. Files are embedded, so a
 // build always carries the content it was tested with.
 //
 // A scenario fixes the traffic, write share, budget and the pool of chaos a
@@ -20,7 +21,7 @@ import (
 	"arena/engine/sim"
 )
 
-//go:embed blitz/*.json quick-build/*.json ghosts/*.json daily-outage/*.json
+//go:embed blitz/*.json quick-build/*.json ghosts/*.json daily-outage/*.json showdown/*.json
 var files embed.FS
 
 // Format is a ranked format, named after its folder.
@@ -102,8 +103,9 @@ type Catalog struct {
 	all      []Scenario
 	byFormat map[Format][]int
 	byID     map[string]int
-	ghosts   []Ghost
-	puzzles  []Puzzle
+	ghosts    []Ghost
+	puzzles   []Puzzle
+	showdowns []Showdown
 }
 
 var (
@@ -129,6 +131,9 @@ func Load() (*Catalog, error) {
 		return nil, err
 	}
 	if err := c.loadPuzzles(); err != nil {
+		return nil, err
+	}
+	if err := c.loadShowdowns(); err != nil {
 		return nil, err
 	}
 	return c, nil

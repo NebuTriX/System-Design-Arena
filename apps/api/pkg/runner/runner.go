@@ -147,9 +147,10 @@ func outcomeOf(score float64) arenav1.Outcome {
 	return arenav1.Outcome_OUTCOME_DRAW
 }
 
-// Loop receives jobs until ctx is done, processing each and acknowledging the
-// ones that finished. It returns ctx's error.
-func Loop(ctx context.Context, q queue.Queue, st store.Store, boards leaderboard.Boards, log *slog.Logger) error {
+// Loop receives jobs until ctx is done, handing each to w and acknowledging
+// the ones that finished. It returns ctx's error.
+func Loop(ctx context.Context, q queue.Queue, w Worker) error {
+	log := w.Log
 	for {
 		msgs, err := q.Receive(ctx)
 		if err != nil {
@@ -165,12 +166,12 @@ func Loop(ctx context.Context, q queue.Queue, st store.Store, boards leaderboard
 			continue
 		}
 		for _, m := range msgs {
-			if err := Process(ctx, st, boards, log, m.Job.SubmissionID); err != nil {
-				log.Error("job failed, leaving for redelivery", "submission", m.Job.SubmissionID, "err", err)
+			if err := w.Handle(ctx, m.Job); err != nil {
+				log.Error("job failed, leaving for redelivery", "job", m.Job.ID(), "err", err)
 				continue
 			}
 			if err := q.Ack(ctx, m); err != nil {
-				log.Error("ack failed", "submission", m.Job.SubmissionID, "err", err)
+				log.Error("ack failed", "job", m.Job.ID(), "err", err)
 			}
 		}
 	}

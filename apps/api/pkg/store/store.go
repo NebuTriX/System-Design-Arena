@@ -59,6 +59,8 @@ type Completion struct {
 
 // Store is the persistence the API and the worker share.
 type Store interface {
+	ShowdownStore
+
 	CreateMatch(ctx context.Context, m *arenav1.Match) error
 	GetMatch(ctx context.Context, id string) (*arenav1.Match, error)
 
