@@ -8,6 +8,7 @@
 //	VALKEY_URL       Valkey for leaderboards and live showdown events, e.g. redis://localhost:6379/0; unset keeps them in memory
 //	CORS_ORIGIN      browser origins allowed to call the API, comma-separated (web dev only); unset disables CORS
 //	AWS_ENDPOINT_URL override for LocalStack, e.g. http://localhost:4566
+//	PUSH_SEND, VAPID_*, EXPO_ACCESS_TOKEN  push notifications, see pkg/notify.FromEnv
 //	SHOWDOWN_DEV_START  dev only: run the current Weekly Showdown from this time ("now" or RFC 3339) instead of Sunday 20:00 IST
 //	SHOWDOWN_DEV_BUILD  dev only: its build phase, default 45m
 //	SHOWDOWN_DEV_HACK   dev only: its hacking phase, default 15m
@@ -34,10 +35,12 @@ import (
 	"arena/apps/api/internal/server"
 	"arena/apps/api/pkg/leaderboard"
 	"arena/apps/api/pkg/live"
+	"arena/apps/api/pkg/notify"
 	"arena/apps/api/pkg/queue"
 	"arena/apps/api/pkg/runner"
 	"arena/apps/api/pkg/scenarios"
 	"arena/apps/api/pkg/store"
+	"arena/content"
 )
 
 func main() {
@@ -101,6 +104,11 @@ func run(log *slog.Logger) error {
 		bus = v
 	}
 
+	notifier, webPushKey, err := notify.FromEnv(st, log)
+	if err != nil {
+		return err
+	}
+
 	var q queue.Queue = queue.NewMemory()
 	if url := os.Getenv("SQS_QUEUE_URL"); url != "" {
 		sq, err := queue.NewSQS(ctx, url, os.Getenv("AWS_ENDPOINT_URL"))
@@ -112,7 +120,7 @@ func run(log *slog.Logger) error {
 	if os.Getenv("SQS_QUEUE_URL") == "" {
 		// An in-memory queue can only be drained inside this process.
 		log.Warn("no SQS_QUEUE_URL: using an in-memory queue with an in-process worker (dev only)")
-		go func() { _ = runner.Loop(ctx, q, runner.Worker{Store: st, Boards: boards, Live: bus, Log: log}) }()
+		go func() { _ = runner.Loop(ctx, q, runner.Worker{Store: st, Boards: boards, Live: bus, Notify: notifier, Log: log}) }()
 	}
 
 	svc := server.New(st, q, boards, log)
@@ -126,6 +134,19 @@ func run(log *slog.Logger) error {
 		log.Warn("Weekly Showdown schedule overridden (dev only)", "starts", schedule.Starts, "build", schedule.Build, "hack", schedule.Hack)
 		svc.Schedule = schedule
 	}
+	svc.WebPushKey = webPushKey
+	// Streak and showdown reminders. Every instance runs this; the store sends each once.
+	go notify.Scheduler{
+		N:    notifier,
+		Week: svc.WeekAt,
+		Set: func(w content.Week) string {
+			set, _, err := scenarios.Showdown(w)
+			if err != nil {
+				return ""
+			}
+			return set.Title
+		},
+	}.Loop(ctx)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	opts := connect.WithHandlerOptions(connect.WithReadMaxBytes(server.MaxRequestBytes))
@@ -135,6 +156,7 @@ func run(log *slog.Logger) error {
 	mux.Handle(arenav1connect.NewProfileServiceHandler(svc, opts))
 	mux.Handle(arenav1connect.NewClanServiceHandler(svc, opts))
 	mux.Handle(arenav1connect.NewShowdownServiceHandler(svc, opts))
+	mux.Handle(arenav1connect.NewNotificationServiceHandler(svc, opts))
 	mux.HandleFunc("GET "+server.LivePath, svc.LiveSocket)
 
 	addr := os.Getenv("ADDR")

@@ -1,0 +1,84 @@
+syntax = "proto3";
+
+package arena.v1;
+
+// Push notifications: web push in browsers, Expo push on phones. A player
+// registers each device, and chooses which kinds they want.
+
+enum NotificationKind {
+  NOTIFICATION_KIND_UNSPECIFIED = 0;
+  // Evening reminder when a Daily Outage streak would break tonight.
+  NOTIFICATION_KIND_STREAK_AT_RISK = 1;
+  // Shortly before the Weekly Showdown starts.
+  NOTIFICATION_KIND_SHOWDOWN_STARTING = 2;
+  // A hack landed on one of your showdown designs.
+  NOTIFICATION_KIND_HACKED = 3;
+  // A friend's rating passed yours in a format.
+  NOTIFICATION_KIND_RIVAL_PASSED = 4;
+}
+
+enum DeviceKind {
+  DEVICE_KIND_UNSPECIFIED = 0;
+  // A browser's Push API subscription.
+  DEVICE_KIND_WEB_PUSH = 1;
+  // An Expo push token from the mobile app.
+  DEVICE_KIND_EXPO = 2;
+}
+
+// A browser's PushSubscription, as PushSubscription.toJSON() gives it.
+message WebPushSubscription {
+  string endpoint = 1;
+  string p256dh = 2;
+  string auth = 3;
+}
+
+message RegisterDeviceRequest {
+  DeviceKind kind = 1;
+  // Set for DEVICE_KIND_EXPO.
+  string expo_token = 2;
+  // Set for DEVICE_KIND_WEB_PUSH.
+  WebPushSubscription web = 3;
+}
+
+message RegisterDeviceResponse {}
+
+message UnregisterDeviceRequest {
+  // The Expo token or the web push endpoint.
+  string address = 1;
+}
+
+message UnregisterDeviceResponse {}
+
+// One kind a player can switch on or off.
+message NotificationSetting {
+  NotificationKind kind = 1;
+  bool enabled = 2;
+}
+
+message GetNotificationSettingsRequest {}
+
+message GetNotificationSettingsResponse {
+  // Every kind, in a fixed order; all on until the player turns one off.
+  repeated NotificationSetting settings = 1;
+  // Devices the caller has registered.
+  int32 devices = 2;
+  // The VAPID public key browsers subscribe with; empty when the server cannot
+  // send web push.
+  string web_push_key = 3;
+}
+
+message UpdateNotificationSettingRequest {
+  NotificationKind kind = 1;
+  bool enabled = 2;
+}
+
+message UpdateNotificationSettingResponse {
+  repeated NotificationSetting settings = 1;
+}
+
+service NotificationService {
+  rpc RegisterDevice(RegisterDeviceRequest) returns (RegisterDeviceResponse);
+  rpc UnregisterDevice(UnregisterDeviceRequest) returns (UnregisterDeviceResponse);
+  rpc GetNotificationSettings(GetNotificationSettingsRequest) returns (GetNotificationSettingsResponse);
+  rpc UpdateNotificationSetting(UpdateNotificationSettingRequest) returns (UpdateNotificationSettingResponse);
+}

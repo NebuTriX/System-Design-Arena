@@ -586,6 +586,74 @@ func contract(t *testing.T, newStore func(*testing.T) Store) {
 		}
 	})
 
+	t.Run("devices, notification settings and sending once", func(t *testing.T) {
+		s := newStore(t)
+		ana, bo := uniq(t, "ana"), uniq(t, "bo")
+		addr := "ExponentPushToken[" + uniq(t, "tok") + "]"
+		web := Device{Address: "https://push.example/" + uniq(t, "ep"), PlayerID: ana, Kind: arenav1.DeviceKind_DEVICE_KIND_WEB_PUSH, P256dh: "k", Auth: "a"}
+		for _, d := range []Device{{Address: addr, PlayerID: ana, Kind: arenav1.DeviceKind_DEVICE_KIND_EXPO}, web} {
+			if err := s.SaveDevice(ctx, d); err != nil {
+				t.Fatal(err)
+			}
+		}
+		got, err := s.Devices(ctx, ana)
+		if err != nil || len(got) != 2 || got[1] != web {
+			t.Fatalf("ana's devices %+v, %v", got, err)
+		}
+		// The same phone signing in as someone else moves to them.
+		if err := s.SaveDevice(ctx, Device{Address: addr, PlayerID: bo, Kind: arenav1.DeviceKind_DEVICE_KIND_EXPO}); err != nil {
+			t.Fatal(err)
+		}
+		if mine, _ := s.Devices(ctx, ana); len(mine) != 1 {
+			t.Fatalf("ana kept %d devices", len(mine))
+		}
+		_ = s.DeleteDevice(ctx, ana, addr) // not ana's any more: no effect
+		if theirs, _ := s.Devices(ctx, bo); len(theirs) != 1 {
+			t.Fatalf("bo has %d devices", len(theirs))
+		}
+		all, _ := s.PlayersWithDevices(ctx)
+		if !contains(all, ana) || !contains(all, bo) {
+			t.Fatalf("players with devices %v", all)
+		}
+
+		off, _ := s.NotificationsOff(ctx, ana)
+		if len(off) != 0 {
+			t.Fatalf("new player has kinds off: %v", off)
+		}
+		hacked := arenav1.NotificationKind_NOTIFICATION_KIND_HACKED
+		_ = s.SetNotification(ctx, ana, hacked, false)
+		if off, _ = s.NotificationsOff(ctx, ana); !off[hacked] || len(off) != 1 {
+			t.Fatalf("after switching off: %v", off)
+		}
+		_ = s.SetNotification(ctx, ana, hacked, true)
+		if off, _ = s.NotificationsOff(ctx, ana); len(off) != 0 {
+			t.Fatalf("after switching back on: %v", off)
+		}
+
+		at := time.Unix(1_800_000_000, 0)
+		first, err := s.ClaimNotification(ctx, ana, hacked, "hck_1", at)
+		again, _ := s.ClaimNotification(ctx, ana, hacked, "hck_1", at)
+		other, _ := s.ClaimNotification(ctx, ana, hacked, "hck_2", at)
+		if err != nil || !first || again || !other {
+			t.Fatalf("claims first %v again %v other %v (%v)", first, again, other, err)
+		}
+
+		// ana answered yesterday and not today; bo never played.
+		if _, err := s.OpenDaily(ctx, ana, "2026-11-18", at); err != nil {
+			t.Fatal(err)
+		}
+		_ = s.Diagnose(ctx, ana, "2026-11-18", &arenav1.Diagnosis{})
+		_, _ = s.OpenDaily(ctx, ana, "2026-11-19", at) // opened, not answered
+		risk, err := s.StreaksAtRisk(ctx, "2026-11-18", "2026-11-19")
+		if err != nil || !contains(risk, ana) || contains(risk, bo) {
+			t.Fatalf("streaks at risk %v, %v", risk, err)
+		}
+		_ = s.Diagnose(ctx, ana, "2026-11-19", &arenav1.Diagnosis{})
+		if risk, _ = s.StreaksAtRisk(ctx, "2026-11-18", "2026-11-19"); contains(risk, ana) {
+			t.Fatal("still at risk after answering today")
+		}
+	})
+
 	t.Run("showdown entries count the newest scored one and hacks land once", func(t *testing.T) {
 		s := newStore(t)
 		// Each run has its own showdown, so earlier runs' rows never count.
@@ -685,6 +753,15 @@ func contract(t *testing.T, newStore func(*testing.T) Store) {
 			t.Fatalf("hacks by ana %d, on bo %d (newest first)", len(byAna), len(onBo))
 		}
 	})
+}
+
+func contains(xs []string, x string) bool {
+	for _, v := range xs {
+		if v == x {
+			return true
+		}
+	}
+	return false
 }
 
 func hasClan(cs []Clan, id string) bool {
