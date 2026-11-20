@@ -43,26 +43,25 @@ export function SketchButton({ format, onDesign }: { format: Format; onDesign: (
   }
 
   return (
-    <span className="flex items-center gap-2">
+    <div className="flex flex-col gap-1">
       <input
         ref={input}
         type="file"
         accept="image/*"
-        capture="environment"
         className="hidden"
         aria-hidden
         tabIndex={-1}
         onChange={(e) => e.target.files?.[0] && void read(e.target.files[0])}
       />
-      <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
-        {busy ? '✦ Gemini is reading…' : '✦ Sketch to design'}
+      <Button variant="secondary" className="w-full border-accent" disabled={busy} onClick={() => input.current?.click()}>
+        {busy ? '✦ Reading your sketch…' : '✦ Sketch to design'}
       </Button>
-      {error && <span className="text-xs text-fail">✕ {error}</span>}
-    </span>
+      {error && <span className="px-1 text-xs text-fail">✕ {error}</span>}
+    </div>
   );
 }
 
-export function ShareCardPanel({ submissionId }: { submissionId: string }) {
+export function ShareCardDialog({ submissionId, onClose }: { submissionId: string; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [card, setCard] = useState<{ url: string; file: File; caption: string }>();
@@ -94,28 +93,64 @@ export function ShareCardPanel({ submissionId }: { submissionId: string }) {
     }
   }
 
+  // Opening the dialog is the request: start drawing at once.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void make();
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
-    <section aria-label="Share card" className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4">
-      <h2 className="text-sm font-semibold">✦ Share card · Nano Banana</h2>
-      {!card && (
-        <Button variant="secondary" onClick={make} disabled={busy}>
-          {busy ? 'Nano Banana is drawing…' : 'Make my share card'}
-        </Button>
-      )}
-      {card && (
-        <>
-          <img src={card.url} alt={`Share card: ${card.caption}`} className="w-full rounded-xl border border-border" />
-          <p className="text-xs text-text-muted">{card.caption}</p>
-          <div className="flex gap-2">
-            <Button onClick={share}>Share</Button>
-            <a href={card.url} download={card.file.name}>
-              <Button variant="secondary">Download</Button>
-            </a>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/80 p-4" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="share-title"
+        className="flex w-full max-w-md flex-col gap-3 rounded-2xl border border-border bg-surface p-4"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-baseline justify-between">
+          <h2 id="share-title" className="text-sm font-semibold">
+            ✦ Share card · made by Nano Banana
+          </h2>
+          <button type="button" onClick={onClose} className="text-sm text-text-muted hover:text-text" aria-label="Close">
+            ✕
+          </button>
+        </div>
+        {busy && (
+          <div className="flex aspect-square w-full items-center justify-center rounded-xl border border-border bg-surface-2 text-sm text-text-muted motion-safe:animate-pulse">
+            Nano Banana is drawing your card…
           </div>
-        </>
-      )}
-      {error && <p className="text-xs text-text-muted">{error}</p>}
-    </section>
+        )}
+        {card && (
+          <>
+            <img src={card.url} alt={`Share card: ${card.caption}`} className="w-full rounded-xl border border-border" />
+            <p className="text-xs leading-relaxed text-text-muted">{card.caption}</p>
+            <div className="flex gap-2">
+              <Button onClick={share} className="flex-1">
+                Share
+              </Button>
+              <a href={card.url} download={card.file.name} className="flex-1">
+                <Button variant="secondary" className="w-full">
+                  Download
+                </Button>
+              </a>
+            </div>
+          </>
+        )}
+        {error && <p className="text-xs text-text-muted">{error}</p>}
+        {!busy && !card && (
+          <Button variant="secondary" onClick={make}>
+            Try again
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -178,21 +213,30 @@ export function VoiceDefencePanel({ submissionId }: { submissionId: string }) {
   }
 
   return (
-    <section aria-label="Voice defence" className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4">
-      <h2 className="text-sm font-semibold">✦ Defend your design · voice</h2>
-      <p className="text-xs text-text-muted">
-        {last ? 'Answer the question aloud.' : 'Explain your design aloud, like in an interview (up to a minute). Gemini listens and asks a follow-up. Unrated.'}
+    <section aria-label="Voice defence" className="flex flex-col gap-3">
+      <p className="text-sm leading-relaxed text-text-muted">
+        {last ? 'Answer the question aloud.' : 'Explain your design aloud, like in an interview, for up to a minute. Gemini listens, gives feedback and asks a follow-up. It never scores you.'}
       </p>
+      {turns.length > 0 && (
+        <ol className="flex flex-col gap-2" aria-label="Interview so far">
+          {turns.map((t, i) => (
+            <li key={i} className="flex flex-col gap-0.5 text-sm">
+              <span className="text-xs font-semibold text-text-muted">{t.question}</span>
+              <span className="leading-relaxed">“{t.answer}”</span>
+            </li>
+          ))}
+        </ol>
+      )}
       {last && (
-        <div className="flex flex-col gap-1 rounded-xl bg-surface-2 p-3 text-sm">
-          <p className="text-text-muted">{last.feedback}</p>
-          <p className="font-semibold">Q: {last.followUp}</p>
+        <div className="flex flex-col gap-2 rounded-xl bg-surface-2 p-3 text-sm">
+          <p className="leading-relaxed text-text-muted">{last.feedback}</p>
+          <p className="font-semibold leading-relaxed">✦ {last.followUp}</p>
         </div>
       )}
       {state === 'recording' ? (
         <Button onClick={() => rec.current?.stop()}>■ Stop and send ({MAX_SECONDS - seconds}s left)</Button>
       ) : (
-        <Button variant="secondary" onClick={start} disabled={state === 'sending' || turns.length >= 6}>
+        <Button variant={last ? 'secondary' : 'primary'} onClick={start} disabled={state === 'sending' || turns.length >= 6}>
           {state === 'sending' ? 'Gemini is listening…' : last ? '● Record your answer' : '● Start explaining'}
         </Button>
       )}

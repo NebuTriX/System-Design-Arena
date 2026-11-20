@@ -18,32 +18,35 @@ export function CoachPanel({ submissionId, onWatch }: { submissionId: string; on
   const [watchError, setWatchError] = useState<string>();
   const c = q.data;
   return (
-    <section aria-label="Coach" className="flex flex-col gap-2 rounded-2xl border border-accent bg-surface p-4">
-      <div className="flex items-baseline justify-between">
-        <h2 className="text-sm font-semibold text-accent">✦ Gemini coach</h2>
-        {c && !c.byGemini && <span className="text-xs text-text-muted">from the simulator alone</span>}
-      </div>
-      {q.isPending && <p className="text-sm text-text-muted motion-safe:animate-pulse">Gemini is reading your run…</p>}
+    <section aria-label="Gemini coach" className="flex flex-col gap-3">
+      {q.isPending && <p className="text-sm text-text-muted motion-safe:animate-pulse">✦ Gemini is reading your run…</p>}
       {q.error && <p className="text-sm text-fail">✕ {errorText(q.error)}</p>}
       {c && (
         <>
-          <p className="text-sm">{c.summary}</p>
-          {c.whyFailed && <p className="text-sm text-text-muted">{c.whyFailed}</p>}
+          <div className="flex flex-col gap-1">
+            <p className="text-sm leading-relaxed">{c.summary}</p>
+            {c.whyFailed && <p className="text-sm leading-relaxed text-text-muted">{c.whyFailed}</p>}
+            {!c.byGemini && <p className="text-xs text-text-muted">Written from the simulator&apos;s results; Gemini was unavailable.</p>}
+          </div>
           {c.fixes.length === 0 && <p className="text-sm text-text-muted">No single change within your budget scores higher. Nice work.</p>}
-          <ol className="flex flex-col gap-2">
+          {c.fixes.length > 0 && <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Fixes, verified on your seed</h3>}
+          <ol className="flex flex-col divide-y divide-border rounded-xl border border-border">
             {c.fixes.map((f) => (
-              <li key={f.moveId} className="rounded-xl bg-surface-2 p-3">
-                <div className="flex items-baseline justify-between gap-2">
+              <li key={f.moveId} className="flex flex-col gap-1 p-3">
+                <div className="flex items-baseline justify-between gap-3">
                   <span className="text-sm font-semibold">{f.title}</span>
-                  <Num className="text-sm text-ok">+{f.scoreAfter - f.scoreBefore}</Num>
-                </div>
-                {f.why && <p className="text-sm text-text-muted">{f.why}</p>}
-                <div className="mt-2 flex items-center justify-between gap-2">
-                  <span className="text-xs text-text-muted">
-                    ✓ Verified by the simulator: <Num>{f.scoreBefore}</Num> → <Num className="text-text">{f.scoreAfter}</Num>, cost <Num>{f.costAfter}</Num>
+                  <span className="shrink-0 text-xs text-text-muted">
+                    <Num>{f.scoreBefore}</Num> → <Num className="text-sm font-semibold text-ok">{f.scoreAfter}</Num>
                   </span>
-                  <Button
-                    variant="secondary"
+                </div>
+                {f.why && <p className="text-sm leading-relaxed text-text-muted">{f.why}</p>}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-text-muted">
+                    ✓ Simulator-checked · cost <Num>{f.costAfter}</Num>
+                  </span>
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-accent hover:underline focus-visible:shadow-glow focus-visible:outline-none disabled:opacity-40"
                     disabled={watching !== undefined}
                     onClick={async () => {
                       setWatching(f.moveId);
@@ -56,17 +59,17 @@ export function CoachPanel({ submissionId, onWatch }: { submissionId: string; on
                         setWatching(undefined);
                       }
                     }}>
-                    {watching === f.moveId ? 'Running…' : 'Watch it'}
-                  </Button>
+                    {watching === f.moveId ? 'Running…' : '▶ Watch it run'}
+                  </button>
                 </div>
               </li>
             ))}
           </ol>
           {watchError && <p className="text-sm text-fail">✕ {watchError}</p>}
           {c.realWorld && (
-            <div className="rounded-xl border border-border p-3 text-sm">
-              <div className="text-xs font-semibold text-text-muted">In the real world · found with Google Search</div>
-              <p>{c.realWorld}</p>
+            <div className="flex flex-col gap-1 rounded-xl bg-surface-2 p-3 text-sm">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">In the real world · Google Search</h3>
+              <p className="leading-relaxed">{c.realWorld}</p>
               <ul className="mt-1 flex flex-col gap-0.5">
                 {c.sources.map((s) => (
                   <li key={s.url}>
@@ -106,34 +109,40 @@ export function RedTeamPanel({ submissionId, design, onAttack }: { submissionId:
   }
 
   return (
-    <section aria-label="Chaos Master" className="flex flex-col gap-2 rounded-2xl border border-warn bg-surface p-4">
-      <h2 className="text-sm font-semibold text-warn">⚡ Chaos Master</h2>
+    <section aria-label="Chaos Master" className="flex flex-col gap-3">
       {!out && (
         <>
-          <p className="text-sm text-text-muted">Gemini attacks your design with up to five extra chaos events and keeps the one that hurts most. Unrated.</p>
+          <p className="text-sm leading-relaxed text-text-muted">
+            Gemini attacks your design with up to five extra chaos events, run by the simulator on your seed, and keeps the one that hurts most. Unrated.
+          </p>
           <Button onClick={run} disabled={busy}>
-            {busy ? 'Gemini is attacking…' : 'Red-team my design'}
+            {busy ? '⚡ Gemini is attacking… (about a minute)' : '⚡ Red-team my design'}
           </Button>
         </>
       )}
       {error && <p className="text-sm text-fail">✕ {error}</p>}
       {out?.winner && (
         <>
-          <p className="text-sm">
-            <span className="font-semibold">{label(out.winner.kind)}</span>: <Num>{out.baselineScore}</Num> →{' '}
-            <Num className={out.winner.broke ? 'text-fail' : 'text-text'}>{out.winner.score}</Num>
-            {out.winner.broke && <span className="text-fail"> ✕ broke your {part(out.winner.failedNodeId)}</span>}
-          </p>
-          <p className="text-sm text-text-muted">{out.explanation}</p>
-          <ul className="flex flex-wrap gap-1.5" aria-label="Attacks tried">
-            {out.attempts.map((a) => (
-              <li key={a.kind} className={`rounded-full border px-2 py-0.5 text-xs ${a === out.winner || a.kind === out.winner?.kind ? 'border-warn text-warn' : 'border-border text-text-muted'}`}>
-                {label(a.kind)} <Num>{a.score}</Num>
-              </li>
-            ))}
-          </ul>
+          <div className="flex flex-col gap-1 rounded-xl border border-warn p-3">
+            <span className="text-xs font-semibold uppercase tracking-wide text-warn">⚡ Hurt most: {label(out.winner.kind)}</span>
+            <span className="text-sm">
+              Score <Num>{out.baselineScore}</Num> → <Num className={`text-lg font-semibold ${out.winner.broke ? 'text-fail' : 'text-text'}`}>{out.winner.score}</Num>
+              {out.winner.broke && <span className="text-fail"> · ✕ broke your {part(out.winner.failedNodeId)}</span>}
+            </span>
+          </div>
+          <p className="text-sm leading-relaxed text-text-muted">{out.explanation}</p>
+          <div className="flex flex-col gap-1">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Attacks tried</h3>
+            <ul className="flex flex-wrap gap-1.5">
+              {out.attempts.map((a) => (
+                <li key={a.kind} className={`rounded-full border px-2 py-0.5 text-xs ${a.kind === out.winner?.kind ? 'border-warn text-warn' : 'border-border text-text-muted'}`}>
+                  {label(a.kind)} <Num>{a.score}</Num>
+                </li>
+              ))}
+            </ul>
+          </div>
           <Button variant="secondary" onClick={() => onAttack(out)}>
-            Replay the attack
+            ▶ Replay the attack
           </Button>
         </>
       )}

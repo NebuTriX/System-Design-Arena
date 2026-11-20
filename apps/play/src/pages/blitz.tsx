@@ -41,18 +41,12 @@ export function BlitzPage({ id }: { id: string }) {
       initial={sketch?.graph ?? retry}
       deadline={match?.deadline}
       autoSubmit={!retry}
-      extras={
-        match && (
-          <>
-            <OpponentChip opponent={match.opponent} matchId={id} />
-            <SketchButton format={Format.BLITZ} onDesign={(design, notes) => setSketch((s) => ({ graph: place(fromDesign(design)), notes, n: (s?.n ?? 0) + 1 }))} />
-            {sketch?.notes && (
-              <span className="max-w-md truncate text-xs text-text-muted" title={sketch.notes}>
-                ✦ {sketch.notes}
-              </span>
-            )}
-          </>
-        )
+      extras={match && <OpponentChip opponent={match.opponent} matchId={id} />}
+      trayTop={
+        <>
+          <SketchButton format={Format.BLITZ} onDesign={(design, notes) => setSketch((s) => ({ graph: place(fromDesign(design)), notes, n: (s?.n ?? 0) + 1 }))} />
+          <p className="px-1 text-xs leading-snug text-text-muted">{sketch?.notes ? `✦ ${sketch.notes}` : 'Photo of a whiteboard or napkin? Gemini turns it into parts.'}</p>
+        </>
       }
       submitLabel="Submit for ranking"
       onSubmit={async (design, graph) => {

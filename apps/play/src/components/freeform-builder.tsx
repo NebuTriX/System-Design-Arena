@@ -89,12 +89,14 @@ export interface BuilderProps {
   autoSubmit?: boolean;
   /** More in the header after the title, such as the opponent. */
   extras?: ReactNode;
+  /** Above the parts list, such as starting from a sketch. */
+  trayTop?: ReactNode;
   submitLabel: string;
   /** Sends the design; navigates away on success, throws to show an error. */
   onSubmit: (design: Design, graph: Graph) => Promise<void>;
 }
 
-export function FreeformBuilder({ heading, scenario: sc, info, prices, seed, initial, deadline, autoSubmit, extras, submitLabel, onSubmit }: BuilderProps) {
+export function FreeformBuilder({ heading, scenario: sc, info, prices, seed, initial, deadline, autoSubmit, extras, trayTop, submitLabel, onSubmit }: BuilderProps) {
   const [graph, setGraph] = useState<Graph>(() => place(initial ?? newGraph()));
   const [sel, setSel] = useState<Selection>();
   const [anchor, setAnchor] = useState(CLIENT_ID);
@@ -225,7 +227,7 @@ export function FreeformBuilder({ heading, scenario: sc, info, prices, seed, ini
         </h1>
         {extras}
         <MatchClock left={left} />
-        <div className="flex w-48 flex-col gap-1">
+        <div className="flex w-36 flex-col gap-1">
           <div className="flex items-baseline justify-between text-xs text-text-muted">
             <span>Budget</span>
             <Num className="text-sm text-text">
@@ -236,14 +238,14 @@ export function FreeformBuilder({ heading, scenario: sc, info, prices, seed, ini
         </div>
         <div className="flex flex-wrap gap-1.5">
           {sc?.chaos.map((c) => (
-            <span key={c} className={`rounded-full border px-2.5 py-0.5 text-xs font-medium text-warn ${active.some((e) => e.kind === c) ? 'border-warn bg-surface-2' : 'border-border'}`}>
+            <span key={c} className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium text-warn ${active.some((e) => e.kind === c) ? 'border-warn bg-surface-2' : 'border-border'}`}>
               ⚡ {chaosLabel[c] ?? 'Chaos'}
             </span>
           ))}
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="ghost" onClick={() => setSel({ kind: 'system' })}>
-            ⚙ System
+          <Button variant="ghost" onClick={() => setSel({ kind: 'system' })} aria-label="System settings: resilience" title="System settings: resilience">
+            ⚙<span className="hidden 2xl:inline"> System</span>
           </Button>
           <Button variant="secondary" onClick={runPreview} disabled={!sc || !!busy || blocked}>
             {busy === 'preview' ? 'Running…' : 'Preview'}
@@ -256,6 +258,7 @@ export function FreeformBuilder({ heading, scenario: sc, info, prices, seed, ini
 
       <div className="flex min-h-0 flex-1">
         <aside aria-label="Parts" className="flex w-52 shrink-0 flex-col gap-1.5 overflow-y-auto border-r border-border bg-surface p-3">
+          {trayTop && <div className="mb-2 flex flex-col gap-1.5 border-b border-border pb-3">{trayTop}</div>}
           <h2 className="px-1 text-xs font-medium uppercase tracking-wide text-text-muted">Parts</h2>
           {TRAY.map((k) => (
             <button

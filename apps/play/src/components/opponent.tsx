@@ -38,15 +38,15 @@ function GeminiChip({ opponent, matchId }: { opponent: Opponent; matchId: string
   const status = live.data?.aiStatus ?? opponent.aiStatus;
   const state =
     status === AiStatus.READY
-      ? { text: '✓ design locked in', tone: 'text-ok' }
+      ? { text: '✓ ready', tone: 'text-ok', title: 'Gemini has locked in its design.' }
       : status === AiStatus.FALLBACK
-        ? { text: '△ practice design stands in', tone: 'text-warn' }
-        : { text: '✦ designing…', tone: 'text-accent motion-safe:animate-pulse' };
+        ? { text: '△ stand-in', tone: 'text-warn', title: 'Gemini could not finish in time, so a practice design plays for it.' }
+        : { text: '✦ designing…', tone: 'text-accent motion-safe:animate-pulse', title: 'Gemini is designing its system while you build yours.' };
   return (
-    <span className="flex items-baseline gap-1.5 rounded-full border border-accent px-2.5 py-0.5 text-xs" aria-live="polite">
+    <span className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap rounded-full border border-accent px-2.5 py-0.5 text-xs" aria-live="polite" title={state.title}>
       <span className="text-text-muted">vs</span>
       <span className="font-medium">{opponent.name}</span>
-      <RankBadge rating={opponent.rating} />
+      <Num className="text-text-muted">{opponent.rating}</Num>
       <span className={state.tone}>{state.text}</span>
     </span>
   );
