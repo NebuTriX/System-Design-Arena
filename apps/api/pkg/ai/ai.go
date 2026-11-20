@@ -61,8 +61,10 @@ func ConfigFromEnv() Config {
 		APIKey:    os.Getenv("GEMINI_API_KEY"),
 		Project:   os.Getenv("GOOGLE_CLOUD_PROJECT"),
 		Location:  envOr("GOOGLE_CLOUD_LOCATION", "global"),
-		FastModel: envOr("GEMINI_MODEL_FAST", "gemini-flash-latest"),
-		ProModel:  envOr("GEMINI_MODEL_PRO", "gemini-pro-latest"),
+		// Measured on the event key (2026-11-20): flash-lite answers in about 2 s;
+		// 3.5 flash is stronger but took 30 to 90 s under load.
+		FastModel: envOr("GEMINI_MODEL_FAST", "gemini-3.5-flash-lite"),
+		ProModel:  envOr("GEMINI_MODEL_PRO", "gemini-3.5-flash"),
 		DailyCap:  40,
 	}
 	if n, err := strconv.Atoi(os.Getenv("AI_DAILY_CAP")); err == nil && n > 0 {

@@ -27,7 +27,9 @@ const (
 
 	// How long Gemini gets to design, retry included. A submission that
 	// arrives first waits for it.
-	designTimeout = 150 * time.Second
+	designTimeout = 110 * time.Second
+	// One model call; the retry gets what is left of designTimeout.
+	attemptTimeout = 50 * time.Second
 	// The prefix of a bot's ghost ID; the rest is the match ID.
 	botPrefix = "ai_"
 )
@@ -128,12 +130,17 @@ func (b *Bots) ask(ctx context.Context, match *arenav1.Match, tier arenav1.AiTie
 	var lastErr error
 	for attempt := 0; attempt < 2; attempt++ {
 		p := prompt
-		if lastErr != nil {
-			p += "\n\nYour previous answer was rejected: " + lastErr.Error() + "\nReturn a corrected design."
+		var bad *invalidDesign
+		if errors.As(lastErr, &bad) {
+			p += "\n\nYour previous answer was rejected: " + bad.Error() + "\nReturn a corrected design."
 		}
-		resp, err := b.model.Generate(ctx, Request{
-			Pro: tier == arenav1.AiTier_AI_TIER_STAFF, System: opponentSystem, Prompt: p, Schema: designSchema, Think: true,
+		// Staff starts on the stronger model; the retry uses the fast one, so a
+		// slow or busy model still yields a Gemini design in time.
+		actx, cancel := context.WithTimeout(ctx, attemptTimeout)
+		resp, err := b.model.Generate(actx, Request{
+			Pro: tier == arenav1.AiTier_AI_TIER_STAFF && attempt == 0, System: opponentSystem, Prompt: p, Schema: designSchema, Think: true,
 		})
+		cancel()
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, "", ctx.Err()
@@ -143,7 +150,7 @@ func (b *Bots) ask(ctx context.Context, match *arenav1.Match, tier arenav1.AiTie
 		}
 		d, rationale, err := ParseDesign(resp.Text, match.GetFormat(), scenario.Budget)
 		if err != nil {
-			lastErr = err
+			lastErr = &invalidDesign{err}
 			continue
 		}
 		return d, rationale, nil
@@ -184,6 +191,13 @@ func (b *Bots) Status(id string) (status arenav1.AiStatus, notes string, ok bool
 	}
 	return bt.status, bt.notes, true
 }
+
+// invalidDesign is an answer that came back but failed the checks; the retry
+// quotes it so Gemini can correct itself.
+type invalidDesign struct{ err error }
+
+func (e *invalidDesign) Error() string { return e.err.Error() }
+func (e *invalidDesign) Unwrap() error { return e.err }
 
 // IsBot reports whether a ghost ID names a Gemini bot.
 func IsBot(id string) bool { return strings.HasPrefix(id, botPrefix) }
