@@ -37,7 +37,7 @@ export function BlitzPage({ id }: { id: string }) {
       initial={retry}
       deadline={match?.deadline}
       autoSubmit={!retry}
-      extras={match && <OpponentChip opponent={match.opponent} />}
+      extras={match && <OpponentChip opponent={match.opponent} matchId={id} />}
       submitLabel="Submit for ranking"
       onSubmit={async (design, graph) => {
         const r = await matches.submitDesign({ matchId: id, design });

@@ -159,7 +159,7 @@ export function QuickBuildPage({ id }: { id: string }) {
         <h1 className="text-base font-semibold">
           Quick Build{match?.scenarioInfo?.title && <span className="font-normal text-text-muted"> · {match.scenarioInfo.title}</span>}
         </h1>
-        {match && <OpponentChip opponent={match.opponent} />}
+        {match && <OpponentChip opponent={match.opponent} matchId={id} />}
         <MatchClock left={left} />
         <div className="flex w-48 flex-col gap-1">
           <div className="flex items-baseline justify-between text-xs text-text-muted">

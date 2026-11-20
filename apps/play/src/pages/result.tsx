@@ -26,9 +26,10 @@ import { ReactFlowProvider } from '@xyflow/react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { DesignCanvas } from '@/canvas/design-canvas';
+import { CoachPanel, RedTeamPanel } from '@/components/ai-panels';
 import { RankBadge } from '@/components/opponent';
 import { Button, Num } from '@/components/ui';
-import { matches } from '@/lib/api';
+import { matches, previews } from '@/lib/api';
 import { rankText } from '@/lib/rank';
 import { builderRoute } from '@/lib/routes';
 import { settleScore } from '@/lib/session';
@@ -120,6 +121,13 @@ function ShowdownCard({ sub, result, format }: { sub: Submission; result: SimRes
         <p className="mt-3 text-sm text-text-muted">{unratedText[sub.unrated] ?? 'Not rated.'}</p>
       )}
       {promoted && <p className={`mt-1 text-sm font-semibold ${rankText[rankOf(rc.after).token]}`}>Now {rankOf(rc.after).name}</p>}
+      {sd.opponent.aiNotes && (
+        <div className="mt-3 rounded-xl border border-accent p-3 text-sm">
+          <div className="font-semibold text-accent">✦ {sd.opponent.name}&apos;s plan</div>
+          <p className="text-text-muted">{sd.opponent.aiNotes}</p>
+          <p className="mt-1 text-xs text-text-muted">Gemini designed this; the simulator scored it, same seed as yours.</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -145,7 +153,18 @@ export function ResultPage({ id }: { id: string }) {
   const result = sub?.result;
   const design = sub?.design;
   const sd = sub?.showdown;
-  const replay = useMemo(() => (result ? buildReplay(result, design) : undefined), [result, design]);
+  // A verified fix or the Chaos Master's attack can take over your side of the replay.
+  const [override, setOverride] = useState<{ result: SimResult; design: Design; title: string; banner: string }>();
+  const shownDesign = override?.design ?? design;
+  const replay = useMemo(() => {
+    const r = override?.result ?? result;
+    return r ? buildReplay(r, override?.design ?? design) : undefined;
+  }, [override, result, design]);
+  const show = (o: typeof override) => {
+    setOverride(o);
+    setTick(0);
+    setPlaying(true);
+  };
   const ghostReplay = useMemo(() => (sd?.opponentResult ? buildReplay(sd.opponentResult, sd.opponentDesign) : undefined), [sd]);
   const drops = useMemo(() => (replay ? dropSeries(replay) : []), [replay]);
   const [tick, setTick] = useState(0);
@@ -172,7 +191,8 @@ export function ResultPage({ id }: { id: string }) {
     setStarting(true);
     try {
       const f = format ?? Format.BLITZ;
-      const r = await matches.createMatch({ format: f });
+      // A rematch keeps the same kind of opponent: the same Gemini tier, or a ghost.
+      const r = await matches.createMatch({ format: f, aiTier: match.data?.opponent?.aiTier });
       if (r.match) await navigate({ to: builderRoute(f), params: { id: r.match.id } });
     } finally {
       setStarting(false);
@@ -247,6 +267,27 @@ export function ResultPage({ id }: { id: string }) {
               ];
             })}
             <div className="rounded-xl border border-accent p-3 text-sm font-medium">Try this: {tipText(review.tip)}</div>
+            <CoachPanel
+              submissionId={sub.id}
+              onWatch={async (fix) => {
+                if (!fix.design || !match.data?.scenario) return;
+                const r = await previews.preview({ seed: match.data.seed, scenario: match.data.scenario, design: fix.design });
+                if (r.result) show({ result: r.result, design: fix.design, title: `You + fix: ${fix.title}`, banner: `✓ ${fix.title}: ${fix.scoreBefore} → ${fix.scoreAfter}, verified on your seed` });
+              }}
+            />
+            <RedTeamPanel
+              submissionId={sub.id}
+              design={design}
+              onAttack={(r) =>
+                r.result &&
+                show({
+                  result: r.result,
+                  design,
+                  title: 'You vs the Chaos Master',
+                  banner: `⚡ Chaos Master added one more ${(r.winner ? chaosLabel[r.winner.kind] : undefined) ?? 'chaos event'}: ${r.baselineScore} → ${r.winner?.score ?? 0}`,
+                })
+              }
+            />
             <Button className="w-full" onClick={nextMatch} disabled={starting || format === undefined}>
               {starting ? 'Finding an opponent…' : 'Next match'}
             </Button>
@@ -266,13 +307,21 @@ export function ResultPage({ id }: { id: string }) {
                 Offered <Num className="text-text">{frame?.offered ?? 0}</Num> requests/s to both
               </span>
             </div>
+            {override && (
+              <div className="flex items-baseline justify-between gap-2 border-y border-accent bg-surface-2 px-4 py-2 text-sm">
+                <span className="font-semibold">{override.banner}</span>
+                <button type="button" className="text-xs text-text-muted underline hover:text-text" onClick={() => show(undefined)}>
+                  Back to your run
+                </button>
+              </div>
+            )}
             {active.length > 0 && (
               <div aria-live="polite" className="px-4 text-sm font-semibold text-warn">
                 ⚡ {active.map((e) => `${chaosLabel[e.kind] ?? 'Chaos'}${e.targetId ? ` on your ${nodeName(e.targetId).toLowerCase()}` : ''}`).join(' · ')}
               </div>
             )}
             <div className="flex flex-1 flex-col divide-border lg:flex-row lg:divide-x">
-              <ReplayPane title="You" design={design} replay={replay} tick={tick} />
+              <ReplayPane title={override?.title ?? 'You'} design={shownDesign ?? design} replay={replay} tick={tick} />
               {ghostReplay && sd?.opponentDesign && <ReplayPane title={sd.opponent?.name ?? 'Opponent'} design={sd.opponentDesign} replay={ghostReplay} tick={tick} />}
             </div>
             <div className="flex flex-col gap-2 border-t border-border p-3">

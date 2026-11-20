@@ -1,4 +1,4 @@
-import { Format, ShowdownPhase, clanKey, clanTag, countdownText, formatLabel, nextChange, phaseAt, phaseLabel, streakText } from '@arena/core';
+import { AiTier, Format, ShowdownPhase, clanKey, clanTag, countdownText, formatLabel, nextChange, phaseAt, phaseLabel, streakText } from '@arena/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -22,11 +22,27 @@ export function HomePage() {
   const sdNext = sd ? nextChange(sd, now) : undefined;
   const sdLive = sdPhase === ShowdownPhase.BUILD || sdPhase === ShowdownPhase.HACK;
 
+  const [rival, setRival] = useState<AiTier>(() => {
+    try {
+      return Number(localStorage.getItem('arena.rival') ?? AiTier.STAFF) as AiTier;
+    } catch {
+      return AiTier.STAFF;
+    }
+  });
+  const pickRival = (t: AiTier) => {
+    setRival(t);
+    try {
+      localStorage.setItem('arena.rival', String(t));
+    } catch {
+      // private mode: the choice just isn't remembered
+    }
+  };
+
   async function play(format: Format) {
     setBusy(format);
     setError(undefined);
     try {
-      const r = await matches.createMatch({ format });
+      const r = await matches.createMatch({ format, aiTier: rival });
       if (!r.match) throw new Error('The server returned no match.');
       await navigate({ to: builderRoute(format), params: { id: r.match.id } });
     } catch (e) {
@@ -114,6 +130,38 @@ export function HomePage() {
           </Link>
         </section>
       )}
+      <section aria-labelledby="rival-heading" className="flex flex-col gap-3 rounded-2xl border border-accent bg-surface p-5">
+        <div className="flex flex-col gap-1">
+          <h2 id="rival-heading" className="text-lg font-semibold">
+            Your opponent
+          </h2>
+          <p className="text-sm text-text-muted">
+            Gemini designs its own system while you build yours. The same simulator scores both, so Gemini never decides who wins.
+          </p>
+        </div>
+        <div role="radiogroup" aria-labelledby="rival-heading" className="grid grid-cols-3 gap-2">
+          {RIVALS.map((r) => {
+            const on = r.tier === rival;
+            return (
+              <button
+                key={r.tier}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => pickRival(r.tier)}
+                className={`flex flex-col items-start gap-0.5 rounded-xl border p-3 text-left transition-colors duration-fast focus-visible:shadow-glow focus-visible:outline-none ${
+                  on ? 'border-accent bg-surface-2' : 'border-border hover:border-accent'
+                }`}>
+                <span className="text-sm font-semibold">
+                  {on && <span className="text-accent">✓ </span>}
+                  {r.name}
+                </span>
+                <span className="text-xs text-text-muted">{r.blurb}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
       {FORMATS.map((f) => {
         const rating = ratings.data?.find((r) => r.format === f.format);
         const label = formatLabel[f.format] ?? 'Match';
@@ -130,7 +178,11 @@ export function HomePage() {
             </div>
             <p className="text-sm text-text-muted">{f.blurb}</p>
             <Button onClick={() => play(f.format)} disabled={busy !== undefined} className="h-11">
-              {busy === f.format ? 'Finding an opponent…' : `Play ${label}`}
+              {busy === f.format
+                ? rival === AiTier.UNSPECIFIED
+                  ? 'Finding an opponent…'
+                  : 'Calling Gemini…'
+                : `Play ${label} vs ${RIVALS.find((r) => r.tier === rival)?.name ?? 'a ghost'}`}
             </Button>
             {error?.format === f.format && (
               <p aria-live="polite" className="text-sm text-fail">
@@ -143,6 +195,12 @@ export function HomePage() {
     </main>
   );
 }
+
+const RIVALS = [
+  { tier: AiTier.STAFF, name: 'Gemini Staff', blurb: 'Thinks hard about load, chaos and budget. Plays at 1700.' },
+  { tier: AiTier.JUNIOR, name: 'Gemini Junior', blurb: 'Quick and simple, may skip resilience. Plays at 1200.' },
+  { tier: AiTier.UNSPECIFIED, name: 'A ghost', blurb: 'A recorded player near your rating.' },
+];
 
 const FORMATS = [
   {
