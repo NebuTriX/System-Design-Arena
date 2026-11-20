@@ -1,0 +1,84 @@
+syntax = "proto3";
+
+package arena.v1;
+
+import "arena/v1/sim.proto";
+
+// Gemini as coach and attacker (buildathon). Gemini never scores: every fix
+// and every attack here was run by the simulator on the match's own seed, and
+// these runs are never rated.
+
+// One change to the player's design, with its effect measured by the simulator.
+message CoachFix {
+  // A content move ID, e.g. "replica:db" or "failover".
+  string move_id = 1;
+  // Short, e.g. "Add a database replica".
+  string title = 2;
+  // Gemini's explanation, in plain words.
+  string why = 3;
+  int32 score_before = 4;
+  int32 score_after = 5;
+  // Cost of the fixed design; always within the match's budget.
+  int32 cost_after = 6;
+  Design design = 7;
+}
+
+message Coaching {
+  // One or two sentences on how the run went.
+  string summary = 1;
+  // What failed first and why, in plain words. Empty when nothing failed.
+  string why_failed = 2;
+  // Up to three fixes, best first. Only fixes that raised the score.
+  repeated CoachFix fixes = 3;
+  // False when Gemini was unavailable and the text was written from the
+  // simulator's results alone.
+  bool by_gemini = 4;
+}
+
+message GetCoachingRequest {
+  string submission_id = 1;
+}
+
+message GetCoachingResponse {
+  Coaching coaching = 1;
+}
+
+service CoachService {
+  // Coaching for a scored submission. Cached per submission.
+  rpc GetCoaching(GetCoachingRequest) returns (GetCoachingResponse);
+}
+
+// One attack the Chaos Master tried: one extra chaos event on the match.
+message Attack {
+  ChaosKind kind = 1;
+  int32 score = 2;
+  int32 availability_permille = 3;
+  // The design failed under this attack.
+  bool broke = 4;
+  // Where it first failed, when it did.
+  string failed_node_id = 5;
+}
+
+message RedTeamRequest {
+  string submission_id = 1;
+}
+
+message RedTeamResponse {
+  // The player's score without any extra attack.
+  int32 baseline_score = 1;
+  // In the order Gemini tried them.
+  repeated Attack attempts = 2;
+  // The attack that hurt most.
+  Attack winner = 3;
+  // Gemini's explanation of the winning attack.
+  string explanation = 4;
+  // The run with the winning attack, for the replay.
+  SimResult result = 5;
+  bool by_gemini = 6;
+}
+
+service RedTeamService {
+  // Gemini tries up to five extra chaos events against a scored design and
+  // keeps the one that hurts most. Unrated.
+  rpc RedTeam(RedTeamRequest) returns (RedTeamResponse);
+}

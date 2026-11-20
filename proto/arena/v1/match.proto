@@ -37,6 +37,32 @@ message Opponent {
   string ghost_id = 1;
   string name = 2;
   int32 rating = 3;
+  // Set when Gemini plays this match as a bot instead of a recorded ghost.
+  AiTier ai_tier = 4;
+  // Where the bot's design stands; unspecified for a recorded ghost.
+  AiStatus ai_status = 5;
+  // The bot's own summary of its design. Filled in only once the match is
+  // scored, so it never leaks the design early.
+  string ai_notes = 6;
+}
+
+// Which Gemini bot plays the match. Both play at a fixed rating.
+enum AiTier {
+  AI_TIER_UNSPECIFIED = 0;
+  // A fast model with little thinking: a simple design that may skip resilience.
+  AI_TIER_JUNIOR = 1;
+  // A stronger model that thinks about the traffic, the chaos and the budget.
+  AI_TIER_STAFF = 2;
+}
+
+enum AiStatus {
+  AI_STATUS_UNSPECIFIED = 0;
+  // Gemini is still designing; the match can be played meanwhile.
+  AI_STATUS_DESIGNING = 1;
+  // Gemini's design passed validation and the budget.
+  AI_STATUS_READY = 2;
+  // Gemini failed twice or timed out; a seed ghost plays in its place.
+  AI_STATUS_FALLBACK = 3;
 }
 
 message Match {
@@ -132,6 +158,9 @@ message CreateMatchRequest {
   // Plays this scenario of the format instead of one picked from the seed.
   // Empty for a normal match.
   string scenario_id = 2;
+  // Plays against a Gemini bot of this tier instead of a ghost. Needs the
+  // server's AI to be on.
+  AiTier ai_tier = 3;
 }
 
 message CreateMatchResponse {
