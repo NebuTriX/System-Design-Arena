@@ -36,7 +36,7 @@ var tiers = map[content.Tier]arenav1.Tier{
 func TierToProto(t content.Tier) arenav1.Tier { return tiers[t] }
 
 // SeedGhostName is what players see for a seed ghost from content/.
-const SeedGhostName = "Practice ghost"
+const SeedGhostName = "Arena player"
 
 // SeedGhosts returns content's seed ghosts as store ghosts, for loading at
 // startup.

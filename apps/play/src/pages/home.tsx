@@ -38,7 +38,7 @@ export function HomePage() {
       // private mode: the choice just isn't remembered
     }
   };
-  const rivalName = RIVALS.find((r) => r.tier === rival)?.name ?? 'a ghost';
+  const rivalName = RIVALS.find((r) => r.tier === rival)?.name ?? 'a player';
 
   async function play(format: Format) {
     setBusy(format);
@@ -294,7 +294,7 @@ function EventCard({ tone, kicker, title, body, children }: { tone: 'accent' | '
 const RIVALS = [
   { tier: AiTier.STAFF, name: 'Gemini Staff', icon: '✦', rating: '1700', blurb: 'Thinks hard about load, chaos and budget.' },
   { tier: AiTier.JUNIOR, name: 'Gemini Junior', icon: '✧', rating: '1200', blurb: 'Quick and simple, may skip resilience.' },
-  { tier: AiTier.UNSPECIFIED, name: 'A ghost', icon: '◌', rating: 'Near you', blurb: 'A recorded player near your rating.' },
+  { tier: AiTier.UNSPECIFIED, name: 'A player', icon: '◉', rating: 'Near you', blurb: 'Another player near your rating.' },
 ];
 
 const FORMATS = [

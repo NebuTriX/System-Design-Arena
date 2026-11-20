@@ -44,7 +44,7 @@ export function MePage() {
       </Link>
       <h1 className="text-2xl font-semibold">{claimed ? 'Your profile and settings' : 'Claim your handle'}</h1>
       <p className="text-sm text-text-muted">
-        Your handle is how other players see you on leaderboards, as a ghost, and when they add you as a friend. Until sign-in arrives it is tied to this browser.
+        Your handle is how other players see you on leaderboards, when they play against you, and when they add you as a friend. Until sign-in arrives it is tied to this browser.
       </p>
       <Card>
         <label className="flex flex-col gap-1.5 text-sm font-medium">

@@ -201,7 +201,7 @@ export default function Home() {
             <Heading>Quick Build</Heading>
             <RatingLine rating={ratingOf(Format.QUICK_BUILD)} />
           </View>
-          <Muted>Three minutes against a ghost near your rating: pick the parts on a fixed path, then both designs face the same chaos.</Muted>
+          <Muted>Three minutes against a player near your rating: pick the parts on a fixed path, then both designs face the same chaos.</Muted>
           <Button
             label={busy === Format.QUICK_BUILD ? 'Finding an opponent…' : 'Play Quick Build'}
             onPress={() => play(Format.QUICK_BUILD)}

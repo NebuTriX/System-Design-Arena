@@ -206,7 +206,7 @@ func (s *Server) createBotMatch(ctx context.Context, format arenav1.Format, play
 	opp, err := s.Bots.Start(ctx, match, tier)
 	switch {
 	case errors.Is(err, ai.ErrCapped):
-		return nil, connect.NewError(connect.CodeResourceExhausted, errors.New("you have played Gemini a lot today; try a ghost match, or come back tomorrow"))
+		return nil, connect.NewError(connect.CodeResourceExhausted, errors.New("you have played Gemini a lot today; play another player instead, or come back tomorrow"))
 	case err != nil:
 		return nil, s.internal(err)
 	}
