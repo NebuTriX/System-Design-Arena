@@ -16,6 +16,50 @@ body {
   @apply bg-bg font-sans text-text antialiased;
 }
 
+/* Hub pages: a faint violet glow at the top and a dot grid, like a blueprint table. */
+.arena-backdrop {
+  background-image:
+    radial-gradient(60rem 28rem at 70% -6rem, color-mix(in srgb, theme('colors.accent') 16%, transparent), transparent 70%),
+    radial-gradient(40rem 20rem at 0% 10rem, color-mix(in srgb, theme('colors.flow') 7%, transparent), transparent 70%),
+    radial-gradient(color-mix(in srgb, var(--color-border) 70%, transparent) 1px, transparent 1px);
+  background-size: auto, auto, 24px 24px;
+  background-repeat: no-repeat, no-repeat, repeat;
+}
+
+.glass-bar {
+  background: color-mix(in srgb, var(--color-bg) 80%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+/* Traffic dashes moving along a link. */
+@keyframes arena-flow {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+.flow-line {
+  stroke-dasharray: 2 14;
+  stroke-linecap: round;
+  animation: arena-flow 900ms linear infinite;
+}
+.flow-line.slow {
+  animation-duration: 1800ms;
+}
+@keyframes arena-float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.float-card {
+  animation: arena-float 5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow-line,
+  .float-card {
+    animation: none;
+  }
+}
+
 /* React Flow draws on our own surfaces. */
 .react-flow {
   --xy-background-color: transparent;

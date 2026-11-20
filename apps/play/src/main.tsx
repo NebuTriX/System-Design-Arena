@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Outlet, RouterProvider, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
+import { Outlet, RouterProvider, createRootRoute, createRoute, createRouter, useRouterState } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import './index.css';
+import { SiteHeader } from '@/components/site-header';
 import { BlitzPage } from '@/pages/blitz';
 import { ClanPage } from '@/pages/clan';
 import { ClansPage } from '@/pages/clans';
@@ -19,7 +20,23 @@ import { ShowdownPage } from '@/pages/showdown';
 import { ShowdownBuildPage } from '@/pages/showdown-build';
 import { ShowdownPlayerPage } from '@/pages/showdown-player';
 
-const root = createRootRoute({ component: () => <Outlet /> });
+// Builders and results use the whole screen; every other page gets the top bar and backdrop.
+const FULL_SCREEN = ['/blitz/', '/quick/', '/result/', '/showdown/build/'];
+
+const root = createRootRoute({
+  component: function Root() {
+    const path = useRouterState({ select: (s) => s.location.pathname });
+    if (FULL_SCREEN.some((p) => path.includes(p))) return <Outlet />;
+    return (
+      <div className="arena-backdrop flex min-h-full flex-col">
+        <SiteHeader />
+        <div className="flex-1">
+          <Outlet />
+        </div>
+      </div>
+    );
+  },
+});
 
 const home = createRoute({ getParentRoute: () => root, path: '/', component: HomePage });
 
