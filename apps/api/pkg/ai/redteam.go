@@ -21,7 +21,7 @@ import (
 var redTeamSystem string
 
 const (
-	redTeamTimeout = 60 * time.Second
+	redTeamTimeout = 150 * time.Second
 	// MaxAttacks is how many attacks the Chaos Master may try.
 	MaxAttacks = 5
 )

@@ -23,7 +23,7 @@ import (
 var coachSystem string
 
 const (
-	coachTimeout = 40 * time.Second
+	coachTimeout = 90 * time.Second
 	// How many verified fixes Gemini chooses from, and how many it may keep.
 	coachCandidates = 8
 	coachFixes      = 3

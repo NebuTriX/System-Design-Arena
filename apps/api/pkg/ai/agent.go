@@ -53,7 +53,7 @@ func (g *gemini) Run(ctx context.Context, r AgentRequest) (Response, error) {
 	contents := []*genai.Content{genai.NewContentFromText(r.Prompt, genai.RoleUser)}
 	calls := 0
 	for turn := 0; turn < maxTurns; turn++ {
-		resp, err := g.client.Models.GenerateContent(ctx, g.model(r.Pro), contents, cfg)
+		resp, err := g.generate(ctx, g.model(r.Pro), contents, cfg)
 		if err != nil {
 			return Response{}, err
 		}

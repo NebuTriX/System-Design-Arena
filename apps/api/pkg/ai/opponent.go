@@ -27,7 +27,7 @@ const (
 
 	// How long Gemini gets to design, retry included. A submission that
 	// arrives first waits for it.
-	designTimeout = 75 * time.Second
+	designTimeout = 150 * time.Second
 	// The prefix of a bot's ghost ID; the rest is the match ID.
 	botPrefix = "ai_"
 )

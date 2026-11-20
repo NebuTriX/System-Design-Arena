@@ -120,7 +120,7 @@ func (g *gemini) Generate(ctx context.Context, r Request) (Response, error) {
 	if r.Think {
 		cfg.ThinkingConfig = &genai.ThinkingConfig{IncludeThoughts: true}
 	}
-	resp, err := g.client.Models.GenerateContent(ctx, g.model(r.Pro), genai.Text(r.Prompt), cfg)
+	resp, err := g.generate(ctx, g.model(r.Pro), genai.Text(r.Prompt), cfg)
 	if err != nil {
 		return Response{}, err
 	}
@@ -131,6 +131,36 @@ func (g *gemini) Generate(ctx context.Context, r Request) (Response, error) {
 		return Response{}, errors.New("ai: empty answer from the model")
 	}
 	return out, nil
+}
+
+// Waits before retrying a busy model: Gemini answers 503 or 429 under load
+// spikes, which usually pass within seconds.
+var retryWaits = []time.Duration{2 * time.Second, 5 * time.Second, 10 * time.Second}
+
+func (g *gemini) generate(ctx context.Context, model string, contents []*genai.Content, cfg *genai.GenerateContentConfig) (*genai.GenerateContentResponse, error) {
+	for attempt := 0; ; attempt++ {
+		resp, err := g.client.Models.GenerateContent(ctx, model, contents, cfg)
+		if err == nil || !transient(err) || attempt == len(retryWaits) {
+			return resp, err
+		}
+		select {
+		case <-time.After(retryWaits[attempt]):
+		case <-ctx.Done():
+			return nil, err
+		}
+	}
+}
+
+func transient(err error) bool {
+	var apiErr genai.APIError
+	if errors.As(err, &apiErr) {
+		return apiErr.Code == 429 || apiErr.Code == 500 || apiErr.Code == 503
+	}
+	var p *genai.APIError
+	if errors.As(err, &p) {
+		return p.Code == 429 || p.Code == 500 || p.Code == 503
+	}
+	return false
 }
 
 // splitParts separates the answer from the thought summary.
