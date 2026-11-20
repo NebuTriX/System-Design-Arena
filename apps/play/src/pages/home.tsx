@@ -102,7 +102,7 @@ export function HomePage() {
             <div className="rounded-xl border border-border bg-surface px-3 py-2.5">
               <dt className="text-xs text-text-muted">Outage streak</dt>
               <dd className="text-sm font-semibold text-warn">
-                🔥 <Num>{streak.data?.streak ?? 0}</Num> {streak.data?.streak === 1 ? 'day' : 'days'}
+                🔥 <Num>{streak.data?.streak?.current ?? 0}</Num> {streak.data?.streak?.current === 1 ? 'day' : 'days'}
               </dd>
             </div>
           </dl>
