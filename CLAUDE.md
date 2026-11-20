@@ -1,5 +1,15 @@
 # System Design Arena
 
+## Buildathon branch (read first; this section exists only on `buildathon`)
+This branch is for the Google Startup Buildathon (city round 2026-11-20/21). It starts at tag `pre-buildathon` (`main` at 5306f45); everything after that tag was built at the event. Plan: the "System Design Arena — Buildathon Plan" doc. These rules override the rest of this file on this branch:
+- **Scope** is the buildathon list only. Must: Gemini opponent (Junior/Staff, structured JSON design, seed-ghost fallback), grounded coach (fixes are `content/moves.go` moves, re-run on the same seed, only verified gains shown), Chaos Master red team (function calling, `simulate_attack(kind, target)`, at most 5 calls, unrated), Google Cloud deploy. Should, only after all musts are deployed: Nano Banana share card, sketch to design, Gemini Live voice defence. Won't: mobile changes, Showdown AI hacker, Daily Outage generator, auth, Cloud SQL.
+- **Google replaces AWS here:** Gemini (Go Gen AI SDK `google.golang.org/genai`; AI Studio key locally, Vertex AI on Cloud Run) replaces Bedrock; one Cloud Run service in `asia-south1` (in-memory API with the in-process worker, serving built `apps/play`), Cloud Build deploys on pushes to `buildathon`, secrets in Secret Manager. Do not touch `infra/` or the AWS plan.
+- **The simulator is the referee; AI never decides who wins.** AI output is validated and saved as data before the engine runs it; coach and red-team runs are unrated. The engine rules above still apply.
+- **Feature switch:** `AI_ENABLED` and `GEMINI_*` env vars; with them unset the branch must behave exactly like `main`.
+- **Code layout:** new code in new places (`apps/api/pkg/ai` with an interface, a fake for tests, timeouts, retries and a per-player daily cap; new proto files; new web components); only small hook-in edits to existing handlers. Prompts and JSON schemas live beside the code.
+- **Go stays at 1.25.4:** check that any new Google module builds on it before depending on it; ask before bumping.
+- **Git:** short feature branches merge into `buildathon`, never into `main`. Commits use the `ai` scope (`feat(ai): ...`) and are pushed often. Tag `buildathon-submit` at the final deploy.
+
 A competitive, rated, Codeforces/chess.com-style game for system design. You build an architecture and it is tested against real players and a fair, seeded simulator.
 Loop: queue → short match → simulator showdown → rating change → why you won or lost → rematch.
 Formats: ranked Blitz (10-min 1v1, free-form canvas: drag and drop on web, tap to place and connect on mobile; moved into the core loop on 2026-11-03) and Quick Build (3-min, touch-first), plus ghost matching, Daily Outage, Weekly Showdown, Elo per format.
