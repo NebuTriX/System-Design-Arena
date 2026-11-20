@@ -35,6 +35,7 @@ import (
 	"arena/apps/api/gen/arena/v1/arenav1connect"
 	"arena/apps/api/internal/server"
 	"arena/apps/api/internal/web"
+	"arena/apps/api/pkg/ai"
 	"arena/apps/api/pkg/leaderboard"
 	"arena/apps/api/pkg/live"
 	"arena/apps/api/pkg/notify"
@@ -74,6 +75,23 @@ func run(log *slog.Logger) error {
 	}
 	if err := st.SeedGhosts(ctx, seeds); err != nil {
 		return err
+	}
+	// Gemini (buildathon): with AI_ENABLED unset this is skipped and the API
+	// behaves exactly as on main. Bots wrap the store so the worker plays
+	// Gemini's designs like any other ghost.
+	var bots *ai.Bots
+	var coach *ai.Coach
+	var redTeam *ai.RedTeam
+	if cfg := ai.ConfigFromEnv(); cfg.Enabled {
+		model, err := ai.New(ctx, cfg)
+		if err != nil {
+			return err
+		}
+		limit := ai.NewCap(cfg.DailyCap)
+		bots = ai.NewBots(st, model, limit, log)
+		st = bots
+		coach, redTeam = ai.NewCoach(model, limit, log), ai.NewRedTeam(model, limit, log)
+		log.Info("gemini on", "fast", cfg.FastModel, "pro", cfg.ProModel, "vertex", cfg.APIKey == "", "daily_cap", cfg.DailyCap)
 	}
 
 	// Leaderboards mirror the ratings in the store; rebuild them now so they
@@ -127,6 +145,7 @@ func run(log *slog.Logger) error {
 
 	svc := server.New(st, q, boards, log)
 	svc.Bus = bus
+	svc.Bots, svc.Coach, svc.RedTeamer = bots, coach, redTeam
 	svc.LiveOrigins = server.LiveOrigins(os.Getenv("CORS_ORIGIN"))
 	schedule, err := devSchedule()
 	if err != nil {
@@ -159,6 +178,8 @@ func run(log *slog.Logger) error {
 	mux.Handle(arenav1connect.NewClanServiceHandler(svc, opts))
 	mux.Handle(arenav1connect.NewShowdownServiceHandler(svc, opts))
 	mux.Handle(arenav1connect.NewNotificationServiceHandler(svc, opts))
+	mux.Handle(arenav1connect.NewCoachServiceHandler(svc, opts))
+	mux.Handle(arenav1connect.NewRedTeamServiceHandler(svc, opts))
 	mux.HandleFunc("GET "+server.LivePath, svc.LiveSocket)
 	if dir := os.Getenv("STATIC_DIR"); dir != "" {
 		mux.Handle("/", web.Static(os.DirFS(dir))) // catch-all: the routes above win

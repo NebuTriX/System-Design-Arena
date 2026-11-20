@@ -16,6 +16,7 @@ import (
 
 	arenav1 "arena/apps/api/gen/arena/v1"
 	"arena/apps/api/gen/arena/v1/arenav1connect"
+	"arena/apps/api/pkg/ai"
 	"arena/apps/api/pkg/leaderboard"
 	"arena/apps/api/pkg/live"
 	"arena/apps/api/pkg/queue"
@@ -65,6 +66,11 @@ type Server struct {
 	// WebPushKey is the VAPID public key browsers subscribe with; empty when
 	// web push is off.
 	WebPushKey string
+	// Bots lets Gemini play as an opponent; nil when AI is off.
+	Bots     *ai.Bots
+	// Coach and RedTeamer are Gemini's coach and Chaos Master; nil when AI is off.
+	Coach     *ai.Coach
+	RedTeamer *ai.RedTeam
 	Log      *slog.Logger
 	// Now and NewID are replaceable for tests.
 	Now   func() time.Time
@@ -122,6 +128,9 @@ func playerOf(h http.Header) string {
 // ghost's scenario (or the one requested) on a fresh seed.
 func (s *Server) CreateMatch(ctx context.Context, req *connect.Request[arenav1.CreateMatchRequest]) (*connect.Response[arenav1.CreateMatchResponse], error) {
 	format, player := req.Msg.GetFormat(), playerOf(req.Header())
+	if tier := req.Msg.GetAiTier(); tier != arenav1.AiTier_AI_TIER_UNSPECIFIED {
+		return s.createBotMatch(ctx, format, player, req.Msg.GetScenarioId(), tier)
+	}
 	current, _, err := s.Store.GetRating(ctx, player, format)
 	if err != nil {
 		return nil, s.internal(err)
@@ -168,7 +177,58 @@ func (s *Server) GetMatch(ctx context.Context, req *connect.Request[arenav1.GetM
 	}
 	// Prices are server constants, so stores do not keep them.
 	match.Prices = simconv.PricesToProto()
+	s.botStatus(match.GetOpponent(), false)
 	return connect.NewResponse(&arenav1.GetMatchResponse{Match: match}), nil
+}
+
+// createBotMatch creates a match against a Gemini bot: the scenario comes from
+// the seed (or the request), and Gemini designs in the background while the
+// player builds.
+func (s *Server) createBotMatch(ctx context.Context, format arenav1.Format, player, scenarioID string, tier arenav1.AiTier) (*connect.Response[arenav1.CreateMatchResponse], error) {
+	if s.Bots == nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("Gemini opponents are off on this server"))
+	}
+	seed := randomSeed()
+	scenario, info, err := scenarios.Pick(format, scenarioID, seed)
+	switch {
+	case errors.Is(err, scenarios.ErrUnknown):
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	case err != nil:
+		return nil, s.internal(err)
+	}
+	match := &arenav1.Match{
+		Id: s.NewID("mch"), Format: format, Seed: seed, Scenario: scenario,
+		Prices: simconv.PricesToProto(), ScenarioInfo: info,
+		PlayerId: player, Deadline: timestamppb.New(s.Now().Add(matchTime(format))),
+	}
+	opp, err := s.Bots.Start(ctx, match, tier)
+	switch {
+	case errors.Is(err, ai.ErrCapped):
+		return nil, connect.NewError(connect.CodeResourceExhausted, errors.New("you have played Gemini a lot today; try a ghost match, or come back tomorrow"))
+	case err != nil:
+		return nil, s.internal(err)
+	}
+	match.Opponent = opp
+	if err := s.Store.CreateMatch(ctx, match); err != nil {
+		return nil, s.internal(err)
+	}
+	return connect.NewResponse(&arenav1.CreateMatchResponse{Match: match}), nil
+}
+
+// botStatus fills in a Gemini opponent's live status and, once the match is
+// scored (reveal), its notes.
+func (s *Server) botStatus(opp *arenav1.Opponent, reveal bool) {
+	if s.Bots == nil || opp == nil || !ai.IsBot(opp.GetGhostId()) {
+		return
+	}
+	status, notes, ok := s.Bots.Status(opp.GetGhostId())
+	if !ok {
+		return
+	}
+	opp.AiStatus = status
+	if reveal {
+		opp.AiNotes = notes
+	}
 }
 
 func (s *Server) SubmitDesign(ctx context.Context, req *connect.Request[arenav1.SubmitDesignRequest]) (*connect.Response[arenav1.SubmitDesignResponse], error) {
@@ -246,6 +306,7 @@ func (s *Server) GetSubmission(ctx context.Context, req *connect.Request[arenav1
 	if err != nil {
 		return nil, s.storeErr(err)
 	}
+	s.botStatus(sub.GetShowdown().GetOpponent(), true)
 	return connect.NewResponse(&arenav1.GetSubmissionResponse{Submission: sub}), nil
 }
 
