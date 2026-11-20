@@ -1,6 +1,6 @@
 import { ConnectError, createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
-import { ClanService, CoachService, DailyService, RedTeamService, MatchService, NotificationService, PreviewService, ProfileService, ShowdownService } from '@arena/core';
+import { ClanService, CoachService, DailyService, DefenceService, RedTeamService, ShareCardService, SketchService, MatchService, NotificationService, PreviewService, ProfileService, ShowdownService } from '@arena/core';
 
 /**
  * The API's base URL; the live showdown socket is opened on it too. VITE_API_URL wins when set;
@@ -41,6 +41,9 @@ export const showdowns = createClient(ShowdownService, transport);
 export const notifications = createClient(NotificationService, transport);
 export const coach = createClient(CoachService, transport);
 export const redTeam = createClient(RedTeamService, transport);
+export const sketches = createClient(SketchService, transport);
+export const shareCards = createClient(ShareCardService, transport);
+export const defence = createClient(DefenceService, transport);
 
 /** This browser's stand-in player ID. */
 export const myPlayerId = player;

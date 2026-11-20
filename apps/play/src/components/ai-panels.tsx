@@ -63,6 +63,21 @@ export function CoachPanel({ submissionId, onWatch }: { submissionId: string; on
             ))}
           </ol>
           {watchError && <p className="text-sm text-fail">✕ {watchError}</p>}
+          {c.realWorld && (
+            <div className="rounded-xl border border-border p-3 text-sm">
+              <div className="text-xs font-semibold text-text-muted">In the real world · found with Google Search</div>
+              <p>{c.realWorld}</p>
+              <ul className="mt-1 flex flex-col gap-0.5">
+                {c.sources.map((s) => (
+                  <li key={s.url}>
+                    <a href={s.url} target="_blank" rel="noreferrer" className="text-xs text-accent underline">
+                      {s.title || s.url}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </>
       )}
     </section>

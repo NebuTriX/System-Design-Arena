@@ -27,6 +27,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { DesignCanvas } from '@/canvas/design-canvas';
 import { CoachPanel, RedTeamPanel } from '@/components/ai-panels';
+import { ShareCardPanel, VoiceDefencePanel } from '@/components/studio-panels';
 import { RankBadge } from '@/components/opponent';
 import { Button, Num } from '@/components/ui';
 import { matches, previews } from '@/lib/api';
@@ -288,6 +289,8 @@ export function ResultPage({ id }: { id: string }) {
                 })
               }
             />
+            <VoiceDefencePanel submissionId={sub.id} />
+            <ShareCardPanel submissionId={sub.id} />
             <Button className="w-full" onClick={nextMatch} disabled={starting || format === undefined}>
               {starting ? 'Finding an opponent…' : 'Next match'}
             </Button>
