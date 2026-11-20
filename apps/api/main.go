@@ -82,6 +82,7 @@ func run(log *slog.Logger) error {
 	var bots *ai.Bots
 	var coach *ai.Coach
 	var redTeam *ai.RedTeam
+	var studio *ai.Studio
 	if cfg := ai.ConfigFromEnv(); cfg.Enabled {
 		model, err := ai.New(ctx, cfg)
 		if err != nil {
@@ -90,8 +91,8 @@ func run(log *slog.Logger) error {
 		limit := ai.NewCap(cfg.DailyCap)
 		bots = ai.NewBots(st, model, limit, log)
 		st = bots
-		coach, redTeam = ai.NewCoach(model, limit, log), ai.NewRedTeam(model, limit, log)
-		log.Info("gemini on", "fast", cfg.FastModel, "pro", cfg.ProModel, "vertex", cfg.APIKey == "", "daily_cap", cfg.DailyCap)
+		coach, redTeam, studio = ai.NewCoach(model, limit, log), ai.NewRedTeam(model, limit, log), ai.NewStudio(model, limit, log)
+		log.Info("gemini on", "fast", cfg.FastModel, "pro", cfg.ProModel, "image", cfg.ImageModel, "vertex", cfg.Vertex || cfg.APIKey == "", "daily_cap", cfg.DailyCap)
 	}
 
 	// Leaderboards mirror the ratings in the store; rebuild them now so they
@@ -145,7 +146,7 @@ func run(log *slog.Logger) error {
 
 	svc := server.New(st, q, boards, log)
 	svc.Bus = bus
-	svc.Bots, svc.Coach, svc.RedTeamer = bots, coach, redTeam
+	svc.Bots, svc.Coach, svc.RedTeamer, svc.Studio = bots, coach, redTeam, studio
 	svc.LiveOrigins = server.LiveOrigins(os.Getenv("CORS_ORIGIN"))
 	schedule, err := devSchedule()
 	if err != nil {
@@ -180,6 +181,9 @@ func run(log *slog.Logger) error {
 	mux.Handle(arenav1connect.NewNotificationServiceHandler(svc, opts))
 	mux.Handle(arenav1connect.NewCoachServiceHandler(svc, opts))
 	mux.Handle(arenav1connect.NewRedTeamServiceHandler(svc, opts))
+	mux.Handle(arenav1connect.NewSketchServiceHandler(svc, opts))
+	mux.Handle(arenav1connect.NewShareCardServiceHandler(svc, opts))
+	mux.Handle(arenav1connect.NewDefenceServiceHandler(svc, opts))
 	mux.HandleFunc("GET "+server.LivePath, svc.LiveSocket)
 	if dir := os.Getenv("STATIC_DIR"); dir != "" {
 		mux.Handle("/", web.Static(os.DirFS(dir))) // catch-all: the routes above win

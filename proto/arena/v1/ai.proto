@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package arena.v1;
 
+import "arena/v1/match.proto";
 import "arena/v1/sim.proto";
 
 // Gemini as coach and attacker (buildathon). Gemini never scores: every fix
@@ -33,6 +34,16 @@ message Coaching {
   // False when Gemini was unavailable and the text was written from the
   // simulator's results alone.
   bool by_gemini = 4;
+  // A real public outage like this run's failure, found with Google Search.
+  // Empty when none was found.
+  string real_world = 5;
+  repeated WebSource sources = 6;
+}
+
+// A web page a grounded answer used.
+message WebSource {
+  string title = 1;
+  string url = 2;
 }
 
 message GetCoachingRequest {
@@ -75,6 +86,74 @@ message RedTeamResponse {
   // The run with the winning attack, for the replay.
   SimResult result = 5;
   bool by_gemini = 6;
+}
+
+message SketchToDesignRequest {
+  // A photo of a whiteboard or napkin diagram, at most about 900 KB.
+  bytes image = 1;
+  string mime_type = 2;
+  // Quick Build sketches must be a single chain.
+  Format format = 3;
+}
+
+message SketchToDesignResponse {
+  // Well formed and ready for the builder; it may be over the match's budget.
+  Design design = 1;
+  // What Gemini read from the sketch and what it had to guess.
+  string notes = 2;
+  int32 cost = 3;
+}
+
+service SketchService {
+  // Turns a photo of a hand-drawn architecture into a design. Gemini reads the
+  // picture; the engine checks the result.
+  rpc SketchToDesign(SketchToDesignRequest) returns (SketchToDesignResponse);
+}
+
+message GetShareCardRequest {
+  string submission_id = 1;
+}
+
+message GetShareCardResponse {
+  // A square image made by Nano Banana.
+  bytes image = 1;
+  string mime_type = 2;
+  // Ready-to-post text with the real scores.
+  string caption = 3;
+}
+
+service ShareCardService {
+  // A share card for a scored match. Cached per submission.
+  rpc GetShareCard(GetShareCardRequest) returns (GetShareCardResponse);
+}
+
+message DefenceTurn {
+  string question = 1;
+  string answer = 2;
+}
+
+message DefendRequest {
+  string submission_id = 1;
+  // The player explaining their design aloud, at most about 900 KB.
+  bytes audio = 2;
+  string mime_type = 3;
+  // Earlier questions and the player's transcribed answers, oldest first.
+  repeated DefenceTurn history = 4;
+}
+
+message DefendResponse {
+  // What Gemini heard.
+  string transcript = 1;
+  // What was strong and what was missing, in plain words. Never a score.
+  string feedback = 2;
+  // The interviewer's next question.
+  string follow_up = 3;
+}
+
+service DefenceService {
+  // Voice defence: the player explains their design aloud like in an
+  // interview, and Gemini asks a follow-up. Unrated.
+  rpc Defend(DefendRequest) returns (DefendResponse);
 }
 
 service RedTeamService {

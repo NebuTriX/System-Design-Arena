@@ -43,7 +43,9 @@ steps:
       - --cpu=1
       - --memory=1Gi
       - --timeout=3600
-      - --set-env-vars=^@^AI_ENABLED=true@GEMINI_MODEL_FAST=${_GEMINI_MODEL_FAST}@GEMINI_MODEL_PRO=${_GEMINI_MODEL_PRO}
+      # Vertex AI bills the project and unlocks Pro and Nano Banana; the AI Studio
+      # key stays as a secret but is unused while AI_BACKEND=vertex.
+      - --set-env-vars=^@^AI_ENABLED=true@AI_BACKEND=vertex@GOOGLE_CLOUD_PROJECT=${PROJECT_ID}@GOOGLE_CLOUD_LOCATION=global@GEMINI_MODEL_FAST=${_GEMINI_MODEL_FAST}@GEMINI_MODEL_PRO=${_GEMINI_MODEL_PRO}
       - --set-secrets=GEMINI_API_KEY=gemini-api-key:latest
 
 images:

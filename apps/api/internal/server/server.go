@@ -71,6 +71,8 @@ type Server struct {
 	// Coach and RedTeamer are Gemini's coach and Chaos Master; nil when AI is off.
 	Coach     *ai.Coach
 	RedTeamer *ai.RedTeam
+	// Studio is sketch to design, the share card and voice defence.
+	Studio *ai.Studio
 	Log      *slog.Logger
 	// Now and NewID are replaceable for tests.
 	Now   func() time.Time

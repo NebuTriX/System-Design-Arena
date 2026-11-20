@@ -116,6 +116,11 @@ func (c *Coach) Coaching(ctx context.Context, sub *arenav1.Submission, match *ar
 		} else {
 			out = g
 		}
+		if f := sub.GetResult().GetFailure(); f != nil {
+			gctx, cancel := context.WithTimeout(ctx, groundTimeout)
+			c.ground(gctx, out, design, f)
+			cancel()
+		}
 	}
 	c.mu.Lock()
 	c.cache[sub.GetId()] = out
@@ -188,6 +193,38 @@ func (c *Coach) ask(ctx context.Context, sub *arenav1.Submission, match *arenav1
 		return nil, fmt.Errorf("coach answer has no summary")
 	}
 	return out, nil
+}
+
+const groundTimeout = 30 * time.Second
+
+// ground adds a real public outage like this run's failure, found with Google
+// Search. Best effort: on any problem the coaching stays as it is.
+func (c *Coach) ground(ctx context.Context, out *arenav1.Coaching, design sim.Design, f *arenav1.FailureMoment) {
+	var fixes []string
+	for _, fx := range out.GetFixes() {
+		fixes = append(fixes, fx.GetTitle())
+	}
+	prompt := fmt.Sprintf(`In a system design game, a player's %s failed first (reason: %s). Suggested fixes: %s.
+Use Google Search to find ONE real, publicly documented production outage or postmortem with the same failure pattern. In at most two plain sentences: name the company and year, say what failed, and how a fix like the ones above helped or would have helped. If you cannot find a real one, answer exactly NONE.`,
+		kindOf(design, f.GetNodeId()), enumName(f.GetReason().String(), "FAILURE_REASON_", "failure"), strings.Join(fixes, "; "))
+	resp, err := c.model.Generate(ctx, Request{Prompt: prompt, Search: true})
+	if err != nil {
+		c.log.Warn("search grounding failed", "err", err)
+		return
+	}
+	text := strings.TrimSpace(resp.Text)
+	if text == "" || strings.EqualFold(strings.Trim(text, ". "), "NONE") || len(resp.Sources) == 0 {
+		return // only a grounded answer, with its sources, is shown
+	}
+	out.RealWorld = text
+	seen := map[string]bool{}
+	for _, s := range resp.Sources {
+		if seen[s.URL] || len(out.Sources) == 3 {
+			continue
+		}
+		seen[s.URL] = true
+		out.Sources = append(out.Sources, &arenav1.WebSource{Title: s.Title, Url: s.URL})
+	}
 }
 
 func fixProto(cd Candidate, title, why string) *arenav1.CoachFix {

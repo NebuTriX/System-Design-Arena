@@ -25,12 +25,34 @@ type Request struct {
 	Schema *genai.Schema
 	// Think asks for a summary of the model's thinking alongside the answer.
 	Think bool
+	// Images go to the model with the prompt (a photo of a sketch).
+	Images []Blob
+	// ImageOut asks the image model (Nano Banana) for a picture.
+	ImageOut bool
+	// Search lets the model ground its answer in Google Search.
+	Search bool
+}
+
+// Blob is an image in or out.
+type Blob struct {
+	Data []byte
+	MIME string
 }
 
 // Response is the model's answer and, when asked for, its thought summary.
 type Response struct {
 	Text     string
 	Thoughts string
+	// Image is set when the request asked for one.
+	Image *Blob
+	// Sources are the web pages a grounded answer used.
+	Sources []Source
+}
+
+// Source is one web page behind a grounded answer.
+type Source struct {
+	Title string
+	URL   string
 }
 
 // Model is a Gemini model, or a fake in tests.
@@ -47,8 +69,12 @@ type Config struct {
 	APIKey    string
 	Project   string
 	Location  string
-	FastModel string
-	ProModel  string
+	FastModel  string
+	ProModel   string
+	ImageModel string
+	// Vertex picks Vertex AI (billed to the Google Cloud project) even when a
+	// key is set.
+	Vertex bool
 	// DailyCap is the most Gemini requests one player may start in a day.
 	DailyCap int
 }
@@ -56,16 +82,24 @@ type Config struct {
 // ConfigFromEnv reads AI_ENABLED, GEMINI_API_KEY, GOOGLE_CLOUD_PROJECT,
 // GOOGLE_CLOUD_LOCATION, GEMINI_MODEL_FAST, GEMINI_MODEL_PRO and AI_DAILY_CAP.
 func ConfigFromEnv() Config {
+	vertex := os.Getenv("AI_BACKEND") == "vertex"
+	// Measured 2026-11-20: on the AI Studio key only the flash models answer
+	// (flash-lite in about 2 s, 3.5 flash in 30 to 90 s under load); on Vertex AI
+	// 3.1 Pro answers in about 4 s and Nano Banana is available.
+	pro := "gemini-3.5-flash"
+	if vertex {
+		pro = "gemini-3.1-pro-preview"
+	}
 	c := Config{
-		Enabled:   os.Getenv("AI_ENABLED") == "true" || os.Getenv("AI_ENABLED") == "1",
-		APIKey:    os.Getenv("GEMINI_API_KEY"),
-		Project:   os.Getenv("GOOGLE_CLOUD_PROJECT"),
-		Location:  envOr("GOOGLE_CLOUD_LOCATION", "global"),
-		// Measured on the event key (2026-11-20): flash-lite answers in about 2 s;
-		// 3.5 flash is stronger but took 30 to 90 s under load.
-		FastModel: envOr("GEMINI_MODEL_FAST", "gemini-3.5-flash-lite"),
-		ProModel:  envOr("GEMINI_MODEL_PRO", "gemini-3.5-flash"),
-		DailyCap:  40,
+		Enabled:    os.Getenv("AI_ENABLED") == "true" || os.Getenv("AI_ENABLED") == "1",
+		APIKey:     os.Getenv("GEMINI_API_KEY"),
+		Project:    os.Getenv("GOOGLE_CLOUD_PROJECT"),
+		Location:   envOr("GOOGLE_CLOUD_LOCATION", "global"),
+		FastModel:  envOr("GEMINI_MODEL_FAST", "gemini-3.5-flash-lite"),
+		ProModel:   envOr("GEMINI_MODEL_PRO", pro),
+		ImageModel: envOr("GEMINI_MODEL_IMAGE", "gemini-3.1-flash-image"),
+		Vertex:     vertex,
+		DailyCap:   40,
 	}
 	if n, err := strconv.Atoi(os.Getenv("AI_DAILY_CAP")); err == nil && n > 0 {
 		c.DailyCap = n
@@ -84,23 +118,25 @@ func envOr(key, def string) string {
 func New(ctx context.Context, c Config) (Agent, error) {
 	cc := &genai.ClientConfig{}
 	switch {
+	case c.Vertex && c.Project != "":
+		cc.Project, cc.Location, cc.Backend = c.Project, c.Location, genai.BackendVertexAI
 	case c.APIKey != "":
 		cc.APIKey, cc.Backend = c.APIKey, genai.BackendGeminiAPI
 	case c.Project != "":
 		cc.Project, cc.Location, cc.Backend = c.Project, c.Location, genai.BackendVertexAI
 	default:
-		return nil, errors.New("ai: set GEMINI_API_KEY, or GOOGLE_CLOUD_PROJECT for Vertex AI")
+		return nil, errors.New("ai: set GEMINI_API_KEY, or AI_BACKEND=vertex with GOOGLE_CLOUD_PROJECT")
 	}
 	client, err := genai.NewClient(ctx, cc)
 	if err != nil {
 		return nil, err
 	}
-	return &gemini{client: client, fast: c.FastModel, pro: c.ProModel}, nil
+	return &gemini{client: client, fast: c.FastModel, pro: c.ProModel, image: c.ImageModel}, nil
 }
 
 type gemini struct {
-	client    *genai.Client
-	fast, pro string
+	client           *genai.Client
+	fast, pro, image string
 }
 
 func (g *gemini) model(pro bool) string {
@@ -122,14 +158,45 @@ func (g *gemini) Generate(ctx context.Context, r Request) (Response, error) {
 	if r.Think {
 		cfg.ThinkingConfig = &genai.ThinkingConfig{IncludeThoughts: true}
 	}
-	resp, err := g.generate(ctx, g.model(r.Pro), genai.Text(r.Prompt), cfg)
+	if r.Search {
+		cfg.Tools = []*genai.Tool{{GoogleSearch: &genai.GoogleSearch{}}}
+	}
+	model := g.model(r.Pro)
+	if r.ImageOut {
+		model = g.image
+		cfg.ResponseModalities = []string{"TEXT", "IMAGE"}
+	}
+	parts := []*genai.Part{genai.NewPartFromText(r.Prompt)}
+	for _, im := range r.Images {
+		parts = append(parts, genai.NewPartFromBytes(im.Data, im.MIME))
+	}
+	resp, err := g.generate(ctx, model, []*genai.Content{genai.NewContentFromParts(parts, genai.RoleUser)}, cfg)
 	if err != nil {
 		return Response{}, err
 	}
 	var out Response
-	text, thoughts := splitParts(resp)
-	out.Text, out.Thoughts = text, thoughts
-	if out.Text == "" {
+	out.Text, out.Thoughts = splitParts(resp)
+	if len(resp.Candidates) > 0 {
+		c := resp.Candidates[0]
+		if c.Content != nil {
+			for _, p := range c.Content.Parts {
+				if p != nil && p.InlineData != nil && len(p.InlineData.Data) > 0 && out.Image == nil {
+					out.Image = &Blob{Data: p.InlineData.Data, MIME: p.InlineData.MIMEType}
+				}
+			}
+		}
+		if gm := c.GroundingMetadata; gm != nil {
+			for _, ch := range gm.GroundingChunks {
+				if ch != nil && ch.Web != nil && ch.Web.URI != "" {
+					out.Sources = append(out.Sources, Source{Title: ch.Web.Title, URL: ch.Web.URI})
+				}
+			}
+		}
+	}
+	switch {
+	case r.ImageOut && out.Image == nil:
+		return Response{}, errors.New("ai: the image model returned no image")
+	case !r.ImageOut && out.Text == "":
 		return Response{}, errors.New("ai: empty answer from the model")
 	}
 	return out, nil
