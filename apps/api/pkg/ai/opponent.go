@@ -283,15 +283,49 @@ func ParseDesign(text string, format arenav1.Format, budget int) (*arenav1.Desig
 	if err := d.Validate(); err != nil {
 		return nil, "", err
 	}
+	rationale := strings.TrimSpace(w.Rationale)
 	if cost := sim.Cost(d); budget > 0 && cost > budget {
-		return nil, "", fmt.Errorf("the design costs %d, over the budget of %d", cost, budget)
+		trimmed, ok := fitBudget(d, budget)
+		if !ok {
+			return nil, "", fmt.Errorf("the design costs %d, over the budget of %d", cost, budget)
+		}
+		d = trimmed
+		rationale += fmt.Sprintf(" (It came in %d over budget, so the arena trimmed replicas to fit.)", cost-budget)
 	}
 	if format == arenav1.Format_FORMAT_QUICK_BUILD {
 		if err := chain(d); err != nil {
 			return nil, "", err
 		}
 	}
-	return simconv.DesignToProto(d), strings.TrimSpace(w.Rationale), nil
+	return simconv.DesignToProto(d), strings.TrimSpace(rationale), nil
+}
+
+// fitBudget trims a design that is a little over budget: one replica at a time
+// from the part with the most (earliest in node order on a tie), then
+// resilience settings. It never removes a part, so the shape stays Gemini's.
+func fitBudget(d sim.Design, budget int) (sim.Design, bool) {
+	out := sim.Design{Nodes: append([]sim.Node(nil), d.Nodes...), Edges: d.Edges, Resilience: d.Resilience}
+	for sim.Cost(out) > budget {
+		best := -1
+		for i, n := range out.Nodes {
+			if n.Kind != sim.KindClient && n.Replicas > 1 && (best < 0 || n.Replicas > out.Nodes[best].Replicas) {
+				best = i
+			}
+		}
+		switch {
+		case best >= 0:
+			out.Nodes[best].Replicas--
+		case out.Resilience.CircuitBreaker:
+			out.Resilience.CircuitBreaker = false
+		case out.Resilience.RetryBackoff:
+			out.Resilience.RetryBackoff = false
+		case out.Resilience.Failover:
+			out.Resilience.Failover = false
+		default:
+			return sim.Design{}, false
+		}
+	}
+	return out, true
 }
 
 // chain checks a Quick Build design: one path, no forks, no queue.

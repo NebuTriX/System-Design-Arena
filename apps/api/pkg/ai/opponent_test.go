@@ -31,6 +31,15 @@ func TestParseDesign(t *testing.T) {
 	if _, _, err := ai.ParseDesign(fork, arenav1.Format_FORMAT_BLITZ, 0); err != nil {
 		t.Fatalf("a fork is fine in Blitz: %v", err)
 	}
+	// Two app replicas (cost 4) and failover (2) on a budget of 7: trimmed, not rejected.
+	big := strings.Replace(strings.Replace(cheap, `"app_server","replicas":1`, `"app_server","replicas":2`, 1), `"failover":false`, `"failover":true`, 1)
+	td, why, err := ai.ParseDesign(big, arenav1.Format_FORMAT_BLITZ, 7)
+	if err != nil || !strings.Contains(why, "trimmed") {
+		t.Fatalf("a slightly over-budget design should be trimmed: %v %q", err, why)
+	}
+	if td.GetNodes()[1].GetReplicas() != 1 || !td.GetResilience().GetFailover() {
+		t.Fatalf("trim should drop a replica before resilience: %v", td)
+	}
 	for name, c := range map[string]struct {
 		text   string
 		format arenav1.Format
