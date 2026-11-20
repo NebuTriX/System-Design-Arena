@@ -2,8 +2,12 @@ import { ConnectError, createClient, type Interceptor } from '@connectrpc/connec
 import { createConnectTransport } from '@connectrpc/connect-web';
 import { ClanService, DailyService, MatchService, NotificationService, PreviewService, ProfileService, ShowdownService } from '@arena/core';
 
-/** The API's base URL; the live showdown socket is opened on it too. */
-export const baseUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
+/**
+ * The API's base URL; the live showdown socket is opened on it too. VITE_API_URL wins when set;
+ * otherwise `vite dev` talks to the local API on 8080 and a production build to its own origin
+ * (the single-container deploy, where the API serves this app).
+ */
+export const baseUrl = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8080' : window.location.origin);
 
 // Stand-in identity until Cognito: one random id per browser, kept so the
 // rating survives a reload, sent as X-Player-Id.

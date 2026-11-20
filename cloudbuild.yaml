@@ -1,0 +1,51 @@
+# Builds the single game container and deploys it to Cloud Run (buildathon).
+# Triggered on pushes to `buildathon`; one-time setup in docs/buildathon-deploy.md.
+# Manual run: gcloud builds submit --region=asia-south1 --config=cloudbuild.yaml --substitutions=SHORT_SHA=$(git rev-parse --short HEAD)
+substitutions:
+  _REGION: asia-south1
+  _REPO: arena
+  _SERVICE: arena
+  # Empty means the API's built-in default model.
+  _GEMINI_MODEL_FAST: ''
+  _GEMINI_MODEL_PRO: ''
+  _IMAGE: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/arena
+options:
+  dynamicSubstitutions: true
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+timeout: 1800s
+
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args: ['build', '-t', '${_IMAGE}:${SHORT_SHA}', '-t', '${_IMAGE}:latest', '.']
+
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: ['push', '--all-tags', '${_IMAGE}']
+
+  # One instance, always on, CPU not throttled: matches, ratings and ghosts live
+  # in memory, and the in-process worker and scheduler run between requests.
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_IMAGE}:${SHORT_SHA}
+      - --region=${_REGION}
+      - --platform=managed
+      - --allow-unauthenticated
+      - --min-instances=1
+      - --max-instances=1
+      - --no-cpu-throttling
+      - --cpu=1
+      - --memory=1Gi
+      - --timeout=3600
+      - --set-env-vars=^@^AI_ENABLED=true@GEMINI_MODEL_FAST=${_GEMINI_MODEL_FAST}@GEMINI_MODEL_PRO=${_GEMINI_MODEL_PRO}
+      - --set-secrets=GEMINI_API_KEY=gemini-api-key:latest
+
+images:
+  - ${_IMAGE}:${SHORT_SHA}
+  - ${_IMAGE}:latest

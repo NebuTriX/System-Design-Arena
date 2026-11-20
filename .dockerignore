@@ -1,0 +1,30 @@
+.git
+.github
+.claude
+.moon/cache
+.moon/docker
+.vscode
+.idea
+**/node_modules
+**/dist
+**/build
+**/.expo
+**/.astro
+**/*.tsbuildinfo
+**/coverage
+**/.terraform
+infra
+# Regenerated inside the image.
+apps/api/gen
+packages/core/src/gen
+# Binaries and local output.
+bin
+**/*.exe
+**/*.test
+**/*.out
+engine/wasm/*.wasm
+# Never send secrets to the build context.
+.env
+.env.*
+**/*.tfvars
+**/*.tfstate*

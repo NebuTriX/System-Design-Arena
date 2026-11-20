@@ -2,7 +2,8 @@
 //
 // Configuration (environment):
 //
-//	ADDR             listen address, default :8080
+//	ADDR             listen address, default :$PORT (Cloud Run) or :8080
+//	STATIC_DIR       built apps/play to serve under /play/ (single-container deploy); unset serves the API only
 //	DATABASE_URL     Postgres URL; unset uses an in-memory store
 //	SQS_QUEUE_URL    SQS queue URL; unset uses an in-memory queue
 //	VALKEY_URL       Valkey for leaderboards and live showdown events, e.g. redis://localhost:6379/0; unset keeps them in memory
@@ -33,6 +34,7 @@ import (
 
 	"arena/apps/api/gen/arena/v1/arenav1connect"
 	"arena/apps/api/internal/server"
+	"arena/apps/api/internal/web"
 	"arena/apps/api/pkg/leaderboard"
 	"arena/apps/api/pkg/live"
 	"arena/apps/api/pkg/notify"
@@ -158,10 +160,16 @@ func run(log *slog.Logger) error {
 	mux.Handle(arenav1connect.NewShowdownServiceHandler(svc, opts))
 	mux.Handle(arenav1connect.NewNotificationServiceHandler(svc, opts))
 	mux.HandleFunc("GET "+server.LivePath, svc.LiveSocket)
+	if dir := os.Getenv("STATIC_DIR"); dir != "" {
+		mux.Handle("/", web.Static(os.DirFS(dir))) // catch-all: the routes above win
+	}
 
 	addr := os.Getenv("ADDR")
 	if addr == "" {
 		addr = ":8080"
+		if port := os.Getenv("PORT"); port != "" {
+			addr = ":" + port
+		}
 	}
 	srv := &http.Server{Addr: addr, Handler: server.CORS(os.Getenv("CORS_ORIGIN"), mux), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
