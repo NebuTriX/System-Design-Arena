@@ -6,6 +6,8 @@
 FROM node:24-bookworm-slim AS web
 ARG PNPM_VERSION=12.16.1
 ARG BUF_VERSION=1.75.0
+# The slim image has no CA bundle, and buf needs one to reach buf.build over TLS.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 # buf's remote plugins (pinned in proto/buf.gen.yaml) need network access to buf.build.
 RUN npm install -g pnpm@${PNPM_VERSION} @bufbuild/buf@${BUF_VERSION}
 WORKDIR /src
