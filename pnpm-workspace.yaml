@@ -7,6 +7,11 @@ packages:
 # esbuild's postinstall only verifies the binary that its platform package already ships.
 allowBuilds:
   esbuild: false
+  # Firebase (apps/play sign-in): @firebase/util's postinstall only prepares
+  # Firebase Hosting auto-config, which this app does not use; protobufjs's
+  # postinstall only checks its own version.
+  '@firebase/util': false
+  protobufjs: false
 
 # One TypeScript version for every package; Expo SDK 58 pins ~6.0.
 catalog:

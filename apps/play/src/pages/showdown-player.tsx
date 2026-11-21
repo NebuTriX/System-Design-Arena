@@ -44,7 +44,7 @@ function HackPanel({ entry, data, phase }: { entry: Entry; data: GetShowdownResp
   const [error, setError] = useState<string>();
   const mine = data.hacks.find((h) => h.entryId === entry.id);
   const scored = data.entries.some((e) => e.result);
-  const own = entry.player?.playerId === myPlayerId;
+  const own = entry.player?.playerId === myPlayerId();
   const sc = data.showdown?.scenarios[entry.scenario];
 
   if (mine)

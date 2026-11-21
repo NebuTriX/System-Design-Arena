@@ -5,6 +5,7 @@
 //	ADDR             listen address, default :$PORT (Cloud Run) or :8080
 //	STATIC_DIR       built apps/play to serve under /play/ (single-container deploy); unset serves the API only
 //	DATABASE_URL     Postgres URL; unset uses an in-memory store
+//	FIREBASE_PROJECT_ID  Firebase project whose ID tokens sign players in (falls back to GOOGLE_CLOUD_PROJECT); unset means guests only
 //	SQS_QUEUE_URL    SQS queue URL; unset uses an in-memory queue
 //	VALKEY_URL       Valkey for leaderboards and live showdown events, e.g. redis://localhost:6379/0; unset keeps them in memory
 //	CORS_ORIGIN      browser origins allowed to call the API, comma-separated (web dev only); unset disables CORS
@@ -36,6 +37,7 @@ import (
 	"arena/apps/api/internal/server"
 	"arena/apps/api/internal/web"
 	"arena/apps/api/pkg/ai"
+	"arena/apps/api/pkg/auth"
 	"arena/apps/api/pkg/leaderboard"
 	"arena/apps/api/pkg/live"
 	"arena/apps/api/pkg/notify"
@@ -59,13 +61,20 @@ func run(log *slog.Logger) error {
 	defer stop()
 
 	var st store.Store = store.NewMemory()
+	var accounts store.Accounts = store.NewMemoryAccounts()
 	if url := os.Getenv("DATABASE_URL"); url != "" {
 		pg, err := store.NewPostgres(ctx, url)
 		if err != nil {
 			return err
 		}
 		defer pg.Close()
-		st = pg
+		st, accounts = pg, pg.Accounts()
+	}
+	// Sign-in (buildathon): Firebase ID tokens when a project is configured.
+	var verifier auth.Verifier
+	if project := firstSet(os.Getenv("FIREBASE_PROJECT_ID"), os.Getenv("GOOGLE_CLOUD_PROJECT")); project != "" {
+		verifier = auth.NewFirebase(project)
+		log.Info("firebase sign-in on", "project", project)
 	}
 	// Seed ghosts from content/ give every scenario opponents before any
 	// player has recorded one. Existing ghosts are left alone.
@@ -196,7 +205,7 @@ func run(log *slog.Logger) error {
 			addr = ":" + port
 		}
 	}
-	srv := &http.Server{Addr: addr, Handler: server.CORS(os.Getenv("CORS_ORIGIN"), mux), ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Addr: addr, Handler: server.CORS(os.Getenv("CORS_ORIGIN"), auth.Middleware(verifier, accounts, log, mux)), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -208,6 +217,15 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	return nil
+}
+
+func firstSet(vs ...string) string {
+	for _, v := range vs {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // devSchedule reads the SHOWDOWN_DEV_* variables; nil when unset.

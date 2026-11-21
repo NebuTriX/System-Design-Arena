@@ -3,15 +3,23 @@ import { ComponentKind, clanKey, clanTag } from '@arena/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 
+import { useState } from 'react';
+
 import { PartIcon } from '@/components/part-icon';
+import { SignInDialog } from '@/components/sign-in';
 import { Num } from '@/components/ui';
 import { profiles } from '@/lib/api';
+import { signInAvailable, useUser } from '@/lib/auth';
 
 const link = 'rounded-lg px-3 py-1.5 text-sm text-text-muted transition-colors duration-fast hover:bg-surface-2 hover:text-text focus-visible:shadow-glow focus-visible:outline-none';
 const active = { className: 'bg-surface-2 !text-text' };
 
+const cta = 'rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-text hover:bg-accent-hover focus-visible:shadow-glow focus-visible:outline-none';
+
 export function SiteHeader() {
   const me = useQuery({ queryKey: ['me'], queryFn: async () => (await profiles.getMe({})).me });
+  const user = useUser();
+  const [signingIn, setSigningIn] = useState(false);
   const player = me.data?.player;
   return (
     <header className="glass-bar sticky top-0 z-30 border-b border-border">
@@ -51,20 +59,39 @@ export function SiteHeader() {
             )}
           </Link>
         </nav>
-        {player?.handle ? (
-          <Link
-            to="/u/$handle"
-            params={{ handle: player.handle }}
-            className="ml-auto flex shrink-0 items-center gap-2 rounded-full sm:ml-0 border border-border bg-surface-2 py-1 pl-1 pr-3 text-sm font-medium hover:border-accent focus-visible:shadow-glow focus-visible:outline-none">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-xs font-semibold uppercase text-text">{player.handle[0]}</span>
-            <span className="max-w-[8rem] truncate">{player.handle}</span>
-          </Link>
-        ) : (
-          <Link to="/me" className="ml-auto shrink-0 rounded-lg sm:ml-0 bg-accent px-3 py-1.5 text-sm font-semibold text-text hover:bg-accent-hover focus-visible:shadow-glow focus-visible:outline-none">
-            Claim handle
-          </Link>
-        )}
+        <div className="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
+          {player?.handle ? (
+            <Link
+              to="/u/$handle"
+              params={{ handle: player.handle }}
+              className="flex items-center gap-2 rounded-full border border-border bg-surface-2 py-1 pl-1 pr-3 text-sm font-medium hover:border-accent focus-visible:shadow-glow focus-visible:outline-none">
+              {user?.photoURL ? (
+                <img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="h-6 w-6 rounded-full" />
+              ) : (
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-xs font-semibold uppercase text-text">{player.handle[0]}</span>
+              )}
+              <span className="max-w-[8rem] truncate">{player.handle}</span>
+            </Link>
+          ) : (
+            user && (
+              <Link to="/me" className={cta}>
+                Claim handle
+              </Link>
+            )
+          )}
+          {signInAvailable && !user && (
+            <button type="button" className={cta} onClick={() => setSigningIn(true)}>
+              Sign in
+            </button>
+          )}
+          {!signInAvailable && !player?.handle && (
+            <Link to="/me" className={cta}>
+              Claim handle
+            </Link>
+          )}
+        </div>
       </div>
+      {signingIn && <SignInDialog onClose={() => setSigningIn(false)} />}
     </header>
   );
 }

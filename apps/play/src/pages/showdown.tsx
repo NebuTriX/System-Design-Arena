@@ -144,7 +144,7 @@ function Standings({ data, phase }: { data: GetShowdownResponse; phase: Showdown
   });
   const res = q.data;
   const titles = data.showdown?.scenarios.map((s) => s.info?.title ?? '') ?? [];
-  const meShown = res?.standings.some((s) => s.player?.playerId === myPlayerId);
+  const meShown = res?.standings.some((s) => s.player?.playerId === myPlayerId());
   const hackable = phase === ShowdownPhase.HACK;
   const views = [
     { value: 'players' as const, label: 'Players' },
@@ -206,7 +206,7 @@ function Standings({ data, phase }: { data: GetShowdownResponse; phase: Showdown
           </div>
           <ol aria-label="Player standings" className="flex flex-col">
             {res.standings.map((s) => (
-              <StandingRow key={s.player?.playerId} s={s} me={s.player?.playerId === myPlayerId} hackable={hackable} titles={titles} />
+              <StandingRow key={s.player?.playerId} s={s} me={s.player?.playerId === myPlayerId()} hackable={hackable} titles={titles} />
             ))}
           </ol>
           {res.me && !meShown && (
@@ -249,7 +249,7 @@ export function ShowdownPage() {
   const now = useShowdownClock(sd);
   const [alerts, setAlerts] = useState<ShowdownEvent[]>([]);
   const connected = useShowdownLive(sd?.id, (ev) => {
-    if (ev.target?.playerId === myPlayerId) setAlerts((a) => [ev, ...a].slice(0, 3));
+    if (ev.target?.playerId === myPlayerId()) setAlerts((a) => [ev, ...a].slice(0, 3));
   });
   const phase = sd ? phaseAt(sd, now) : ShowdownPhase.UNSPECIFIED;
   const byScenario = new Map(data?.entries.map((e) => [e.scenario, e]));

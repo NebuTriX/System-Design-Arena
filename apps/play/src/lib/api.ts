@@ -1,6 +1,8 @@
-import { ConnectError, createClient, type Interceptor } from '@connectrpc/connect';
+import { Code, ConnectError, createClient, type Interceptor } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 import { ClanService, CoachService, DailyService, DefenceService, RedTeamService, ShareCardService, SketchService, MatchService, NotificationService, PreviewService, ProfileService, ShowdownService } from '@arena/core';
+
+import { idToken } from '@/lib/auth';
 
 /**
  * The API's base URL; the live showdown socket is opened on it too. VITE_API_URL wins when set;
@@ -9,13 +11,12 @@ import { ClanService, CoachService, DailyService, DefenceService, RedTeamService
  */
 export const baseUrl = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:8080' : window.location.origin);
 
-// Stand-in identity until Cognito: one random id per browser, kept so the
-// rating survives a reload, sent as X-Player-Id.
-function playerId(): string {
+// Guest identity: one random ID per browser, kept so the rating survives a
+// reload, sent as X-Player-Id. Signed in, the Firebase token goes with it and
+// the server answers with the player ID the request was played as.
+function newGuest(): string {
   const fresh = `web-${Math.random().toString(36).slice(2, 10)}`;
   try {
-    const kept = localStorage.getItem('arena.player');
-    if (kept) return kept;
     localStorage.setItem('arena.player', fresh);
   } catch {
     // Storage can be blocked; a per-load id still plays, unrated history aside.
@@ -23,11 +24,45 @@ function playerId(): string {
   return fresh;
 }
 
-const player = playerId();
+function keptGuest(): string {
+  try {
+    const kept = localStorage.getItem('arena.player');
+    if (kept) return kept;
+  } catch {
+    // see newGuest
+  }
+  return newGuest();
+}
 
-const identify: Interceptor = (next) => (req) => {
-  req.header.set('X-Player-Id', player);
-  return next(req);
+let guest = keptGuest();
+let player = guest;
+
+/**
+ * Starts a fresh guest. Called on sign-out: the old guest ID now belongs to
+ * the account and only plays with its token.
+ */
+export function resetGuest(): void {
+  guest = newGuest();
+  player = guest;
+}
+
+const identify: Interceptor = (next) => async (req) => {
+  const token = await idToken();
+  if (token) req.header.set('Authorization', `Bearer ${token}`);
+  req.header.set('X-Player-Id', guest);
+  try {
+    const res = await next(req);
+    player = res.header.get('X-Player-Id') ?? player;
+    return res;
+  } catch (e) {
+    // This browser's guest became an account that is signed out here: play on as a new guest.
+    if (!token && e instanceof ConnectError && e.code === Code.Unauthenticated) {
+      resetGuest();
+      req.header.set('X-Player-Id', guest);
+      return next(req);
+    }
+    throw e;
+  }
 };
 
 const transport = createConnectTransport({ baseUrl, useBinaryFormat: false, interceptors: [identify] });
@@ -45,8 +80,10 @@ export const sketches = createClient(SketchService, transport);
 export const shareCards = createClient(ShareCardService, transport);
 export const defence = createClient(DefenceService, transport);
 
-/** This browser's stand-in player ID. */
-export const myPlayerId = player;
+/** The player ID this browser plays as: the account's when signed in, else the guest's. */
+export function myPlayerId(): string {
+  return player;
+}
 
 /** The message of a failed call, without Connect's code prefix. */
 export function errorText(e: unknown): string {

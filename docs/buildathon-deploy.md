@@ -1,6 +1,13 @@
 # Buildathon deploy (Cloud Run, asia-south1)
 
-One container (`Dockerfile`): the Go API in in-memory mode with its in-process worker, serving the built `apps/play` at `/play/` (`/` redirects there). `cloudbuild.yaml` builds it, pushes it to Artifact Registry and deploys the Cloud Run service `arena` with exactly one always-on instance (all state is in memory, so a restart or redeploy resets ratings, matches and profiles). Pushes to `buildathon` deploy automatically once the trigger below exists.
+One container (`Dockerfile`): the Go API with its in-process worker and queue, serving the built `apps/play` at `/play/` (`/` redirects there). `cloudbuild.yaml` builds it, pushes it to Artifact Registry and deploys the Cloud Run service `arena` with exactly one always-on instance. Players, ratings, matches and profiles live in Cloud SQL for PostgreSQL (`arena-db`, `DATABASE_URL` from Secret Manager), so they survive redeploys; leaderboards are rebuilt from it at startup. Sign-in is Firebase Authentication (Google and email): the API verifies ID tokens for `FIREBASE_PROJECT_ID`, and a first sign-in keeps the guest's player ID (see `apps/api/pkg/auth`). The trigger `Deploy-trigger` (global region) deploys every push to `buildathon`.
+
+Known gap: the job queue is still in memory, so a submission waiting to be scored at the moment of a redeploy stays unscored.
+
+## Cloud SQL and Firebase (done 2026-11-21)
+
+- Instance `arena-db` (Postgres 17, `db-f1-micro`, asia-south1), database and user `arena`; the URL (Unix socket `/cloudsql/<project>:asia-south1:arena-db`) is the secret `database-url`. The runtime account has `roles/cloudsql.client` and access to the secret. Migrations run at API startup.
+- Firebase project on the same Google Cloud project, Google and Email/Password sign-in on, the Cloud Run domain in Authentication's authorized domains. The web config is public and lives in `apps/play/src/lib/auth.ts`.
 
 ## One-time setup
 

@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 
 import './index.css';
 import { SiteHeader } from '@/components/site-header';
+import { onUserChange } from '@/lib/auth';
 import { BlitzPage } from '@/pages/blitz';
 import { ClanPage } from '@/pages/clan';
 import { ClansPage } from '@/pages/clans';
@@ -133,6 +134,8 @@ declare module '@tanstack/react-router' {
 }
 
 const queries = new QueryClient();
+// Signing in or out can change which player this browser is: refetch everything.
+onUserChange(() => void queries.resetQueries());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -5,6 +5,7 @@ substitutions:
   _REGION: asia-south1
   _REPO: arena
   _SERVICE: arena
+  _SQL_INSTANCE: arena-db
   # Empty means the API's built-in default model.
   _GEMINI_MODEL_FAST: ''
   _GEMINI_MODEL_PRO: ''
@@ -24,8 +25,9 @@ steps:
     name: gcr.io/cloud-builders/docker
     args: ['push', '--all-tags', '${_IMAGE}']
 
-  # One instance, always on, CPU not throttled: matches, ratings and ghosts live
-  # in memory, and the in-process worker and scheduler run between requests.
+  # One instance, always on, CPU not throttled: the in-process worker and
+  # scheduler run between requests. Players, ratings and matches live in Cloud
+  # SQL (DATABASE_URL), so they survive redeploys; sign-in is Firebase Auth.
   - id: deploy
     name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
     entrypoint: gcloud
@@ -45,8 +47,9 @@ steps:
       - --timeout=3600
       # Vertex AI bills the project and unlocks Pro and Nano Banana; the AI Studio
       # key stays as a secret but is unused while AI_BACKEND=vertex.
-      - --set-env-vars=^@^AI_ENABLED=true@AI_BACKEND=vertex@GOOGLE_CLOUD_PROJECT=${PROJECT_ID}@GOOGLE_CLOUD_LOCATION=global@GEMINI_MODEL_FAST=${_GEMINI_MODEL_FAST}@GEMINI_MODEL_PRO=${_GEMINI_MODEL_PRO}
-      - --set-secrets=GEMINI_API_KEY=gemini-api-key:latest
+      - --set-env-vars=^@^AI_ENABLED=true@AI_BACKEND=vertex@GOOGLE_CLOUD_PROJECT=${PROJECT_ID}@GOOGLE_CLOUD_LOCATION=global@GEMINI_MODEL_FAST=${_GEMINI_MODEL_FAST}@GEMINI_MODEL_PRO=${_GEMINI_MODEL_PRO}@FIREBASE_PROJECT_ID=${PROJECT_ID}
+      - --set-secrets=GEMINI_API_KEY=gemini-api-key:latest,DATABASE_URL=database-url:latest
+      - --add-cloudsql-instances=${PROJECT_ID}:${_REGION}:${_SQL_INSTANCE}
 
 images:
   - ${_IMAGE}:${SHORT_SHA}
