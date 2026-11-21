@@ -9,3 +9,12 @@ export const rankText: Record<RankToken, string> = {
   staff: 'text-rank-staff',
   principal: 'text-rank-principal',
 };
+
+export const rankBg: Record<RankToken, string> = {
+  intern: 'bg-rank-intern',
+  junior: 'bg-rank-junior',
+  sde: 'bg-rank-sde',
+  senior: 'bg-rank-senior',
+  staff: 'bg-rank-staff',
+  principal: 'bg-rank-principal',
+};
