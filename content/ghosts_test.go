@@ -25,8 +25,9 @@ func ghostRating(mean int) int {
 	return min(max(MinGhostRating+mean*11/10, MinGhostRating), MaxGhostRating)
 }
 
-// generateGhosts picks ghostsPerScenario designs at evenly spaced places in
-// the scenario's family, ordered by mean score.
+// generateGhosts picks ghostsPerScenario designs whose mean scores are evenly
+// spaced from the family's weakest to its strongest, so every rating has
+// opponents nearby even when most designs score at the extremes.
 func generateGhosts(t *testing.T, s Scenario) []Ghost {
 	fam := family(s.Format, s.Budget)
 	all := make([]scored, len(fam))
@@ -34,11 +35,17 @@ func generateGhosts(t *testing.T, s Scenario) []Ghost {
 		all[i] = play(t, s, c, gateSeeds)
 	}
 	sort.SliceStable(all, func(i, j int) bool { return all[i].mean < all[j].mean })
+	lo, hi := all[0].mean, all[len(all)-1].mean
 	out := make([]Ghost, 0, ghostsPerScenario)
 	last := -1
 	for i := 0; i < ghostsPerScenario; i++ {
-		idx := i * (len(all) - 1) / (ghostsPerScenario - 1)
-		if idx == last {
+		target := lo + i*(hi-lo)/(ghostsPerScenario-1)
+		// The first design at or above the target, or the closer one below.
+		idx := sort.Search(len(all), func(k int) bool { return all[k].mean >= target })
+		if idx == len(all) || idx > 0 && target-all[idx-1].mean < all[idx].mean-target {
+			idx--
+		}
+		if idx <= last {
 			continue
 		}
 		last = idx

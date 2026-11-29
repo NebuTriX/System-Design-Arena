@@ -20,10 +20,10 @@ type Puzzle struct {
 	// The incident's title, as a pager would show it.
 	Title string `json:"title"`
 	// What was seen, never what caused it.
-	Brief   string      `json:"brief"`
-	Tier    Tier        `json:"tier"`
-	Traffic Traffic     `json:"traffic"`
-	Budget  int         `json:"budget"`
+	Brief   string        `json:"brief"`
+	Tier    Tier          `json:"tier"`
+	Traffic Traffic       `json:"traffic"`
+	Budget  int           `json:"budget"`
 	Chaos   sim.ChaosKind `json:"chaos"`
 	// Fixes when the event hits and which part it hits.
 	Seed   uint64      `json:"seed"`
@@ -48,8 +48,8 @@ type Answer struct {
 
 // Limits on puzzle files.
 const (
-	CauseChoices   = 4
-	MaxExplainLen  = 500
+	CauseChoices  = 4
+	MaxExplainLen = 500
 	// Of the moves that fit the budget, at most this share may fix the outage,
 	// so choosing the fix is a real decision.
 	maxFixingPct = 50
@@ -60,7 +60,9 @@ func (p Puzzle) Sim() sim.Scenario {
 	return sim.Scenario{
 		Ticks: p.Traffic.Ticks, BaseRPS: p.Traffic.BaseRPS, PeakRPS: p.Traffic.PeakRPS,
 		JitterPct: p.Traffic.JitterPct, WritePct: p.Traffic.WritePct, Shape: p.Traffic.SimShape(),
-		Budget: p.Budget, Chaos: []sim.ChaosKind{p.Chaos},
+		CDNHitPct: p.Traffic.CDNHitPct, CacheHitPct: p.Traffic.CacheHitPct,
+		StrongConsistency: p.Traffic.StrongConsistency,
+		Budget:            p.Budget, Chaos: []sim.ChaosKind{p.Chaos},
 	}
 }
 

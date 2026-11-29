@@ -8,8 +8,9 @@ import (
 
 // candidate is one design from the family the balance gate plays every
 // scenario with: the chain a Quick Build player can build, plus the forks a
-// Blitz player can draw (a queue that takes the writes, or two databases
-// sharing the load).
+// Blitz player can draw (a queue that takes the writes and drains into the
+// database, two databases sharing the load, or NoSQL for reads with the writes
+// queued into a SQL database of their own).
 type candidate struct {
 	cdn, lb bool
 	app     int
@@ -19,6 +20,9 @@ type candidate struct {
 	queue   int  // queue replicas fed from the app; 0 for none
 	twoDBs  bool // a second, identical database in parallel
 	res     sim.Resilience
+	// sqlWrites: the queue drains into its own SQL database (dbRep replicas)
+	// instead of the NoSQL one that serves reads.
+	sqlWrites bool
 }
 
 func (c candidate) String() string {
@@ -43,6 +47,9 @@ func (c candidate) String() string {
 	}
 	if c.queue > 0 {
 		s += fmt.Sprintf(" queue×%d", c.queue)
+		if c.sqlWrites {
+			s += fmt.Sprintf(" → sql×%d", c.dbRep)
+		}
 	}
 	if c.res.Failover {
 		s += " +failover"
@@ -88,6 +95,16 @@ func (c candidate) design() sim.Design {
 	if c.queue > 0 {
 		nodes = append(nodes, sim.Node{ID: "queue", Kind: sim.KindQueue, Replicas: c.queue})
 		edges = append(edges, sim.Edge{From: "app", To: "queue"})
+		switch {
+		case c.sqlWrites:
+			nodes = append(nodes, sim.Node{ID: "wdb", Kind: sim.KindSQLDB, Replicas: c.dbRep})
+			edges = append(edges, sim.Edge{From: "queue", To: "wdb"})
+		default:
+			edges = append(edges, sim.Edge{From: "queue", To: "db"})
+			if c.twoDBs {
+				edges = append(edges, sim.Edge{From: "queue", To: "db2"})
+			}
+		}
 	}
 	return sim.Design{Nodes: nodes, Edges: edges, Resilience: c.res}
 }
@@ -116,10 +133,17 @@ func family(f Format, budget int) []candidate {
 						for rep := 1; rep <= 3; rep++ {
 							for _, q := range queues {
 								for _, two := range forks {
-									for _, res := range resilienceSets {
-										c := candidate{cdn, lb, app, cache, nosql, rep, q, two, res}
-										if sim.Cost(c.design()) <= budget {
-											out = append(out, c)
+									for _, sqlWrites := range []bool{false, true} {
+										// Writes to their own SQL database only make
+										// sense behind a queue, beside NoSQL reads.
+										if sqlWrites && (q == 0 || !nosql || two) {
+											continue
+										}
+										for _, res := range resilienceSets {
+											c := candidate{cdn, lb, app, cache, nosql, rep, q, two, res, sqlWrites}
+											if sim.Cost(c.design()) <= budget {
+												out = append(out, c)
+											}
 										}
 									}
 								}

@@ -4,7 +4,7 @@
   "brief": "One post takes off. Traffic swells to its peak halfway through and then dies down, like a day of attention squeezed into a minute. Almost everyone is reading the same thing.",
   "tier": "medium",
   "slug": "news-feed",
-  "traffic": { "shape": "wave", "ticks": 60, "base_rps": 300, "peak_rps": 1200, "jitter_pct": 8, "write_pct": 5 },
+  "traffic": { "shape": "wave", "ticks": 60, "base_rps": 300, "peak_rps": 1200, "jitter_pct": 8, "write_pct": 5, "cdn_hit_pct": 70, "cache_hit_pct": 85 },
   "budget": 22,
   "chaos": { "pool": ["hot_key", "cache_flush", "traffic_spike", "slow_dependency"], "count": 2 },
   "notes": "Almost all reads of one item: caching wins big, but a hot key pins that item to one shard and a flush sends the whole crowd to the database at once. Strong designs cache and still keep enough behind the cache to survive it going cold."

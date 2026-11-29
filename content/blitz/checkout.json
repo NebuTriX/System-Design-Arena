@@ -1,14 +1,14 @@
 {
   "id": "checkout",
   "title": "Checkout",
-  "brief": "An online shop's checkout. Traffic climbs to four times its starting level. Four in ten requests are writes (orders, payments, stock updates) and the rest are reads of carts and products. Three things will go wrong.",
+  "brief": "An online shop's checkout. Traffic climbs to three times its starting level. Four in ten requests are writes (orders, payments, stock updates) and the rest are reads of carts and products. Three things will go wrong.",
   "tier": "medium",
   "slug": "e-commerce-checkout",
-  "traffic": { "shape": "ramp", "ticks": 120, "base_rps": 400, "peak_rps": 1600, "jitter_pct": 8, "write_pct": 40 },
-  "budget": 30,
+  "traffic": { "shape": "ramp", "ticks": 120, "base_rps": 400, "peak_rps": 1200, "jitter_pct": 8, "write_pct": 40, "cdn_hit_pct": 15, "cache_hit_pct": 60, "strong_consistency": true },
+  "budget": 34,
   "chaos": {
     "pool": ["traffic_spike", "node_crash", "db_primary_failure", "cache_flush", "hot_key", "slow_dependency"],
     "count": 3
   },
-  "notes": "Writes are heavy enough that a queue or a second database is a real choice: a cache only helps the reads. Strong designs split reads and writes and keep resilience on the database."
+  "notes": "Money, so NoSQL writes are unsafe and the writes belong in SQL. One SQL primary cannot take 40% writes at the peak, so the strong designs shard: two SQL databases side by side, a queue in front to smooth the writes, a cache for the reads and failover on the database."
 }

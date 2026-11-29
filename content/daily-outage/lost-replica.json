@@ -12,7 +12,7 @@
     "jitter_pct": 5,
     "write_pct": 20
   },
-  "budget": 18,
+  "budget": 21,
   "chaos": "db_primary_failure",
   "seed": 6,
   "design": {
@@ -65,6 +65,6 @@
     "cause": "db_primary_failure"
   },
   "explain": "A database node failed. NoSQL keeps serving from the replica that is left, but one replica could not carry the peak, so requests dropped until the node came back.",
-  "fix_note": "Failover brings the lost node back within a few seconds, and a cache in front takes most reads off the database so one replica is enough. Another replica does not fit the budget.",
+  "fix_note": "A cache in front takes most reads off the database, so the one replica left can carry the rest. Failover brings the node back sooner, but NoSQL works twice as hard for every write, and one replica still falls behind before it is back. Another replica does not fit the budget.",
   "notes": "Capacity halves with latency normal, which separates a lost replica from a slow dependency or hot key. Two of five affordable moves fix it (failover or a cache in front); another database replica does not fit the budget."
 }
