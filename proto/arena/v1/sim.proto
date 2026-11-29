@@ -256,6 +256,14 @@ message Review {
   ReviewCode tip = 3;
 }
 
+// One simulator run: what engine/wasm reads (as proto JSON on stdin) when it
+// runs for a server outside the Go API, such as the Reddit game's Devvit server.
+message SimRequest {
+  uint64 seed = 1;
+  Scenario scenario = 2;
+  Design design = 3;
+}
+
 message SimResult {
   uint64 seed = 1;
   repeated ChaosEvent events = 2;
