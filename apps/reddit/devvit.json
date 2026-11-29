@@ -1,0 +1,31 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "hold-the-line",
+  "post": {
+    "dir": "dist/client",
+    "entrypoints": {
+      "default": { "inline": true, "entry": "splash.html", "height": "tall" },
+      "game": { "entry": "game.html" }
+    }
+  },
+  "server": { "dir": "dist/server", "entry": "index.cjs" },
+  "permissions": { "redis": true, "reddit": { "enable": true } },
+  "menu": {
+    "items": [
+      {
+        "label": "Post today’s Hold the Line",
+        "description": "Creates today’s post if it is not up yet",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/post-today"
+      }
+    ]
+  },
+  "triggers": { "onAppInstall": "/internal/triggers/on-app-install" },
+  "scheduler": {
+    "tasks": {
+      "daily-post": { "endpoint": "/internal/cron/daily-post", "cron": "1 0 * * *" }
+    }
+  },
+  "scripts": { "dev": "vite build --watch", "build": "vite build" }
+}

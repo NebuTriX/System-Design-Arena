@@ -1,0 +1,43 @@
+{
+  "name": "@arena/reddit",
+  "private": true,
+  "version": "0.0.0",
+  "license": "BSD-3-Clause",
+  "type": "module",
+  "scripts": {
+    "sim": "node scripts/embed-sim.mjs",
+    "build": "vite build",
+    "check": "tsc -p tsconfig.json && tsc -p tsconfig.client.json",
+    "test": "vitest run",
+    "local": "node scripts/local.mjs",
+    "dev": "devvit playtest",
+    "upload": "devvit upload"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "@arena/config": "workspace:*",
+    "@arena/core": "workspace:*",
+    "@bufbuild/protobuf": "^2.16.0",
+    "@devvit/start": "0.15.6",
+    "@devvit/web": "0.15.6",
+    "@hono/node-server": "2.1.6",
+    "devvit": "0.15.6",
+    "hono": "4.13.17",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "autoprefixer": "^10.6.2",
+    "postcss": "^8.5.32",
+    "tailwindcss": "^3.4.19",
+    "typescript": "catalog:",
+    "vite": "^8.3.5",
+    "vitest": "catalog:"
+  }
+}

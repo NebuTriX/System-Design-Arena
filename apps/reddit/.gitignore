@@ -1,0 +1,6 @@
+node_modules
+dist
+.env
+# Built from engine/wasm by scripts/build-sim-wasm.sh, embedded by `pnpm sim`.
+wasm/*.wasm
+src/shared/sim-wasm.ts
