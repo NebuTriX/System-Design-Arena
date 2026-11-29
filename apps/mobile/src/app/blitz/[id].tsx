@@ -69,8 +69,10 @@ function issueText(i: Issue): string {
       return `${nodeName(i.nodeId)} takes requests but sends them nowhere.`;
     case 'queue_only':
       return `${nodeName(i.nodeId)} only sends to queues. Queues take writes, so reads have nowhere to go.`;
+    case 'undrained':
+      return `${nodeName(i.nodeId)} has no database behind it, so the writes it takes are never stored.`;
     case 'no_store':
-      return 'No database or queue is reachable, so no request can finish.';
+      return 'No database is reachable, so nothing can be stored.';
   }
 }
 

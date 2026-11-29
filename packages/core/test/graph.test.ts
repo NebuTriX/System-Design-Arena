@@ -71,8 +71,14 @@ describe("editing", () => {
     expect(connect(g, "app", "ghost")).toEqual({ ok: false, error: "unknown" });
   });
 
-  it("refuses edges out of a database or queue, which would carry nothing", () => {
+  it("refuses edges out of a database, which would carry nothing", () => {
     expect(connect(simple(), "sql", "app")).toEqual({ ok: false, error: "from_store" });
+  });
+
+  it("lets a queue feed only a database", () => {
+    const g = must(addNode(simple(), ComponentKind.QUEUE));
+    expect(connect(g, "queue", "app")).toEqual({ ok: false, error: "queue_target" });
+    expect(connect(g, "queue", "sql").ok).toBe(true);
   });
 
   it("removes a node together with its edges, but never the client", () => {
@@ -136,7 +142,15 @@ describe("check", () => {
     expect(check(g)).toContainEqual({ code: "queue_only", nodeId: "app" });
     g = must(addNode(g, ComponentKind.SQL_DB));
     g = must(connect(g, "app", "sql"));
+    expect(check(g)).toEqual([{ code: "undrained", nodeId: "queue" }]);
+    g = must(connect(g, "queue", "sql"));
     expect(check(g)).toEqual([]);
+  });
+
+  it("does not count a queue as somewhere requests are stored", () => {
+    let g = must(addNode(newGraph(), ComponentKind.QUEUE));
+    g = must(connect(g, CLIENT_ID, "queue"));
+    expect(check(g)).toEqual([{ code: "queue_only", nodeId: CLIENT_ID }, { code: "undrained", nodeId: "queue" }, { code: "no_store" }]);
   });
 });
 
