@@ -8,7 +8,11 @@
 // The model is a per-tick fluid simulation: each tick the client offers some
 // number of requests, which flow through the design in topological order.
 // Every node serves up to capacity*replicas requests and drops the rest;
-// nodes with no usable downstream drop what they cannot hand on. Chaos events
+// nodes with no usable downstream drop what they cannot hand on. A SQL database
+// takes every write on its primary, so its replicas add read capacity only. A
+// queue answers writes at once and holds them until the databases behind it
+// have spare capacity; whatever is still queued when the run ends was never
+// stored. Chaos events
 // (chaos.go) modify capacity, latency, hit rate or traffic for a window of
 // ticks, and the design's Resilience settings change how it copes.
 package sim
@@ -29,8 +33,8 @@ const (
 )
 
 const (
-	warnUtilPct        = 85
-	failureDropPct     = 5
+	warnUtilPct    = 85
+	failureDropPct = 5
 
 	// A node that fails to serve requests also holds its callers up: callers
 	// lose stallPct percent of the capacity they spent on requests the node
@@ -68,7 +72,9 @@ const (
 // NodeTick is one node's metrics for one tick. Load = Served + Dropped.
 // Served counts requests that left the node successfully (completed here or
 // forwarded); Dropped counts overload drops, requests shed by an open circuit
-// breaker, and requests with nowhere to go.
+// breaker, and requests with nowhere to go. A database's Load includes the
+// writes it took from queues. Backlog is how many writes a queue holds at the
+// end of the tick (0 for other parts).
 type NodeTick struct {
 	ID      string
 	Load    int
@@ -76,6 +82,7 @@ type NodeTick struct {
 	Dropped int
 	UtilPct int
 	Health  Health
+	Backlog int
 }
 
 // LinkTick is the traffic on one edge for one tick. Sent reached the edge's
@@ -115,8 +122,11 @@ type FailureMoment struct {
 // Availability is in permille (0..1000). Score is 0..1000 and is the sum of
 // three parts, so a review can say where points were lost:
 //
-//   - ReliabilityPts (0..700): full marks at 99.9% availability, losing 5
-//     points for every permille below that.
+//   - ReliabilityPts (0..700): full marks at 99.9% of requests kept, losing 5
+//     points for every permille below that. A request is kept when it
+//     completed and was not lost later: Unsafe writes (taken by NoSQL in a
+//     strongly consistent scenario) and Unfinished ones (still queued at the
+//     end) count against it like drops.
 //   - LatencyPts (0..200): full marks at or under 60 ms average, none at 260 ms.
 //   - EfficiencyPts (0..100): the share of the budget left unspent. Scenarios
 //     without a budget award it in full.
@@ -135,6 +145,8 @@ type Summary struct {
 	EfficiencyPts        int
 	Cost                 int
 	Budget               int
+	Unsafe               int
+	Unfinished           int
 }
 
 const (
@@ -149,7 +161,11 @@ const (
 
 // score splits a run's summary into its three parts and their total.
 func (s *Summary) score() {
-	s.ReliabilityPts = max(reliabilityMax-reliabilityPerMill*max(reliabilityFullAt-s.AvailabilityPermille, 0), 0)
+	kept := s.AvailabilityPermille
+	if s.Offered > 0 {
+		kept = min(max(s.Completed-s.Unsafe-s.Unfinished, 0)*1000/s.Offered, 1000)
+	}
+	s.ReliabilityPts = max(reliabilityMax-reliabilityPerMill*max(reliabilityFullAt-kept, 0), 0)
 	switch {
 	case s.AvgLatencyMs <= latencyFullMs:
 		s.LatencyPts = latencyMax
@@ -177,47 +193,74 @@ type Result struct {
 	Ticks   []Tick
 	Failure *FailureMoment
 	Summary Summary
+
+	// For the review: the first SQL database whose primary could not take
+	// every write, and on how many ticks.
+	writeBound      string
+	writeBoundTicks int
 }
 
-// flow is a batch of requests with the sum of their latencies in ms.
+// flow is a batch of requests with the sum of their latencies in ms. writes is
+// how many of them are writes: caches and CDNs answer only reads, so the write
+// share grows as traffic passes them, and the parts behind see the real mix.
 type flow struct {
-	count int
-	lat   int64
+	count  int
+	writes int
+	lat    int64
 }
 
+// portion takes count requests from f with the same write share and latency.
 func (f flow) portion(count int) flow {
+	if f.count == 0 {
+		return flow{}
+	}
+	return flow{count: count, writes: f.writes * count / f.count, lat: f.lat * int64(count) / int64(f.count)}
+}
+
+// reads takes count requests from f's reads only.
+func (f flow) readPortion(count int) flow {
 	if f.count == 0 {
 		return flow{}
 	}
 	return flow{count: count, lat: f.lat * int64(count) / int64(f.count)}
 }
 
+func (f flow) minus(o flow) flow {
+	return flow{count: f.count - o.count, writes: f.writes - o.writes, lat: f.lat - o.lat}
+}
+
 func (f *flow) add(o flow) {
 	f.count += o.count
+	f.writes += o.writes
 	f.lat += o.lat
 }
 
-// split divides f across n edges: even counts, remainder to the earlier
-// edges, latency shared in proportion to count.
+// split divides f across n edges: even counts and even writes, remainders to
+// the earlier edges, latency shared in proportion to count.
 func split(f flow, n int) []flow {
 	parts := make([]flow, n)
 	base, rem := f.count/n, f.count%n
+	wbase, wrem := f.writes/n, f.writes%n
 	for i := range parts {
-		c := base
+		c, w := base, wbase
 		if i < rem {
 			c++
 		}
+		if i < wrem {
+			w++
+		}
 		parts[i] = f.portion(c)
+		parts[i].writes = min(w, c)
 	}
 	return parts
 }
 
 // route divides what node i forwards across its outgoing edges. Without a queue
 // among them it is an even split, so parallel branches share the load. A queue
-// only takes writes: the write share of the traffic goes to the queue edges and
-// the reads are split across the other edges. Reads with no other edge to go to
-// come back as lost, a dead end.
-func (g *graph) route(i int, f flow, writePct int) (parts []flow, lost flow) {
+// only takes writes: the writes go to the queue edges and the reads are split
+// across the other edges. Reads with no other edge to go to come back as lost,
+// a dead end.
+func (g *graph) route(i int, f flow) (parts []flow, lost flow) {
 	edges := g.out[i]
 	queues := 0
 	for _, c := range edges {
@@ -228,8 +271,9 @@ func (g *graph) route(i int, f flow, writePct int) (parts []flow, lost flow) {
 	if queues == 0 {
 		return split(f, len(edges)), flow{}
 	}
-	writes := f.portion(f.count * writePct / 100)
-	reads := flow{count: f.count - writes.count, lat: f.lat - writes.lat}
+	writes := f.portion(f.writes)
+	writes.writes = writes.count
+	reads := f.minus(writes)
 	var toQueues, toReads []flow
 	toQueues = split(writes, queues)
 	if others := len(edges) - queues; others > 0 {
@@ -253,8 +297,9 @@ func (g *graph) route(i int, f flow, writePct int) (parts []flow, lost flow) {
 
 // state carries what one tick leaves for the next.
 type state struct {
-	open  []int // circuit breaker: ticks left that traffic to the node is shed
-	stall []int // capacity each node loses this tick to stalled calls
+	open    []int // circuit breaker: ticks left that traffic to the node is shed
+	stall   []int // capacity each node loses this tick to stalled calls
+	backlog []int // writes each queue holds
 }
 
 // Run simulates a design against the scenario's traffic and chaos, both
@@ -281,7 +326,7 @@ func Run(seed uint64, s Scenario, d Design) (Result, error) {
 	for _, ev := range plan {
 		res.Events = append(res.Events, ev.ChaosEvent)
 	}
-	st := &state{open: make([]int, len(g.nodes)), stall: make([]int, len(g.nodes))}
+	st := &state{open: make([]int, len(g.nodes)), stall: make([]int, len(g.nodes)), backlog: make([]int, len(g.nodes))}
 	pending := make([]int, retryDelay) // retries scheduled; index 0 enters this tick
 	var totLat int64
 	totAttempts := 0
@@ -297,8 +342,9 @@ func Run(seed uint64, s Scenario, d Design) (Result, error) {
 			pending[retryDelay-1] = 0
 		}
 		entering := flow{count: offered + retried, lat: int64(retried) * retryLatencyMs}
+		entering.writes = entering.count * s.WritePct / 100
 
-		out := g.step(t, entering, fx, st, d.Resilience.CircuitBreaker, s.WritePct)
+		out := g.step(t, entering, fx, st, d.Resilience.CircuitBreaker, s)
 		out.tick.Offered = offered
 		out.tick.Retried = retried
 
@@ -324,6 +370,13 @@ func Run(seed uint64, s Scenario, d Design) (Result, error) {
 
 		res.Summary.Offered += offered
 		res.Summary.Completed += out.tick.Completed
+		res.Summary.Unsafe += out.unsafe
+		if out.writeBound != "" {
+			if res.writeBound == "" {
+				res.writeBound = out.writeBound
+			}
+			res.writeBoundTicks++
+		}
 
 		if res.Failure == nil && entering.count > 0 && out.tick.Dropped*100 > entering.count*failureDropPct {
 			res.Failure = &FailureMoment{Tick: t, NodeID: out.culprit.id, Reason: out.culprit.reason}
@@ -340,6 +393,9 @@ func Run(seed uint64, s Scenario, d Design) (Result, error) {
 		sum.AvgLatencyMs = int(totLat / int64(totAttempts))
 	}
 	sum.Cost, sum.Budget = Cost(d), s.Budget
+	for _, b := range st.backlog {
+		sum.Unfinished += b
+	}
 	sum.score()
 	return res, nil
 }
@@ -405,11 +461,14 @@ type stepOut struct {
 	completed flow
 	culprit   culprit
 	retryable int // overload drops, eligible for retry
+	unsafe    int // writes a NoSQL store took in a strongly consistent scenario
+	// writeBound is the first SQL database whose primary refused writes.
+	writeBound string
 }
 
 // step pushes one tick of traffic through the graph and updates st for the
 // next tick. The caller fills in Tick.Offered and Tick.Retried.
-func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool, writePct int) stepOut {
+func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool, s Scenario) stepOut {
 	n := len(g.nodes)
 	inbound := make([]flow, n)
 	inbound[g.client] = entering
@@ -420,7 +479,8 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool,
 	sent := make([][]int, n)
 	links := make([]LinkTick, g.nEdges)
 	var completed flow
-	totalDropped, retryable := 0, 0
+	totalDropped, retryable, unsafe := 0, 0, 0
+	writeBound := ""
 
 	for _, i := range g.order {
 		nd := g.nodes[i]
@@ -431,6 +491,7 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool,
 		var served flow
 		util := 0
 		overload := 0
+		pulled := 0 // writes taken from queues
 		if sp.behavior == source {
 			served = in
 		} else {
@@ -442,6 +503,18 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool,
 				replicas = 1
 			}
 			replicas = max(replicas, 0)
+			// A SQL database whose primary failed serves reads from its other
+			// replicas and fails every write; with no other replica it is dark.
+			offered := in
+			if f.primaryDown {
+				replicas--
+				writes := in.portion(in.writes)
+				writes.writes = writes.count
+				offered = in.minus(writes)
+				if replicas < 1 {
+					offered = flow{}
+				}
+			}
 			// App replicas beyond the first only add part of a server's capacity
 			// unless a load balancer fronts them: without one, traffic lands
 			// unevenly and some replicas sit idle.
@@ -450,17 +523,61 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool,
 				scaled = 100 + (replicas-1)*unbalancedScaledPct
 			}
 			capTotal := max(sp.capacity*scaled/100*f.capPct/100-st.stall[i], 0)
+			// A SQL database writes on its primary only: one replica's share.
+			writeCap := capTotal
+			if sp.writesOnPrimary && scaled > 0 {
+				writeCap = capTotal * 100 / scaled
+			}
+			served = offered
+			if offered.writes > writeCap {
+				writes := offered.portion(offered.writes)
+				writes.writes = writes.count
+				kept := writes.portion(writeCap)
+				kept.writes = kept.count
+				served = offered.minus(writes)
+				served.add(kept)
+				if writeBound == "" {
+					writeBound = nd.ID
+				}
+			}
+			if served.count > capTotal {
+				served = served.portion(capTotal)
+			}
+			// A database takes writes from the queues in front of it with
+			// whatever capacity its callers left, in edge order.
+			for _, qe := range g.drains[i] {
+				room := min(capTotal-served.count, writeCap-served.writes) - pulled
+				if f.primaryDown {
+					room = 0
+				}
+				take := min(max(room, 0), st.backlog[qe.queue])
+				st.backlog[qe.queue] -= take
+				pulled += take
+				links[qe.edge].Sent = take
+			}
+			load := offered.count + pulled
 			switch {
 			case capTotal > 0:
-				util = in.count * 100 / capTotal
-			case in.count > 0:
+				util = load * 100 / capTotal
+			case load > 0:
 				util = 999
+			}
+			switch {
+			case writeCap > 0:
+				util = max(util, offered.writes*100/writeCap)
+			case offered.writes > 0:
+				util = 999
+			}
+			if offered.count < in.count {
+				util = max(util, 100) // refusing requests: show it as full
 			}
 			u := min(util, 100)
 			nodeLat := (sp.latencyMs + sp.latencyMs*3*u*u/10000) * f.latMult
-			served = in.portion(min(in.count, capTotal))
 			served.lat += int64(served.count) * int64(nodeLat)
 			overload = in.count - served.count
+			if s.StrongConsistency && nd.Kind == KindNoSQLDB {
+				unsafe += served.writes + pulled
+			}
 		}
 
 		forward := served
@@ -468,13 +585,18 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool,
 		case terminal:
 			completed.add(served)
 			forward = flow{}
+		case buffer:
+			// The caller has its answer; the write waits for a database.
+			completed.add(served)
+			st.backlog[i] += served.count
+			forward = flow{}
 		case hitOrForward:
-			// Writes cannot be answered from a cache, so only the read share
-			// of what arrives can hit.
-			hitPct := sp.hitPct * f.hitScalePct / 100 * (100 - writePct) / 100
-			hits := served.portion(served.count * hitPct / 100)
+			// Writes cannot be answered from a cache, so only the reads that
+			// arrive can hit, at the scenario's rate for this part.
+			hitPct := s.HitPct(nd.Kind) * f.hitScalePct / 100
+			hits := served.readPortion((served.count - served.writes) * hitPct / 100)
 			completed.add(hits)
-			forward = flow{count: served.count - hits.count, lat: served.lat - hits.lat}
+			forward = served.minus(hits)
 		}
 
 		deadEnd, shed := 0, 0
@@ -483,7 +605,7 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool,
 				deadEnd = forward.count
 			} else {
 				sent[i] = make([]int, len(g.out[i]))
-				parts, lost := g.route(i, forward, writePct)
+				parts, lost := g.route(i, forward)
 				deadEnd += lost.count
 				for k, part := range parts {
 					c := g.out[i][k]
@@ -519,11 +641,17 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool,
 		}
 		nodes[i] = NodeTick{
 			ID:      nd.ID,
-			Load:    in.count,
-			Served:  in.count - dropped,
+			Load:    in.count + pulled,
+			Served:  in.count + pulled - dropped,
 			Dropped: dropped,
 			UtilPct: min(util, 999),
 			Health:  health,
+		}
+	}
+	// Queues report what they still hold once every database has drained them.
+	for i, nd := range g.nodes {
+		if nd.Kind == KindQueue {
+			nodes[i].Backlog = st.backlog[i]
 		}
 	}
 
@@ -577,5 +705,5 @@ func (g *graph) step(t int, entering flow, fx []nodeFx, st *state, breaker bool,
 	if completed.count > 0 {
 		tick.AvgLatencyMs = int(completed.lat / int64(completed.count))
 	}
-	return stepOut{tick: tick, completed: completed, culprit: worst, retryable: retryable}
+	return stepOut{tick: tick, completed: completed, culprit: worst, retryable: retryable, unsafe: unsafe, writeBound: writeBound}
 }

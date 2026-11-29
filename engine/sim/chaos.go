@@ -127,6 +127,7 @@ func schedule(seed uint64, s Scenario, g *graph, res Resilience) []plannedEvent 
 // nodeFx are the chaos modifiers on one node for one tick.
 type nodeFx struct {
 	crashed      bool // half the replicas (rounded up) are down
+	primaryDown  bool // a SQL primary failed: replicas serve reads, writes fail
 	capPct       int
 	flatReplicas bool // replicas stop helping (hot key)
 	latMult      int
@@ -157,12 +158,14 @@ func effects(plan []plannedEvent, t int, kinds []Kind) (int, []nodeFx) {
 		case ChaosNodeCrash:
 			f.crashed = true
 		case ChaosDBFailure:
-			// SQL loses its primary and serves nothing until failover. NoSQL
-			// has no primary: it loses half its replicas, like a crash.
+			// SQL loses its primary: until failover its replicas keep serving
+			// reads but every write fails, and a database with no replica
+			// serves nothing. NoSQL has no primary: it loses half its
+			// replicas, like a crash.
 			if kinds[ev.target] == KindNoSQLDB {
 				f.crashed = true
 			} else {
-				f.capPct = 0
+				f.primaryDown = true
 			}
 		case ChaosCacheFlush:
 			// Hit rate restarts at zero and recovers linearly over the event.

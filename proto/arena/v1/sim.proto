@@ -99,6 +99,14 @@ message Scenario {
   // Most a design may spend (see Summary.cost); 0 means no cap.
   int32 budget = 7;
   TrafficShape shape = 8;
+  // How cacheable the traffic is: the share of reads a CDN or a cache answers.
+  // Static pages suit a CDN, personal data does not. 0 means the part's usual
+  // rate (ComponentPrice.hit_pct of the engine's price list).
+  int32 cdn_hit_pct = 9;
+  int32 cache_hit_pct = 10;
+  // Data that must never be wrong, such as money: every write a NoSQL store
+  // takes counts as unsafe and costs reliability (Summary.unsafe).
+  bool strong_consistency = 11;
 }
 
 // What each part costs against Scenario.budget, and how it performs. The server
@@ -111,8 +119,12 @@ message ComponentPrice {
   int32 capacity = 3;
   // Latency one replica adds at low load, in ms.
   int32 latency_ms = 4;
-  // Share of reads answered here (caches and CDNs), in percent.
+  // Share of reads answered here (caches and CDNs), in percent. A match's price
+  // list carries its scenario's rate.
   int32 hit_pct = 5;
+  // Every write goes to one replica, the primary (SQL): replicas add read
+  // capacity but no write capacity.
+  bool writes_on_primary = 6;
 }
 
 message Prices {
@@ -139,6 +151,8 @@ message NodeTick {
   int32 dropped = 4;
   int32 util_pct = 5;
   Health health = 6;
+  // Writes a queue holds at the end of the tick, waiting for a database.
+  int32 backlog = 7;
 }
 
 // Traffic on one edge for one tick. sent reached the edge's target; shed was
@@ -180,6 +194,11 @@ message Summary {
   int32 efficiency_points = 10;  // 0..100, share of the budget left unspent
   int32 cost = 11;
   int32 budget = 12;
+  // Answered but not kept, so they count against reliability like drops:
+  // writes a NoSQL store took under strong consistency, and writes still
+  // queued when the run ended.
+  int64 unsafe = 13;
+  int64 unfinished = 14;
 }
 
 enum ReviewCode {
@@ -200,6 +219,12 @@ enum ReviewCode {
   REVIEW_CODE_RETRY_STORM = 16;
   REVIEW_CODE_APP_SATURATED = 17;
   REVIEW_CODE_OVERSPENT = 18;
+  // value: unsafe writes as a share of all requests, in percent.
+  REVIEW_CODE_UNSAFE_WRITES = 19;
+  // value: writes still queued at the end.
+  REVIEW_CODE_QUEUE_BACKLOG = 20;
+  // value: ticks the SQL primary refused writes.
+  REVIEW_CODE_PRIMARY_WRITES = 21;
 
   // Decisions that paid off.
   REVIEW_CODE_FAILOVER_PAID_OFF = 100;

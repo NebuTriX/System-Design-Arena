@@ -78,15 +78,40 @@ func Shapes() []Shape { return []Shape{ShapeRamp, ShapeWave, ShapeBurst, ShapePl
 // WritePct is the share of requests that are writes: caches and CDNs cannot
 // answer them, so they always reach the database. Budget caps what a design may
 // spend (see Cost); 0 means no cap.
+//
+// CDNHitPct and CacheHitPct say how cacheable the traffic is: the share of
+// reads a CDN or a cache answers. Static pages suit a CDN; personal data does
+// not, though a cache may still help. 0 means the part's usual rate (SpecOf).
+// In a strongly consistent scenario the hit rates are the share of reads that
+// are safe to answer from a copy.
+//
+// StrongConsistency marks data that must never be wrong, such as money: every
+// write a NoSQL store takes counts as unsafe (it cannot promise the write is
+// seen everywhere or applied once) and costs reliability like a failed request.
 type Scenario struct {
-	Ticks     int
-	BaseRPS   int
-	PeakRPS   int
-	JitterPct int
-	WritePct  int
-	Budget    int
-	Chaos     []ChaosKind
-	Shape     Shape
+	Ticks             int
+	BaseRPS           int
+	PeakRPS           int
+	JitterPct         int
+	WritePct          int
+	Budget            int
+	Chaos             []ChaosKind
+	Shape             Shape
+	CDNHitPct         int
+	CacheHitPct       int
+	StrongConsistency bool
+}
+
+// HitPct is the share of the reads reaching a component of kind k that it
+// answers in this scenario; 0 for parts that are not caches.
+func (s Scenario) HitPct(k Kind) int {
+	switch {
+	case k == KindCDN && s.CDNHitPct > 0:
+		return s.CDNHitPct
+	case k == KindCache && s.CacheHitPct > 0:
+		return s.CacheHitPct
+	}
+	return specs[k].hitPct
 }
 
 const (
@@ -120,6 +145,8 @@ func (s Scenario) validate() error {
 		return invalid("write share %d out of range 0..%d", s.WritePct, MaxWritePct)
 	case s.Budget < 0 || s.Budget > MaxBudget:
 		return invalid("budget %d out of range 0..%d", s.Budget, MaxBudget)
+	case s.CDNHitPct < 0 || s.CDNHitPct > 100 || s.CacheHitPct < 0 || s.CacheHitPct > 100:
+		return invalid("hit rates %d and %d out of range 0..100", s.CDNHitPct, s.CacheHitPct)
 	case len(s.Chaos) > MaxChaosEvents:
 		return invalid("%d chaos events exceeds the maximum of %d", len(s.Chaos), MaxChaosEvents)
 	case !validShape(s.Shape):
@@ -154,6 +181,14 @@ type graph struct {
 	client int
 	// balanced[i] is true when a load balancer sits directly in front of node i.
 	balanced []bool
+	// drains[i] lists the queue edges into database i, in design edge order: the
+	// queues it takes writes from when it has spare capacity.
+	drains [][]queueEdge
+}
+
+type queueEdge struct {
+	queue int // node index of the queue
+	edge  int // index in Design.Edges
 }
 
 func (d Design) compile() (*graph, error) {
@@ -205,6 +240,8 @@ func (d Design) compile() (*graph, error) {
 			return nil, invalid("edge %s -> %s points into the client", e.From, e.To)
 		case seen[e]:
 			return nil, invalid("duplicate edge %s -> %s", e.From, e.To)
+		case d.Nodes[from].Kind == KindQueue && !IsDatabase(d.Nodes[to].Kind):
+			return nil, invalid("edge %s -> %s: a queue can only drain into a database", e.From, e.To)
 		}
 		seen[e] = true
 		out[from] = append(out[from], to)
@@ -238,8 +275,15 @@ func (d Design) compile() (*graph, error) {
 			balanced[to] = true
 		}
 	}
+	drains := make([][]queueEdge, n)
+	for ei, e := range d.Edges {
+		from, to := index[e.From], index[e.To]
+		if d.Nodes[from].Kind == KindQueue {
+			drains[to] = append(drains[to], queueEdge{queue: from, edge: ei})
+		}
+	}
 	return &graph{
 		nodes: d.Nodes, out: out, edgeOf: edgeOf, nEdges: len(d.Edges),
-		order: order, client: client, balanced: balanced,
+		order: order, client: client, balanced: balanced, drains: drains,
 	}, nil
 }

@@ -103,6 +103,10 @@ func ScenarioFromProto(s *arenav1.Scenario) (sim.Scenario, error) {
 		JitterPct: int(s.GetJitterPct()),
 		WritePct:  int(s.GetWritePct()),
 		Budget:    int(s.GetBudget()),
+
+		CDNHitPct:         int(s.GetCdnHitPct()),
+		CacheHitPct:       int(s.GetCacheHitPct()),
+		StrongConsistency: s.GetStrongConsistency(),
 	}
 	shape, ok := shapeFromProto(s.GetShape())
 	if !ok {
@@ -129,6 +133,10 @@ func ScenarioToProto(s sim.Scenario) *arenav1.Scenario {
 		WritePct:  int32(s.WritePct),
 		Budget:    int32(s.Budget),
 		Shape:     shapeToProto(s.Shape),
+
+		CdnHitPct:         int32(s.CDNHitPct),
+		CacheHitPct:       int32(s.CacheHitPct),
+		StrongConsistency: s.StrongConsistency,
 	}
 	for _, c := range s.Chaos {
 		out.Chaos = append(out.Chaos, chaosToProto(c))
@@ -189,6 +197,8 @@ func ResultToProto(r sim.Result, s sim.Scenario, d sim.Design) *arenav1.SimResul
 			EfficiencyPoints:     int32(r.Summary.EfficiencyPts),
 			Cost:                 int32(r.Summary.Cost),
 			Budget:               int32(r.Summary.Budget),
+			Unsafe:               int64(r.Summary.Unsafe),
+			Unfinished:           int64(r.Summary.Unfinished),
 		},
 	}
 	for _, e := range r.Events {
@@ -218,6 +228,7 @@ func ResultToProto(r sim.Result, s sim.Scenario, d sim.Design) *arenav1.SimResul
 				Dropped: int32(n.Dropped),
 				UtilPct: int32(n.UtilPct),
 				Health:  healthToProto(n.Health),
+				Backlog: int32(n.Backlog),
 			})
 		}
 		tick.Links = make([]*arenav1.LinkTick, 0, len(t.Links))
@@ -234,13 +245,25 @@ func ResultToProto(r sim.Result, s sim.Scenario, d sim.Design) *arenav1.SimResul
 
 // PricesToProto is the engine's price list in wire form, in a fixed component
 // order, so clients can show the cost of a design while it is being built.
-func PricesToProto() *arenav1.Prices {
+func PricesToProto() *arenav1.Prices { return PricesFor(sim.Scenario{}) }
+
+// PricesForMatch is PricesFor a wire scenario; a scenario that does not convert
+// gets the usual rates.
+func PricesForMatch(s *arenav1.Scenario) *arenav1.Prices {
+	sc, _ := ScenarioFromProto(s)
+	return PricesFor(sc)
+}
+
+// PricesFor is the price list for one scenario: the same prices, with the hit
+// rates of caches and CDNs set to how cacheable that scenario's traffic is.
+func PricesFor(s sim.Scenario) *arenav1.Prices {
 	out := &arenav1.Prices{}
 	for _, e := range kinds {
-		capacity, latency, hit := sim.SpecOf(e.sim)
+		capacity, latency, _ := sim.SpecOf(e.sim)
 		out.Components = append(out.Components, &arenav1.ComponentPrice{
 			Kind: e.wire, PerReplica: int32(sim.PriceOf(e.sim)),
-			Capacity: int32(capacity), LatencyMs: int32(latency), HitPct: int32(hit),
+			Capacity: int32(capacity), LatencyMs: int32(latency), HitPct: int32(s.HitPct(e.sim)),
+			WritesOnPrimary: sim.WritesOnPrimary(e.sim),
 		})
 	}
 	f, r, b := sim.ResiliencePrices()
@@ -264,6 +287,9 @@ var reviewCodes = []struct {
 	{arenav1.ReviewCode_REVIEW_CODE_RETRY_STORM, sim.ReviewRetryStorm},
 	{arenav1.ReviewCode_REVIEW_CODE_APP_SATURATED, sim.ReviewAppSaturated},
 	{arenav1.ReviewCode_REVIEW_CODE_OVERSPENT, sim.ReviewOverspent},
+	{arenav1.ReviewCode_REVIEW_CODE_UNSAFE_WRITES, sim.ReviewUnsafeWrites},
+	{arenav1.ReviewCode_REVIEW_CODE_QUEUE_BACKLOG, sim.ReviewQueueBacklog},
+	{arenav1.ReviewCode_REVIEW_CODE_PRIMARY_WRITES, sim.ReviewPrimaryWrites},
 	{arenav1.ReviewCode_REVIEW_CODE_FAILOVER_PAID_OFF, sim.ReviewFailoverPaidOff},
 	{arenav1.ReviewCode_REVIEW_CODE_BREAKER_PAID_OFF, sim.ReviewBreakerPaidOff},
 	{arenav1.ReviewCode_REVIEW_CODE_CHEAP_AND_STEADY, sim.ReviewCheapAndSteady},

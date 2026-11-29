@@ -33,6 +33,9 @@ const (
 	hitOrForward
 	// terminal completes every request it serves.
 	terminal
+	// buffer (a queue) accepts writes and answers the caller at once, then holds
+	// them until the databases behind it have spare capacity to take them.
+	buffer
 )
 
 // spec holds the v0 balance numbers. Capacity is requests per tick per
@@ -43,17 +46,24 @@ type spec struct {
 	latencyMs int
 	hitPct    int
 	cost      int // budget units per replica
+	// writesOnPrimary: every write goes to one replica, the primary, so extra
+	// replicas add read capacity but no write capacity. SQL works this way and
+	// in return keeps data consistent (Scenario.StrongConsistency); a NoSQL
+	// store spreads writes over all its replicas but gives up that guarantee.
+	writesOnPrimary bool
 }
 
+// Every part has a situation it suits and one it does not (the tradeoff table
+// in docs/balance.md); keep it that way when changing these numbers.
 var specs = map[Kind]spec{
 	KindClient:       {behavior: source},
-	KindCDN:          {behavior: hitOrForward, capacity: 5000, latencyMs: 5, hitPct: 55, cost: 4},
+	KindCDN:          {behavior: hitOrForward, capacity: 5000, latencyMs: 5, hitPct: 55, cost: 6},
 	KindLoadBalancer: {behavior: passThrough, capacity: 20000, latencyMs: 1, cost: 1},
 	KindAppServer:    {behavior: passThrough, capacity: 400, latencyMs: 20, cost: 2},
-	KindCache:        {behavior: hitOrForward, capacity: 8000, latencyMs: 2, hitPct: 80, cost: 3},
-	KindSQLDB:        {behavior: terminal, capacity: 300, latencyMs: 15, cost: 3},
-	KindNoSQLDB:      {behavior: terminal, capacity: 600, latencyMs: 8, cost: 4},
-	KindQueue:        {behavior: terminal, capacity: 1000, latencyMs: 3, cost: 3},
+	KindCache:        {behavior: hitOrForward, capacity: 8000, latencyMs: 2, hitPct: 80, cost: 4},
+	KindSQLDB:        {behavior: terminal, capacity: 300, latencyMs: 15, cost: 3, writesOnPrimary: true},
+	KindNoSQLDB:      {behavior: terminal, capacity: 600, latencyMs: 8, cost: 5},
+	KindQueue:        {behavior: buffer, capacity: 1000, latencyMs: 3, cost: 3},
 }
 
 // Budget units each resilience setting costs.
@@ -72,6 +82,13 @@ func SpecOf(k Kind) (capacity, latencyMs, hitPct int) {
 	s := specs[k]
 	return s.capacity, s.latencyMs, s.hitPct
 }
+
+// WritesOnPrimary reports whether every write to a component goes to a single
+// replica, so replicas scale its reads but not its writes.
+func WritesOnPrimary(k Kind) bool { return specs[k].writesOnPrimary }
+
+// IsDatabase reports whether k stores data: the only parts a queue may drain into.
+func IsDatabase(k Kind) bool { return k == KindSQLDB || k == KindNoSQLDB }
 
 // UnbalancedReplicaPct is the share of a server's capacity each app replica
 // beyond the first adds when no load balancer sits in front of it.

@@ -10,13 +10,13 @@ func TestCostAddsReplicasAndResilience(t *testing.T) {
 		Nodes: []Node{node("client", KindClient, 1), node("cdn", KindCDN, 1), node("app", KindAppServer, 3), node("db", KindSQLDB, 2)},
 		Edges: []Edge{{"client", "cdn"}, {"cdn", "app"}, {"app", "db"}},
 	}
-	// cdn 4 + app 3x2 + db 2x3 = 16; the client is free.
-	if got := Cost(d); got != 16 {
-		t.Fatalf("cost %d, want 16", got)
+	// cdn 6 + app 3x2 + db 2x3 = 18; the client is free.
+	if got := Cost(d); got != 18 {
+		t.Fatalf("cost %d, want 18", got)
 	}
 	d.Resilience = Resilience{Failover: true, RetryBackoff: true, CircuitBreaker: true}
-	if got := Cost(d); got != 16+costFailover+costRetryBackoff+costCircuitBreaker {
-		t.Fatalf("cost with resilience %d, want %d", got, 16+4)
+	if got := Cost(d); got != 18+costFailover+costRetryBackoff+costCircuitBreaker {
+		t.Fatalf("cost with resilience %d, want %d", got, 18+4)
 	}
 }
 
@@ -121,6 +121,57 @@ func TestWritesBypassCaches(t *testing.T) {
 	}
 }
 
+// Caches change the mix: the database behind a cache sees the writes plus the
+// reads that missed, so a queue behind a cache takes every write, not the
+// scenario's write share of what is left.
+func TestQueueBehindCacheTakesEveryWrite(t *testing.T) {
+	d := Design{
+		Nodes: []Node{node("client", KindClient, 1), node("app", KindAppServer, 10), node("cache", KindCache, 1), node("db", KindNoSQLDB, 5), node("queue", KindQueue, 2)},
+		Edges: []Edge{{"client", "app"}, {"app", "cache"}, {"cache", "db"}, {"cache", "queue"}},
+	}
+	sc := flat(1000, 5)
+	sc.WritePct = 30
+	sc.JitterPct = 0
+	r := mustRun(t, 1, sc, d)
+	tk := r.Ticks[2]
+	queue := tk.Nodes[4].Load
+	if queue != 300 {
+		t.Fatalf("queue load %d, want all 300 writes", queue)
+	}
+	// 700 reads, 80% hit: 140 reach the database.
+	if db := tk.Nodes[3].Load; db != 140 {
+		t.Fatalf("db load %d, want the 140 reads that missed", db)
+	}
+}
+
+// How cacheable the traffic is belongs to the scenario.
+func TestScenarioSetsHitRates(t *testing.T) {
+	d := Design{
+		Nodes: []Node{node("client", KindClient, 1), node("cdn", KindCDN, 1), node("app", KindAppServer, 10), node("db", KindNoSQLDB, 5)},
+		Edges: []Edge{{"client", "cdn"}, {"cdn", "app"}, {"app", "db"}},
+	}
+	sc := flat(1000, 5)
+	sc.JitterPct = 0
+	appLoad := func(cdnHit int) int {
+		sc.CDNHitPct = cdnHit
+		return mustRun(t, 1, sc, d).Ticks[2].Nodes[2].Load
+	}
+	if got := appLoad(0); got != 450 { // usual 55%
+		t.Fatalf("app load with the usual CDN rate %d, want 450", got)
+	}
+	if got := appLoad(10); got != 900 {
+		t.Fatalf("app load with a 10%% CDN rate %d, want 900", got)
+	}
+	if sc.HitPct(KindAppServer) != 0 {
+		t.Fatal("an app server answers no reads")
+	}
+	bad := flat(10, 5)
+	bad.CacheHitPct = 101
+	if bad.Validate() == nil {
+		t.Fatal("a hit rate over 100 should be invalid")
+	}
+}
+
 func TestNoSQLSurvivesDatabaseFailureWithReplicas(t *testing.T) {
 	build := func(kind Kind, replicas int) Design {
 		return Design{
@@ -129,16 +180,42 @@ func TestNoSQLSurvivesDatabaseFailureWithReplicas(t *testing.T) {
 		}
 	}
 	sc := flat(400, 40, ChaosDBFailure)
+	sc.WritePct = 20
 	sql := mustRun(t, 2, sc, build(KindSQLDB, 4))
 	nosql := mustRun(t, 2, sc, build(KindNoSQLDB, 4))
 	if sql.Events[0].TargetID != "db" || nosql.Events[0].TargetID != "db" {
 		t.Fatalf("both databases should be hit: %q and %q", sql.Events[0].TargetID, nosql.Events[0].TargetID)
 	}
 	if sql.Failure == nil {
-		t.Fatal("a SQL primary failure should drop requests until failover")
+		t.Fatal("a SQL primary failure should drop the writes until failover")
 	}
 	if nosql.Failure != nil {
 		t.Fatalf("4 NoSQL replicas (2 survive, 1200 capacity) should ride out the failure: %+v", nosql.Failure)
+	}
+}
+
+// When a SQL primary fails, its replicas keep serving reads and only writes
+// fail; a SQL database with no replica serves nothing.
+func TestSQLReplicasServeReadsWhilePrimaryIsDown(t *testing.T) {
+	build := func(replicas int) Design {
+		return Design{
+			Nodes: []Node{node("client", KindClient, 1), node("app", KindAppServer, 10), node("db", KindSQLDB, replicas)},
+			Edges: []Edge{{"client", "app"}, {"app", "db"}},
+		}
+	}
+	sc := flat(400, 40, ChaosDBFailure)
+	sc.WritePct = 25
+	during := func(r Result) NodeTick {
+		ev := r.Events[0]
+		return r.Ticks[ev.StartTick+1].Nodes[2]
+	}
+	two := mustRun(t, 2, sc, build(2))
+	if got := during(two); got.Served != 300 || got.Dropped != 100 {
+		t.Fatalf("2 replicas with the primary down: served %d dropped %d, want the 300 reads served and the 100 writes dropped", got.Served, got.Dropped)
+	}
+	one := mustRun(t, 2, sc, build(1))
+	if got := during(one); got.Served != 0 {
+		t.Fatalf("a lone SQL database with its primary down served %d, want 0", got.Served)
 	}
 }
 
