@@ -53,7 +53,7 @@ function Splash() {
       </section>
 
       {teaser?.result ? (
-        <Board slots={defaultSlots} play={{ result: teaser.result, t }} compact />
+        <Board slots={defaultSlots} play={{ result: teaser.result, t }} writePct={day?.scenario?.writePct} compact />
       ) : (
         <>
           {day?.scenario ? <TrafficChart scenario={day.scenario} /> : <div className="h-10" />}

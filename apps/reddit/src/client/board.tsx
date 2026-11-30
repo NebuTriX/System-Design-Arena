@@ -9,6 +9,7 @@ import {
   ComponentKind,
   Health,
   IDLE_FLOW,
+  NO_FLOW,
   buildDesign,
   chaosBlurb,
   chaosLabel,
@@ -61,16 +62,83 @@ interface Geo {
   tile: number;
   row: number;
   top: number;
-  fan: number;
   height: number;
 }
 
-/** anner is room kept above the path for chaos banners while a run plays. */
-function geo(compact: boolean, banner: number): Geo {
-  const tile = compact ? 34 : 48;
-  const row = compact ? 44 : 60;
-  const top = (compact ? 24 : 34) + banner;
-  return { tile, row, top, fan: compact ? 9 : 13, height: top + (compact ? 24 : 34) + row * (ROWS.length - 1) };
+/**
+ * `banner` is room kept above the path for chaos banners while a run plays.
+ * `fit` is the most height the board may take; rows (and tiles) shrink to fit it.
+ */
+function geo(compact: boolean, banner: number, fit?: number): Geo {
+  const pad = compact ? 24 : 34;
+  let row = compact ? 46 : 70;
+  if (!compact && fit) row = Math.max(40, Math.min(76, Math.floor((fit - banner - pad * 2) / (ROWS.length - 1))));
+  const tile = compact ? 34 : Math.min(48, row - 10);
+  const top = pad + banner;
+  return { tile, row, top, height: top + pad + row * (ROWS.length - 1) };
+}
+
+/** Where a row's tiles sit: replicas spread side by side, shrinking to fit half the board. */
+interface Stack {
+  /** Tile size. */
+  s: number;
+  /** Width of the whole row of tiles. */
+  w: number;
+  x0: number;
+  /** Centre of each tile. */
+  xs: number[];
+}
+
+function stackOf(g: Geo, compact: boolean, width: number, cx: number, n: number): Stack {
+  const count = Math.max(n, 1);
+  const gap = compact ? 3 : 5;
+  const fit = Math.floor((width * 0.5 - (count - 1) * gap) / count);
+  const s = count === 1 ? g.tile : Math.max(compact ? 16 : 26, Math.min(g.tile, fit));
+  const w = count * s + (count - 1) * gap;
+  const x0 = cx - w / 2;
+  return { s, w, x0, xs: Array.from({ length: count }, (_, i) => x0 + s / 2 + i * (s + gap)) };
+}
+
+/** A wire between two rows: a stub down from each source tile, a bar across, a stub down to each target tile. */
+interface Wire {
+  key: string;
+  from: number[];
+  to: number[];
+  y1: number;
+  y2: number;
+  mid: number;
+  span: [number, number];
+  style: FlowStyle;
+  /** Requests a second drawn on this wire while playing. */
+  rate?: number;
+  dashed?: boolean;
+}
+
+function wirePath(w: Wire): string {
+  return [
+    ...w.from.map((x) => `M${x} ${w.y1}V${w.mid}`),
+    w.span[1] > w.span[0] ? `M${w.span[0]} ${w.mid}H${w.span[1]}` : '',
+    ...w.to.map((x) => `M${x} ${w.mid}V${w.y2}`),
+  ].join('');
+}
+
+/** A point `p` (0..1) along the route from source x `sx` to target x `dx`. */
+function along(p: number, sx: number, dx: number, y1: number, mid: number, y2: number): [number, number] {
+  const a = mid - y1;
+  const b = Math.abs(dx - sx);
+  const c = y2 - mid;
+  let d = p * (a + b + c);
+  if (d <= a) return [sx, y1 + d];
+  d -= a;
+  if (d <= b) return [sx + Math.sign(dx - sx) * d, mid];
+  return [dx, mid + d - b];
+}
+
+/** 1234 -> "1.2k". */
+function rateText(n: number): string {
+  if (n >= 10000) return `${Math.round(n / 1000)}k`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+  return `${Math.round(n)}`;
 }
 
 /** How a node reads in a sentence. */
@@ -257,11 +325,15 @@ export interface BoardProps {
   compact?: boolean;
   /** Text for the users row when not playing, e.g. "250 → 1300/s". */
   usersNote?: ReactNode;
+  /** The day's share of writes (0..100); writes skip the cache. */
+  writePct?: number;
+  /** The most height the board may take; rows shrink to fit. */
+  fit?: number;
   className?: string;
 }
 
-export function Board({ slots, prices, ctl, play, compact = false, usersNote, className = '' }: BoardProps) {
-  const g = geo(compact, play ? (compact ? 28 : 52) : 0);
+export function Board({ slots, prices, ctl, play, compact = false, usersNote, writePct, fit, className = '' }: BoardProps) {
+  const g = geo(compact, play ? (compact ? 28 : 52) : 0, fit);
   const wrap = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(343);
   useLayoutEffect(() => {
@@ -293,21 +365,61 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, cl
   const target = dragging && dragging.from === 'tray' ? socketOf(dragging.part) : undefined;
   const targetOk = dragging ? canDrop(slots, dragging.part) : false;
 
+  const stackFor = (id: string) => stackOf(g, compact, width, cx, id === 'client' ? 1 : filled(slots, id as Socket));
+
+  // Writes go past the cache straight to the database, drawn as a dashed bypass beside it.
+  const hasCache = slots.cache && writePct !== 0;
+  const share = writePct === undefined ? undefined : writePct / 100;
+  const bx = cx + g.tile / 2 + (compact ? 12 : 18);
+  const lossAt = (id: string) => {
+    const n = tick?.nodes.find((k) => k.id === id);
+    return n && n.load > 0 ? n.dropped / n.load : 0;
+  };
+  let writes = 0;
+
   // Wires, one per design edge, with their traffic style.
-  const wires = design.edges.map((e, i) => {
-    const y1 = rowY(g, rowOfNode(e.from)) + g.tile / 2 + 2;
-    const y2 = rowY(g, rowOfNode(e.to)) - g.tile / 2 - 2;
+  const wires: Wire[] = design.edges.map((e, i) => {
+    const a = stackFor(e.from);
+    const b = stackFor(e.to);
+    const y1 = rowY(g, rowOfNode(e.from)) + a.s / 2 + 2;
+    const y2 = rowY(g, rowOfNode(e.to)) - b.s / 2 - 2;
+    const xs = [...a.xs, ...b.xs];
+    if (hasCache && (e.to === 'cache' || e.from === 'cache')) xs.push(bx);
     let style: FlowStyle = IDLE_FLOW;
+    let rate: number | undefined;
     if (tick) {
       const link = tick.links[i];
-      const dest = tick.nodes.find((n) => n.id === e.to);
       const sent = link?.sent ?? 0;
-      const destLoss = dest && dest.load > 0 ? dest.dropped / dest.load : 0;
-      const loss = sent > 0 ? Math.min(1, ((link?.shed ?? 0) + sent * destLoss) / sent) : 0;
-      style = flowStyle(sent, peak, loss);
+      const loss = sent > 0 ? Math.min(1, ((link?.shed ?? 0) + sent * lossAt(e.to)) / sent) : 0;
+      rate = sent;
+      if (hasCache && share !== undefined) {
+        if (e.to === 'cache') writes = Math.round(sent * share);
+        if (e.from === 'cache') rate = Math.max(0, sent - writes);
+      }
+      style = flowStyle(rate, peak, loss);
     }
-    return { key: `${e.from}-${e.to}`, y1, y2, style };
+    // The bar (and the rate label) sits just above the target row, so a wire that skips an empty row keeps clear of it.
+    const mid = Math.max(y1, Math.min(y2, rowY(g, rowOfNode(e.to)) - g.row / 2));
+    return { key: `${e.from}-${e.to}`, from: a.xs, to: b.xs, y1, y2, mid, span: [Math.min(...xs), Math.max(...xs)], style, rate };
   });
+  const into = wires.find((w) => w.key.endsWith('-cache'));
+  const out = wires.find((w) => w.key.startsWith('cache-'));
+  const bypass: Wire | undefined =
+    hasCache && into && out
+      ? {
+          key: 'writes',
+          from: [bx],
+          to: [bx],
+          y1: into.mid,
+          y2: out.mid,
+          mid: into.mid,
+          span: [bx, bx],
+          style: !tick ? IDLE_FLOW : share === undefined ? NO_FLOW : flowStyle(writes, peak, lossAt('db')),
+          rate: tick && share !== undefined ? writes : undefined,
+          dashed: true,
+        }
+      : undefined;
+  const drawn = bypass ? [...wires, bypass] : wires;
 
   const shake = !!failed && !reducedMotion();
 
@@ -325,21 +437,33 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, cl
       <div key={failed ? 'down' : 'up'} className={`absolute inset-0 ${shake ? 'anim-shake' : ''}`}>
         {/* wires and particles */}
         <svg className="pointer-events-none absolute inset-0" width={width} height={g.height} aria-hidden>
-          {wires.map((w) => {
+          {drawn.map((w) => {
             const len = Math.max(w.y2 - w.y1, 1);
             const hot = w.style.dropped > 0;
+            const d = wirePath(w);
+            const tone = hot ? 'stroke-fail' : 'stroke-flow';
             return (
               <g key={w.key}>
-                <line x1={cx} x2={cx} y1={w.y1} y2={w.y2} strokeWidth={w.style.width + 4} strokeLinecap="round" className={hot ? 'stroke-fail' : 'stroke-flow'} opacity={0.08} />
-                <line x1={cx} x2={cx} y1={w.y1} y2={w.y2} strokeWidth={Math.max(1.5, w.style.width * 0.6)} strokeLinecap="round" className={hot ? 'stroke-fail' : 'stroke-flow'} opacity={0.35} />
+                <path d={d} fill="none" strokeWidth={w.style.width + 4} strokeLinecap="round" strokeLinejoin="round" className={tone} opacity={0.08} />
+                <path
+                  d={d}
+                  fill="none"
+                  strokeWidth={Math.max(1.5, w.style.width * 0.6)}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray={w.dashed ? '3 4' : undefined}
+                  className={tone}
+                  opacity={w.dashed ? 0.55 : 0.35}
+                />
                 {Array.from({ length: w.style.particles }, (_, i) => {
                   const p = particleT(seconds, w.style, len, i);
                   const bad = isDroppedParticle(w.style, i);
+                  const [x, y] = along(p, w.from[i % w.from.length]!, w.to[i % w.to.length]!, w.y1, w.mid, w.y2);
                   return (
                     <circle
                       key={i}
-                      cx={cx + (bad ? Math.sin(p * 9 + i) * 5 * p : 0)}
-                      cy={w.y1 + p * len}
+                      cx={x + (bad ? Math.sin(p * 9 + i) * 5 * p : 0)}
+                      cy={y}
                       r={(compact ? 1.8 : 2.2) + w.style.width * 0.25}
                       className={bad ? 'fill-fail' : 'fill-flow'}
                       opacity={bad ? 1 - p * 0.6 : 0.95}
@@ -350,6 +474,33 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, cl
             );
           })}
         </svg>
+
+        {/* requests a second on each wire while playing */}
+        {!compact && tick
+          ? wires.map((w) =>
+              w.rate !== undefined ? (
+                <span
+                  key={`rate-${w.key}`}
+                  className={`pointer-events-none absolute font-mono text-[9px] leading-none ${w.style.dropped > 0 ? 'text-fail' : 'text-text-muted'}`}
+                  style={{ right: `calc(100% - ${w.span[0] - 6}px)`, top: w.mid - 5 }}>
+                  {rateText(w.rate)}/s
+                </span>
+              ) : null,
+            )
+          : null}
+        {bypass ? (
+          <span
+            className="pointer-events-none absolute text-[9px] leading-tight text-text-muted"
+            style={{ left: bx + 5, top: rowY(g, 'cache') - (compact ? 6 : 12) }}>
+            writes
+            {!compact ? (
+              <>
+                <br />
+                <Num>{bypass.rate !== undefined ? `${rateText(bypass.rate)}/s` : writePct !== undefined ? `${writePct}%` : 'skip it'}</Num>
+              </>
+            ) : null}
+          </span>
+        ) : null}
 
         {/* users */}
         <Slot g={g} x={cx} y={rowY(g, 'users')}>
@@ -384,8 +535,10 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, cl
           const tone = nodeTone(socket);
           const hits = active.filter((e) => e.targetId === socket);
           const culprit = failed?.nodeId === socket;
-          const stackW = g.tile + (n - 1) * g.fan;
-          const x0 = cx - stackW / 2;
+          const st = stackFor(socket);
+          const stackW = st.w;
+          const x0 = st.x0;
+          const icon = compact ? (st.s >= 30 ? 18 : 12) : st.s >= 40 ? 24 : st.s >= 30 ? 18 : 14;
           const nt = tick?.nodes.find((k) => k.id === socket);
           const sel = ctl?.selected === socket;
           const popKey = ctl?.landed?.socket === socket ? ctl.landed.key : 0;
@@ -395,7 +548,7 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, cl
                 <div
                   key={`${i}-${part}-${i === n - 1 ? popKey : 0}`}
                   className={`absolute ${i === n - 1 && popKey ? 'anim-pop' : ''}`}
-                  style={{ left: x0 + i * g.fan, top: y - g.tile / 2, width: g.tile, height: g.tile, zIndex: 2 + i }}>
+                  style={{ left: st.xs[i]! - st.s / 2, top: y - st.s / 2, width: st.s, height: st.s, zIndex: 2 + i }}>
                   <button
                     type="button"
                     tabIndex={i === n - 1 && ctl ? 0 : -1}
@@ -410,24 +563,17 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, cl
                     className={`flex h-full w-full items-center justify-center rounded-xl border bg-surface-2 transition-[box-shadow,border-color,color] duration-base focus-visible:shadow-glow focus-visible:outline-none disabled:cursor-default ${TILE_LOOK[tone]} ${
                       sel ? 'socket-target' : ''
                     } ${tone === 'fail' && !reducedMotion() ? 'anim-throb' : ''}`}>
-                    <PartGlyph part={part} size={compact ? 18 : 24} />
+                    <PartGlyph part={part} size={icon} />
                   </button>
                 </div>
               ))}
-              {n > 1 ? (
-                <span
-                  className="absolute z-10 rounded-full border border-border bg-surface px-1.5 font-mono text-[10px] font-semibold text-text"
-                  style={{ left: x0 + stackW - 10, top: y - g.tile / 2 - 8 }}>
-                  ×{n}
-                </span>
-              ) : null}
               {hits.length > 0 ? (
-                <span className="anim-pop absolute z-20 text-base text-warn" style={{ left: x0 - 14, top: y - g.tile / 2 - 10 }} aria-hidden>
+                <span className="anim-pop absolute z-20 text-base text-warn" style={{ left: x0 - 14, top: y - st.s / 2 - 10 }} aria-hidden>
                   ⚡
                 </span>
               ) : null}
               {culprit ? (
-                <span className="anim-pop absolute z-20 rounded-full bg-fail px-1.5 text-[10px] font-bold text-text" style={{ left: x0 + stackW - 8, top: y + g.tile / 2 - 12 }}>
+                <span className="anim-pop absolute z-20 rounded-full bg-fail px-1.5 text-[10px] font-bold text-text" style={{ left: x0 + stackW - 8, top: y + st.s / 2 - 12 }}>
                   ✕
                 </span>
               ) : null}
@@ -458,7 +604,7 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, cl
                 <button
                   type="button"
                   className="anim-rise absolute z-30 flex h-8 items-center gap-1 rounded-lg border border-fail/60 bg-surface px-2.5 text-xs font-semibold text-fail"
-                  style={{ left: x0 + stackW + 10, top: y - 16 }}
+                  style={{ left: Math.min(x0 + stackW + 10, width - 84), top: y - 16 }}
                   onClick={() => ctl.remove(socket)}>
                   {socket === 'app' || socket === 'db' ? (n > 1 ? '− One' : 'Keep 1') : '✕ Remove'}
                 </button>
@@ -571,9 +717,18 @@ function Label({ g, x, y, title, sub, muted, tone, compact }: { g: Geo; x: numbe
 
 // ---------------------------------------------------------------- tray and ghost
 
-export function Tray({ slots, prices, budget, ctl, disabled }: { slots: Slots; prices?: Prices; budget: number; ctl: DragController; disabled?: boolean }) {
+/**
+ * The parts. `row` is one line that scrolls sideways (phones): a sideways swipe
+ * scrolls it, a drag upwards picks a part up. `grid` is three rows of three.
+ */
+export function Tray({ slots, prices, budget, ctl, disabled, layout = 'row' }: { slots: Slots; prices?: Prices; budget: number; ctl: DragController; disabled?: boolean; layout?: 'row' | 'grid' }) {
+  const row = layout === 'row';
   return (
-    <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Parts. Drag one onto the board, or tap to add it.">
+    <div
+      className={row ? '-mx-3 flex gap-1.5 overflow-x-auto px-3 pr-10' : 'grid grid-cols-3 gap-1.5'}
+      style={row ? { scrollbarWidth: 'none', maskImage: 'linear-gradient(to right, black 85%, transparent)', WebkitMaskImage: 'linear-gradient(to right, black 85%, transparent)' } : undefined}
+      role="group"
+      aria-label="Parts. Drag one onto the board, or tap to add it.">
       {TRAY.map((part) => {
         const can = canDrop(slots, part);
         const fits = affordable(slots, part, prices, budget);
@@ -589,8 +744,8 @@ export function Tray({ slots, prices, budget, ctl, disabled }: { slots: Slots; p
             onClick={(e) => {
               if (e.detail === 0) ctl.place(part);
             }}
-            style={{ touchAction: 'none' }}
-            className={`flex h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl border bg-surface transition-[transform,opacity,border-color] duration-fast active:scale-95 focus-visible:shadow-glow focus-visible:outline-none disabled:opacity-40 ${
+            style={{ touchAction: row ? 'pan-x' : 'none' }}
+            className={`flex h-[54px] ${row ? 'w-[60px] shrink-0' : ''} flex-col items-center justify-center gap-0.5 rounded-xl border bg-surface transition-[transform,opacity,border-color] duration-fast active:scale-95 focus-visible:shadow-glow focus-visible:outline-none disabled:opacity-40 ${
               ctl.drag?.part === part ? 'border-accent opacity-50' : can ? 'border-border' : 'border-border opacity-45'
             }`}>
             <PartGlyph part={part} size={20} className={partKind[part] === undefined ? 'text-accent' : 'text-flow'} />

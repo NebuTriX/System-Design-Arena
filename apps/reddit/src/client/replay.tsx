@@ -33,13 +33,13 @@ export function usePlayback(result: SimResult | undefined, { ms = TICK_MS, loop 
   return t;
 }
 
-export function Replay({ slots, result, onDone }: { slots: Slots; result: SimResult; onDone?: () => void }) {
+export function Replay({ slots, result, writePct, onDone }: { slots: Slots; result: SimResult; writePct?: number; onDone?: () => void }) {
   const t = usePlayback(result, { onDone });
   const last = Math.max(result.ticks.length - 1, 0);
   const peak = Math.max(1, ...result.ticks.map((k) => k.dropped));
   return (
     <section aria-label="Replay" className="flex flex-col gap-2">
-      <Board slots={slots} play={{ result, t }} />
+      <Board slots={slots} play={{ result, t }} writePct={writePct} />
       <div className="flex h-8 items-end gap-px" aria-label="Requests lost each second" role="img">
         {result.ticks.map((k, i) => (
           <div
