@@ -68,12 +68,26 @@ export function nextId(g: Graph, kind: ComponentKind): string {
   for (let i = 2; ; i++) if (!taken.has(`${slug}${i}`)) return `${slug}${i}`;
 }
 
-export type EditError = "client" | "too_many" | "unknown" | "self" | "into_client" | "from_store" | "duplicate" | "cycle";
+export type EditError =
+  | "client"
+  | "too_many"
+  | "unknown"
+  | "self"
+  | "into_client"
+  | "from_store"
+  | "queue_target"
+  | "duplicate"
+  | "cycle";
 export type Edit = { ok: true; graph: Graph; id?: string } | { ok: false; error: EditError };
 
-const STORES = new Set<ComponentKind>([ComponentKind.SQL_DB, ComponentKind.NOSQL_DB, ComponentKind.QUEUE]);
+const STORES = new Set<ComponentKind>([ComponentKind.SQL_DB, ComponentKind.NOSQL_DB]);
 
-/** Databases and queues finish every request they take, so nothing ever leaves them. */
+/** A database stores data. Mirrors sim.IsDatabase. */
+export function isDatabase(kind: ComponentKind): boolean {
+  return STORES.has(kind);
+}
+
+/** Databases finish every request they take, so nothing ever leaves them. A queue hands its writes to databases. */
 export function hasOutput(kind: ComponentKind): boolean {
   return !STORES.has(kind);
 }
@@ -119,7 +133,8 @@ function reaches(edges: GraphEdge[], from: string, target: string): boolean {
 
 /**
  * Why an edge from -> to cannot be added, or undefined when it can: what the engine would reject (unknown nodes, self
- * loops, edges into the client, duplicates, cycles), plus edges out of a database or queue, which would carry nothing.
+ * loops, edges into the client, duplicates, cycles, a queue feeding anything but a database), plus edges out of a
+ * database, which would carry nothing.
  */
 export function linkError(g: Graph, from: string, to: string): EditError | undefined {
   const a = g.nodes.find((n) => n.id === from);
@@ -128,6 +143,7 @@ export function linkError(g: Graph, from: string, to: string): EditError | undef
   if (from === to) return "self";
   if (!hasInput(b.kind)) return "into_client";
   if (!hasOutput(a.kind)) return "from_store";
+  if (a.kind === ComponentKind.QUEUE && !isDatabase(b.kind)) return "queue_target";
   if (g.edges.some((e) => e.from === from && e.to === to)) return "duplicate";
   if (reaches(g.edges, to, from)) return "cycle";
   return undefined;
@@ -197,9 +213,10 @@ export type Issue =
   | { code: "unreachable"; nodeId: string } // nothing leads here from the client
   | { code: "dead_end"; nodeId: string } // takes requests but hands them nowhere and stores nothing
   | { code: "queue_only"; nodeId: string } // its only destinations are queues, which take writes alone
-  | { code: "no_store" }; // no database or queue is reachable, so no request can finish
+  | { code: "undrained"; nodeId: string } // a queue with no database behind it: its writes are never stored
+  | { code: "no_store" }; // no database is reachable, so no request can be stored
 
-const TERMINAL = new Set<ComponentKind>([ComponentKind.SQL_DB, ComponentKind.NOSQL_DB, ComponentKind.QUEUE]);
+const TERMINAL = STORES;
 
 export function check(g: Graph): Issue[] {
   const issues: Issue[] = [];
@@ -217,7 +234,8 @@ export function check(g: Graph): Issue[] {
     if (n.id !== CLIENT_ID && !reaches(g.edges, CLIENT_ID, n.id)) continue;
     const out = g.edges.filter((e) => e.from === n.id).map((e) => kind.get(e.to));
     // An empty design's client has nothing to send to yet; no_store already says so.
-    if (out.length === 0 && n.id !== CLIENT_ID && !TERMINAL.has(n.kind)) issues.push({ code: "dead_end", nodeId: n.id });
+    if (out.length === 0 && n.kind === ComponentKind.QUEUE) issues.push({ code: "undrained", nodeId: n.id });
+    else if (out.length === 0 && n.id !== CLIENT_ID && !TERMINAL.has(n.kind)) issues.push({ code: "dead_end", nodeId: n.id });
     if (out.length > 0 && out.every((k) => k === ComponentKind.QUEUE)) issues.push({ code: "queue_only", nodeId: n.id });
   }
   if (!storeReachable) issues.push({ code: "no_store" });

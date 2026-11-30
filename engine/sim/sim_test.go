@@ -225,8 +225,8 @@ func TestLatencyRisesWithUtilization(t *testing.T) {
 }
 
 func TestSplitRemainderGoesToEarlierEdges(t *testing.T) {
-	parts := split(flow{count: 10, lat: 100}, 3)
-	want := []flow{{4, 40}, {3, 30}, {3, 30}}
+	parts := split(flow{count: 10, writes: 5, lat: 100}, 3)
+	want := []flow{{count: 4, writes: 2, lat: 40}, {count: 3, writes: 2, lat: 30}, {count: 3, writes: 1, lat: 30}}
 	if !reflect.DeepEqual(parts, want) {
 		t.Fatalf("split = %+v, want %+v", parts, want)
 	}

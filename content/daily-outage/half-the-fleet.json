@@ -12,7 +12,7 @@
     "jitter_pct": 5,
     "write_pct": 20
   },
-  "budget": 20,
+  "budget": 21,
   "chaos": "node_crash",
   "seed": 4,
   "design": {

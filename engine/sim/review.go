@@ -22,6 +22,12 @@ const (
 	ReviewRetryStorm     ReviewCode = "retry_storm"
 	ReviewAppSaturated   ReviewCode = "app_saturated"
 	ReviewOverspent      ReviewCode = "overspent"
+	// Value is the share of all requests that were unsafe writes, in percent.
+	ReviewUnsafeWrites ReviewCode = "unsafe_writes"
+	// Value is how many writes were still queued when the run ended.
+	ReviewQueueBacklog ReviewCode = "queue_backlog"
+	// Value is how many ticks the SQL primary refused writes.
+	ReviewPrimaryWrites ReviewCode = "primary_writes"
 
 	// Decisions that paid off.
 	ReviewFailoverPaidOff ReviewCode = "failover_paid_off"
@@ -59,7 +65,32 @@ const (
 	retryStormPct   = 8
 	cheapEfficiency = 40
 	steadyScore     = 800
+	// A CDN or cache is only suggested when it would answer at least this
+	// share of all requests in the scenario (its hit rate on the reads).
+	usefulHitPct = 25
+	// A SQL primary that refused writes on this many ticks is worth a mention.
+	primaryWriteTicks = 3
 )
+
+// fullestQueue is the queue holding the most writes at the end of the run.
+func fullestQueue(r Result) string {
+	if len(r.Ticks) == 0 {
+		return ""
+	}
+	best, id := 0, ""
+	for _, n := range r.Ticks[len(r.Ticks)-1].Nodes {
+		if n.Backlog > best {
+			best, id = n.Backlog, n.ID
+		}
+	}
+	return id
+}
+
+// worthCaching reports whether a part of kind k (a CDN or cache) would answer
+// enough of the scenario's traffic to be worth suggesting.
+func worthCaching(s Scenario, k Kind) bool {
+	return s.HitPct(k)*(100-s.WritePct)/100 >= usefulHitPct
+}
 
 type finding struct {
 	item   ReviewItem
@@ -86,10 +117,10 @@ func BuildReview(r Result, s Scenario, d Design) Review {
 	var fs []finding
 	add := func(w int, it ReviewItem) { fs = append(fs, finding{item: it, weight: w}) }
 
-	if !has(KindCDN) && (failed || sum.Score < steadyScore) {
+	if !has(KindCDN) && worthCaching(s, KindCDN) && (failed || sum.Score < steadyScore) {
 		add(90, ReviewItem{Code: ReviewNoCDN})
 	}
-	if !has(KindCache) {
+	if !has(KindCache) && worthCaching(s, KindCache) {
 		if id, util := hottest(r, func(n Node) bool { return n.Kind == KindSQLDB || n.Kind == KindNoSQLDB }, d); util >= cacheUtilPct {
 			add(80, ReviewItem{Code: ReviewNoCache, NodeID: id, Value: util})
 		}
@@ -124,6 +155,15 @@ func BuildReview(r Result, s Scenario, d Design) Review {
 	}
 	if sum.Budget > 0 && sum.Cost*100 >= sum.Budget*95 && failed {
 		add(40, ReviewItem{Code: ReviewOverspent, Value: sum.Cost})
+	}
+	if sum.Unsafe > 0 && sum.Offered > 0 {
+		add(95, ReviewItem{Code: ReviewUnsafeWrites, NodeID: firstOf(d, KindNoSQLDB), Value: max(sum.Unsafe*100/sum.Offered, 1)})
+	}
+	if sum.Unfinished > 0 {
+		add(87, ReviewItem{Code: ReviewQueueBacklog, NodeID: fullestQueue(r), Value: sum.Unfinished})
+	}
+	if r.writeBoundTicks >= primaryWriteTicks && (failed || sum.Score < steadyScore) {
+		add(78, ReviewItem{Code: ReviewPrimaryWrites, NodeID: r.writeBound, Value: r.writeBoundTicks})
 	}
 
 	// Wins: failover that shortened an event, a breaker on a run that held.

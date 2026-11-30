@@ -73,6 +73,27 @@ export function describeReview(item: ReviewItem): ReviewLine {
       return { tone: 'bad', symbol: '✕', title: `${node} hit ${item.value}% load`, body: 'There was no headroom left. More replicas or a cache in front would have helped.' };
     case ReviewCode.OVERSPENT:
       return { tone: 'bad', symbol: '✕', title: 'Spent nearly the whole budget', body: 'It still failed. Put the money where the chaos hits.' };
+    case ReviewCode.UNSAFE_WRITES:
+      return {
+        tone: 'bad',
+        symbol: '✕',
+        title: 'Unsafe writes',
+        body: `${node} took writes that must never be wrong: ${item.value}% of all requests. NoSQL cannot promise they are seen everywhere or applied once.`,
+      };
+    case ReviewCode.QUEUE_BACKLOG:
+      return {
+        tone: 'bad',
+        symbol: '✕',
+        title: 'Writes left in the queue',
+        body: `${node} still held ${item.value} writes at the end. Callers were told they were saved, but no database stored them.`,
+      };
+    case ReviewCode.PRIMARY_WRITES:
+      return {
+        tone: 'bad',
+        symbol: '✕',
+        title: 'The SQL primary ran out of room for writes',
+        body: `${node} refused writes on ${item.value} ticks. Every write goes to one primary, so replicas do not help.`,
+      };
 
     case ReviewCode.FAILOVER_PAID_OFF:
       return { tone: 'good', symbol: '✓', title: 'Failover saved you', body: `It cut the ${lower(chaos)} on ${lower(node)} by ${item.value} ticks.` };
@@ -111,6 +132,12 @@ export function tipText(code: ReviewCode): string {
       return 'Add an app server, or cut the load with a cache or CDN.';
     case ReviewCode.OVERSPENT:
       return 'Drop a part you did not need and spend it where the chaos hits.';
+    case ReviewCode.UNSAFE_WRITES:
+      return 'Store writes that must be right in a SQL database. NoSQL is fine for reads.';
+    case ReviewCode.QUEUE_BACKLOG:
+      return 'Link the queue to a database with enough room for writes to catch up before the end.';
+    case ReviewCode.PRIMARY_WRITES:
+      return 'More replicas will not help writes. Where data need not be strict, NoSQL spreads them; otherwise split them over two SQL databases or smooth them with a queue, if your builder has one.';
   }
   return '';
 }

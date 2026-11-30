@@ -63,6 +63,13 @@ type Traffic struct {
 	PeakRPS   int    `json:"peak_rps"`
 	JitterPct int    `json:"jitter_pct"`
 	WritePct  int    `json:"write_pct"`
+	// How cacheable the reads are (see sim.Scenario): the share a CDN or a
+	// cache answers. Omit for the part's usual rate.
+	CDNHitPct   int `json:"cdn_hit_pct,omitempty"`
+	CacheHitPct int `json:"cache_hit_pct,omitempty"`
+	// Data that must never be wrong, such as money: NoSQL writes count as
+	// unsafe (see sim.Scenario).
+	StrongConsistency bool `json:"strong_consistency,omitempty"`
 }
 
 // SimShape is the simulator's name for the shape; the ramp is its zero value.
@@ -100,9 +107,9 @@ type Scenario struct {
 
 // Catalog holds every scenario, sorted by format then ID, and the seed ghosts.
 type Catalog struct {
-	all      []Scenario
-	byFormat map[Format][]int
-	byID     map[string]int
+	all       []Scenario
+	byFormat  map[Format][]int
+	byID      map[string]int
 	ghosts    []Ghost
 	puzzles   []Puzzle
 	showdowns []Showdown
@@ -248,7 +255,9 @@ func (s Scenario) Sim(seed uint64) sim.Scenario {
 	out := sim.Scenario{
 		Ticks: s.Traffic.Ticks, BaseRPS: s.Traffic.BaseRPS, PeakRPS: s.Traffic.PeakRPS,
 		JitterPct: s.Traffic.JitterPct, WritePct: s.Traffic.WritePct, Shape: s.Traffic.SimShape(),
-		Budget: s.Budget,
+		CDNHitPct: s.Traffic.CDNHitPct, CacheHitPct: s.Traffic.CacheHitPct,
+		StrongConsistency: s.Traffic.StrongConsistency,
+		Budget:            s.Budget,
 	}
 	n := uint64(len(s.Chaos.Pool))
 	if n == 0 {

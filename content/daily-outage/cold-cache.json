@@ -12,7 +12,7 @@
     "jitter_pct": 5,
     "write_pct": 10
   },
-  "budget": 19,
+  "budget": 20,
   "chaos": "cache_flush",
   "seed": 1,
   "design": {

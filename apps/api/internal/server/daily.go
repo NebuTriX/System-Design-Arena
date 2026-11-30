@@ -41,7 +41,7 @@ func (s *Server) GetDaily(ctx context.Context, req *connect.Request[arenav1.GetD
 		Number: int32(day.Number), Date: day.Date, Title: p.Title, Brief: p.Brief,
 		Tier: scenarios.TierToProto(p.Tier), Design: simconv.DesignToProto(p.Design.Sim()),
 		Scenario: daily.Scenario(p), Evidence: daily.Evidence(full), Log: daily.Log(raw),
-		Moves: daily.Moves(p), Prices: simconv.PricesToProto(),
+		Moves: daily.Moves(p), Prices: simconv.PricesFor(p.Sim()),
 	}
 	for _, c := range p.Causes {
 		puzzle.Causes = append(puzzle.Causes, simconv.ChaosKindToProto(c))

@@ -16,7 +16,8 @@
      "Served": 1000,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -24,7 +25,8 @@
      "Served": 400,
      "Dropped": 600,
      "UtilPct": 250,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -32,7 +34,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -60,7 +63,8 @@
      "Served": 980,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -68,7 +72,8 @@
      "Served": 400,
      "Dropped": 580,
      "UtilPct": 245,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -76,7 +81,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -104,7 +110,8 @@
      "Served": 970,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -112,7 +119,8 @@
      "Served": 400,
      "Dropped": 570,
      "UtilPct": 242,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -120,7 +128,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -148,7 +157,8 @@
      "Served": 1040,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -156,7 +166,8 @@
      "Served": 400,
      "Dropped": 640,
      "UtilPct": 260,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -164,7 +175,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -192,7 +204,8 @@
      "Served": 1000,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -200,7 +213,8 @@
      "Served": 400,
      "Dropped": 600,
      "UtilPct": 250,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -208,7 +222,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -236,7 +251,8 @@
      "Served": 1000,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -244,7 +260,8 @@
      "Served": 400,
      "Dropped": 600,
      "UtilPct": 250,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -252,7 +269,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -280,7 +298,8 @@
      "Served": 990,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -288,7 +307,8 @@
      "Served": 400,
      "Dropped": 590,
      "UtilPct": 247,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -296,7 +316,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -324,7 +345,8 @@
      "Served": 970,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -332,7 +354,8 @@
      "Served": 400,
      "Dropped": 570,
      "UtilPct": 242,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -340,7 +363,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -368,7 +392,8 @@
      "Served": 960,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -376,7 +401,8 @@
      "Served": 400,
      "Dropped": 560,
      "UtilPct": 240,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -384,7 +410,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -412,7 +439,8 @@
      "Served": 1010,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -420,7 +448,8 @@
      "Served": 400,
      "Dropped": 610,
      "UtilPct": 252,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -428,7 +457,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -456,7 +486,8 @@
      "Served": 1040,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -464,7 +495,8 @@
      "Served": 400,
      "Dropped": 640,
      "UtilPct": 260,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -472,7 +504,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -500,7 +533,8 @@
      "Served": 970,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -508,7 +542,8 @@
      "Served": 400,
      "Dropped": 570,
      "UtilPct": 242,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -516,7 +551,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -544,7 +580,8 @@
      "Served": 950,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -552,7 +589,8 @@
      "Served": 400,
      "Dropped": 550,
      "UtilPct": 237,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -560,7 +598,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -588,7 +627,8 @@
      "Served": 960,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -596,7 +636,8 @@
      "Served": 400,
      "Dropped": 560,
      "UtilPct": 240,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -604,7 +645,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -632,7 +674,8 @@
      "Served": 970,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -640,7 +683,8 @@
      "Served": 400,
      "Dropped": 570,
      "UtilPct": 242,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -648,7 +692,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -676,7 +721,8 @@
      "Served": 970,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -684,7 +730,8 @@
      "Served": 400,
      "Dropped": 570,
      "UtilPct": 242,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -692,7 +739,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -720,7 +768,8 @@
      "Served": 1050,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -728,7 +777,8 @@
      "Served": 400,
      "Dropped": 650,
      "UtilPct": 262,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -736,7 +786,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -764,7 +815,8 @@
      "Served": 990,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -772,7 +824,8 @@
      "Served": 400,
      "Dropped": 590,
      "UtilPct": 247,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -780,7 +833,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -808,7 +862,8 @@
      "Served": 1000,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -816,7 +871,8 @@
      "Served": 400,
      "Dropped": 600,
      "UtilPct": 250,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -824,7 +880,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -852,7 +909,8 @@
      "Served": 1050,
      "Dropped": 0,
      "UtilPct": 0,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     },
     {
      "ID": "app",
@@ -860,7 +918,8 @@
      "Served": 400,
      "Dropped": 650,
      "UtilPct": 262,
-     "Health": "fail"
+     "Health": "fail",
+     "Backlog": 0
     },
     {
      "ID": "db",
@@ -868,7 +927,8 @@
      "Served": 400,
      "Dropped": 0,
      "UtilPct": 66,
-     "Health": "ok"
+     "Health": "ok",
+     "Backlog": 0
     }
    ],
    "Links": [
@@ -899,7 +959,9 @@
   "ReliabilityPts": 0,
   "LatencyPts": 0,
   "EfficiencyPts": 100,
-  "Cost": 6,
-  "Budget": 0
+  "Cost": 7,
+  "Budget": 0,
+  "Unsafe": 0,
+  "Unfinished": 0
  }
 }

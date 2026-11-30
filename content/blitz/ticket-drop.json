@@ -4,7 +4,7 @@
   "brief": "Tickets for a stadium tour go on sale a third of the way in. Traffic jumps to several times normal at once, holds, then fades. Fans refresh the same event page; three in ten requests are trying to buy.",
   "tier": "hard",
   "slug": "ticketmaster",
-  "traffic": { "shape": "burst", "ticks": 120, "base_rps": 300, "peak_rps": 2000, "jitter_pct": 8, "write_pct": 30 },
+  "traffic": { "shape": "burst", "ticks": 120, "base_rps": 300, "peak_rps": 2000, "jitter_pct": 8, "write_pct": 30, "cdn_hit_pct": 60, "cache_hit_pct": 85 },
   "budget": 30,
   "chaos": { "pool": ["traffic_spike", "hot_key", "node_crash", "cache_flush"], "count": 3 },
   "notes": "The burst is the whole match. A CDN and cache take the refreshes, but the purchase writes still need a path that holds the peak: a queue to absorb them, or enough database. A spike on top of the burst punishes designs sized exactly for it."

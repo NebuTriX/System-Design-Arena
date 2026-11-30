@@ -30,6 +30,7 @@ func (r Result) Fingerprint() uint64 {
 			h.int(n.Dropped)
 			h.int(n.UtilPct)
 			h.str(string(n.Health))
+			h.int(n.Backlog)
 		}
 		h.int(len(t.Links))
 		for _, l := range t.Links {
@@ -48,7 +49,7 @@ func (r Result) Fingerprint() uint64 {
 	s := r.Summary
 	for _, v := range []int{
 		s.Offered, s.Completed, s.Dropped, s.Retries, s.AvailabilityPermille, s.AvgLatencyMs, s.Score,
-		s.ReliabilityPts, s.LatencyPts, s.EfficiencyPts, s.Cost, s.Budget,
+		s.ReliabilityPts, s.LatencyPts, s.EfficiencyPts, s.Cost, s.Budget, s.Unsafe, s.Unfinished,
 	} {
 		h.int(v)
 	}

@@ -76,13 +76,19 @@ func TestRandomGraphsHoldTheirInvariants(t *testing.T) {
 		for i := 1; i < n; i++ {
 			d.Nodes = append(d.Nodes, node(fmt.Sprintf("n%d", i), kinds[r.intn(len(kinds))], 1+r.intn(3)))
 		}
-		// Edges only go forward in node order, so the graph is acyclic.
+		// Edges only go forward in node order, so the graph is acyclic. A queue
+		// may only feed a database.
+		link := func(from, to int) {
+			if d.Nodes[from].Kind != KindQueue || IsDatabase(d.Nodes[to].Kind) {
+				d.Edges = append(d.Edges, Edge{From: d.Nodes[from].ID, To: d.Nodes[to].ID})
+			}
+		}
 		for to := 1; to < n; to++ {
 			from := r.intn(to)
-			d.Edges = append(d.Edges, Edge{From: d.Nodes[from].ID, To: d.Nodes[to].ID})
+			link(from, to)
 			if to >= 2 && r.intn(3) == 0 {
 				if other := r.intn(to); other != from {
-					d.Edges = append(d.Edges, Edge{From: d.Nodes[other].ID, To: d.Nodes[to].ID})
+					link(other, to)
 				}
 			}
 		}
@@ -90,6 +96,7 @@ func TestRandomGraphsHoldTheirInvariants(t *testing.T) {
 		sc := SampleScenario()
 		sc.Budget = 0
 		sc.WritePct = r.intn(MaxWritePct + 1)
+		sc.StrongConsistency = r.intn(2) == 0
 		a, err := Run(seed, sc, d)
 		if err != nil {
 			t.Fatalf("seed %d: valid-looking graph rejected: %v", seed, err)

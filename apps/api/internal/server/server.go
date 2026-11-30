@@ -152,7 +152,7 @@ func (s *Server) CreateMatch(ctx context.Context, req *connect.Request[arenav1.C
 	}
 	match := &arenav1.Match{
 		Id: s.NewID("mch"), Format: format, Seed: seed, Scenario: scenario,
-		Prices: simconv.PricesToProto(), ScenarioInfo: info,
+		Prices: simconv.PricesForMatch(scenario), ScenarioInfo: info,
 		Opponent: opponent, PlayerId: player, Deadline: timestamppb.New(s.Now().Add(matchTime(format))),
 	}
 	if err := s.Store.CreateMatch(ctx, match); err != nil {
@@ -166,8 +166,9 @@ func (s *Server) GetMatch(ctx context.Context, req *connect.Request[arenav1.GetM
 	if err != nil {
 		return nil, s.storeErr(err)
 	}
-	// Prices are server constants, so stores do not keep them.
-	match.Prices = simconv.PricesToProto()
+	// Prices are server constants (with the scenario's hit rates), so stores do
+	// not keep them.
+	match.Prices = simconv.PricesForMatch(match.GetScenario())
 	return connect.NewResponse(&arenav1.GetMatchResponse{Match: match}), nil
 }
 

@@ -34,6 +34,7 @@ func Hacked(s *arenav1.Scenario, chaos arenav1.ChaosKind) *arenav1.Scenario {
 	out := &arenav1.Scenario{
 		Ticks: s.GetTicks(), BaseRps: s.GetBaseRps(), PeakRps: s.GetPeakRps(), JitterPct: s.GetJitterPct(),
 		WritePct: s.GetWritePct(), Budget: s.GetBudget(), Shape: s.GetShape(),
+		CdnHitPct: s.GetCdnHitPct(), CacheHitPct: s.GetCacheHitPct(), StrongConsistency: s.GetStrongConsistency(),
 	}
 	out.Chaos = append(append(out.Chaos, s.GetChaos()...), chaos)
 	return out

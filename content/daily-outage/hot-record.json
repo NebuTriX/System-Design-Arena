@@ -10,9 +10,9 @@
     "base_rps": 300,
     "peak_rps": 560,
     "jitter_pct": 5,
-    "write_pct": 30
+    "write_pct": 20
   },
-  "budget": 18,
+  "budget": 19,
   "chaos": "hot_key",
   "seed": 3,
   "design": {

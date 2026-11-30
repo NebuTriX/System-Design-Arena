@@ -4,7 +4,7 @@
   "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
   "tier": "medium",
   "slug": "flash-sale",
-  "traffic": { "shape": "burst", "ticks": 60, "base_rps": 250, "peak_rps": 1300, "jitter_pct": 8, "write_pct": 10 },
+  "traffic": { "shape": "burst", "ticks": 60, "base_rps": 250, "peak_rps": 1300, "jitter_pct": 8, "write_pct": 10, "cdn_hit_pct": 55, "cache_hit_pct": 85 },
   "budget": 22,
   "chaos": { "pool": ["traffic_spike", "cache_flush", "hot_key", "node_crash"], "count": 2 },
   "notes": "Sized for the burst, not the quiet start. Reads dominate, so a CDN plus a cache absorb most of it; a cache flush or hot key during the burst is what breaks designs that lean on the cache alone, so spare app capacity matters."
