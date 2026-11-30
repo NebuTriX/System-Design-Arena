@@ -11,8 +11,9 @@ import {
   type Slots,
 } from '@arena/core';
 import { ATTEMPTS_PER_DAY, calendarDay } from './calendar';
-import { GameError, board, run, runSquares, share, shareText, teaser, today, type Simulate } from './game';
+import { GameError, MILESTONES, board, run, runSquares, share, shareText, teaser, today, yesterday, yesterdayText, type Simulate } from './game';
 import { MemoryKv } from './kv';
+import { designWords } from '../../shared/design-words';
 
 const DAY_MS = 86_400_000;
 const day1 = Date.parse(`${calendarDay(1)!.date}T12:00:00Z`);
@@ -119,6 +120,93 @@ describe('streaks', () => {
     expect((await today(kv, alice, day1 + 3 * DAY_MS, prices)).me?.streak?.current).toBe(0);
     const d4 = await run(kv, alice, req(4), day1 + 3 * DAY_MS, fakeSim);
     expect(d4.me?.streak).toMatchObject({ current: 1, best: 2 });
+  });
+});
+
+describe('milestones', () => {
+  it('sets the flair on the first run of the 3rd day in a row, and keeps the run if Reddit refuses', async () => {
+    const kv = new MemoryKv();
+    const flairs: string[] = [];
+    const setFlair = async (u: string, t: string) => {
+      flairs.push(`${u}:${t}`);
+    };
+    expect((await run(kv, alice, req(1), day1, fakeSim, setFlair)).milestone).toBe(0);
+    await run(kv, alice, req(2), day1 + DAY_MS, fakeSim, setFlair);
+    const d3 = await run(kv, alice, req(3), day1 + 2 * DAY_MS, fakeSim, setFlair);
+    expect(d3).toMatchObject({ milestone: 3, flair: MILESTONES[3], flairSet: true });
+    expect(flairs).toEqual([`alice:${MILESTONES[3]}`]);
+    // A second run the same day is not a new milestone.
+    expect((await run(kv, alice, req(3), day1 + 2 * DAY_MS, fakeSim, setFlair)).milestone).toBe(0);
+
+    const refusing = async () => {
+      throw new Error('not a mod');
+    };
+    for (let d = 1; d <= 3; d++) {
+      const r = await run(kv, bob, req(d), day1 + (d - 1) * DAY_MS, fakeSim, refusing);
+      if (d === 3) expect(r).toMatchObject({ milestone: 3, flairSet: false });
+      expect(r.result?.summary?.score).toBe(100);
+    }
+  });
+
+  it('ranks the longest streaks of all time', async () => {
+    const kv = new MemoryKv();
+    for (let d = 1; d <= 3; d++) await run(kv, alice, req(d), day1 + (d - 1) * DAY_MS, fakeSim);
+    await run(kv, bob, req(3), day1 + 2 * DAY_MS, fakeSim);
+    const b = await board(kv, bob, day1 + 2 * DAY_MS);
+    expect(b.streaks.map((e) => [e.username, e.score, e.rank])).toEqual([
+      ['alice', 3, 1],
+      ['bob', 1, 2],
+    ]);
+  });
+});
+
+describe('yesterday', () => {
+  it('is empty on day 1 and then reveals the top three with the run that set each best', async () => {
+    const kv = new MemoryKv();
+    expect((await yesterday(kv, day1, fakeSim)).number).toBe(0);
+    await run(kv, alice, req(1, design({ appReplicas: 4 })), day1, fakeSim);
+    await run(kv, alice, req(1, design({ appReplicas: 2 })), day1, fakeSim);
+    await run(kv, bob, req(1, design({ appReplicas: 5, cdn: true })), day1, fakeSim);
+    await run(kv, { userId: 't2_cy', username: 'cy' }, req(1, design({ appReplicas: 3 })), day1, fakeSim);
+    await run(kv, { userId: 't2_di', username: 'di' }, req(1, design({ appReplicas: 1 })), day1, fakeSim);
+
+    const y = await yesterday(kv, day1 + DAY_MS, fakeSim);
+    expect(y).toMatchObject({ number: 1, title: calendarDay(1)!.title, players: 4, par: calendarDay(1)!.par });
+    expect(y.top.map((e) => [e.username, e.score, e.rank])).toEqual([
+      ['bob', 500, 1],
+      ['alice', 400, 2],
+      ['cy', 300, 3],
+    ]);
+    expect(y.top[1]!.design).toEqual(design({ appReplicas: 4 }));
+
+    const text = yesterdayText(y);
+    expect(text).toContain('**Yesterday: Hold the Line #1');
+    expect(text).toContain('🥇 u/bob · **500** · CDN, 5 app servers, SQL');
+    expect(text).toContain('4 players');
+    expect(yesterdayText(await yesterday(new MemoryKv(), day1 + DAY_MS, fakeSim))).toBe('');
+  });
+
+  it('works the day out once and keeps it', async () => {
+    const kv = new MemoryKv();
+    await run(kv, alice, req(1), day1, fakeSim);
+    let calls = 0;
+    const counting: Simulate = async (d, des) => {
+      calls++;
+      return fakeSim(d, des);
+    };
+    await yesterday(kv, day1 + DAY_MS, counting);
+    const again = await yesterday(kv, day1 + DAY_MS + 3_600_000, counting);
+    expect(calls).toBe(1);
+    expect(again.top[0]?.username).toBe('alice');
+  });
+});
+
+describe('designWords', () => {
+  it('names every part once', () => {
+    expect(designWords(design())).toBe('1 app server, SQL');
+    expect(designWords(design({ cdn: true, lb: true, appReplicas: 3, cache: true, db: 'nosql', dbReplicas: 2, failover: true, retryBackoff: true, circuitBreaker: true }))).toBe(
+      'CDN, load balancer, 3 app servers, cache, NoSQL ×2, failover, retry, circuit breaker',
+    );
   });
 });
 

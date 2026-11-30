@@ -10,11 +10,12 @@ import {
   HoldShareResponseSchema,
   HoldTeaserResponseSchema,
   HoldTodayResponseSchema,
+  HoldYesterdayResponseSchema,
   PricesSchema,
   SimRequestSchema,
   type Prices,
 } from '@arena/core';
-import { GameError, board, run, share, teaser, today, type Player, type Simulate } from './game/game';
+import { GameError, board, run, share, teaser, today, yesterday, type Player, type Simulate } from './game/game';
 import { MemoryKv } from './game/kv';
 import { runSimulation, SimError } from '../shared/sim';
 import { runWasi } from '../shared/wasi';
@@ -45,7 +46,11 @@ export async function handle(method: string, path: string, body: string, who: st
     }
     if (method === 'POST' && path === '/api/run') {
       const req = fromJsonString(HoldRunRequestSchema, body);
-      return { status: 200, body: toJsonString(HoldRunResponseSchema, await run(kv, player, req, nowMs, simulate)) };
+      const setFlair = async (username: string, text: string) => console.log(`[local] flair for ${username}: ${text}`);
+      return { status: 200, body: toJsonString(HoldRunResponseSchema, await run(kv, player, req, nowMs, simulate, setFlair)) };
+    }
+    if (method === 'GET' && path === '/api/yesterday') {
+      return { status: 200, body: toJsonString(HoldYesterdayResponseSchema, await yesterday(kv, nowMs, simulate)) };
     }
     if (method === 'POST' && path === '/api/share') {
       const out = await share(kv, player, nowMs, async (text) => console.log(`[local] comment by ${who}:\n${text}`));

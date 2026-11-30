@@ -52,5 +52,22 @@ packages/*   @arena/core (slots, review text, labels, icons, traffic style), @ar
 3. Devvit Rules on linking off-platform: keep only a quiet "by System Design Arena" credit and a "join r/system_design_arena" prompt. Ask in r/Devvit before adding any external link.
 4. Scheduler cron in UTC, and whether `submitCustomPost` from a scheduled job can pin or sticky the post.
 
+## Status (30 Nov)
+Built and tested locally (`pnpm --filter @arena/reddit local`, then http://localhost:5174/game.html; `?as=<name>` switches player, `?shift=-1` plays yesterday):
+- daily loop (builder, replay, result, review, attempts, par), the server rules on Redis and the WASI simulator;
+- the daily post (pinned), the mod menu item and the install trigger;
+- the Reddit layer: share as a comment, today's board and the longest-streak board, streak flair at 3/7/30 days, first-visit hints (`?` reopens them), and yesterday's top three plus par (an in-game card, plus a pinned comment on each new post).
+
+Store details: `hold:longest` (zset of best streaks), `hold:reveals` (hash of day number → yesterday's reveal, computed once).
+
+Never run on Reddit yet. In the first `devvit playtest`, check:
+- `setUserFlair` from the app account. A refusal is logged and the result says the flair was not set.
+- Sharing a comment with `runAs: 'USER'` under the default `scope: "user"`.
+- `post.sticky(1)` and `comment.distinguish(true)` from the scheduled job. Each is best-effort and logged.
+
+Submission copy and the video shot list are in `docs/reddit-devpost.md`; the app listing is `apps/reddit/README.md`.
+
+The calendar cycles four scenarios, so judges will see repeats during 9-16 Dec. More scenarios would help.
+
 ## Out of scope for the hackathon
 Free-form canvas, Break It (hacking yesterday's winners), ghost 1v1s, AI review. All are candidates after 8 Dec, now that we know the simulator runs on Reddit.

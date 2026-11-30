@@ -13,6 +13,7 @@ import {
   HoldStreakSchema,
   HoldShareResponseSchema,
   HoldTeaserResponseSchema,
+  HoldYesterdayResponseSchema,
   buildDesign,
   defaultSlots,
   HoldTodayResponseSchema,
@@ -27,11 +28,13 @@ import {
   type HoldShareResponse,
   type HoldTeaserResponse,
   type HoldTodayResponse,
+  type HoldYesterdayResponse,
   type Prices,
   type SimResult,
 } from '@arena/core';
 import { ATTEMPTS_PER_DAY, calendarDay, dayNumberAt, publicDay, type CalendarDay } from './calendar';
 import type { Kv } from './kv';
+import { designWords } from '../../shared/design-words';
 
 export type Player = { userId: string; username: string } | undefined;
 
@@ -56,7 +59,19 @@ const keys = {
   shared: (n: number) => `hold:${n}:shared`,
   names: 'hold:names',
   streaks: 'hold:streaks',
+  longest: 'hold:longest',
+  reveals: 'hold:reveals',
 };
+
+/** Streak lengths that unlock a user flair, and the flair they set. */
+export const MILESTONES: Record<number, string> = {
+  3: '🔥 3-day on-call',
+  7: '🔥 7-day on-call',
+  30: '🔥 30-day on-call',
+};
+
+/** Sets a player's user flair in the subreddit (the Devvit server passes Reddit's). */
+export type SetFlair = (username: string, text: string) => Promise<void>;
 
 type StoredRun = { score: number; design: string; at: number };
 type StoredStreak = { last: number; current: number; best: number };
@@ -119,7 +134,7 @@ export async function today(kv: Kv, player: Player, nowMs: number, prices: Price
   });
 }
 
-export async function run(kv: Kv, player: Player, req: HoldRunRequest, nowMs: number, simulate: Simulate): Promise<HoldRunResponse> {
+export async function run(kv: Kv, player: Player, req: HoldRunRequest, nowMs: number, simulate: Simulate, setFlair?: SetFlair): Promise<HoldRunResponse> {
   if (!player) throw new GameError(401, 'Log in to Reddit to hold the line.');
   const day = currentDay(nowMs);
   const n = day.number;
@@ -154,12 +169,28 @@ export async function run(kv: Kv, player: Player, req: HoldRunRequest, nowMs: nu
     if (prevBest !== undefined) writes.push(kv.hIncrBy(keys.hist(n), String(bucketOf(prevBest)), -1));
     writes.push(kv.hIncrBy(keys.hist(n), String(bucketOf(score)), 1));
   }
+  let milestone = 0;
   if (runs.length === 1) {
     const s = await storedStreak(kv, player.userId);
     const current = s.last === n ? s.current : s.last === n - 1 ? s.current + 1 : 1;
-    writes.push(kv.hSet(keys.streaks, { [player.userId]: JSON.stringify({ last: n, current, best: Math.max(s.best, current) }) }));
+    const best = Math.max(s.best, current);
+    writes.push(kv.hSet(keys.streaks, { [player.userId]: JSON.stringify({ last: n, current, best }) }));
+    if (best > s.best) writes.push(kv.zAdd(keys.longest, { member: player.userId, score: best }));
+    if (s.last !== n && MILESTONES[current]) milestone = current;
   }
   await Promise.all(writes);
+
+  // A flair Reddit refuses must not cost the run: the milestone still shows.
+  const flair = milestone ? MILESTONES[milestone]! : '';
+  let flairSet = false;
+  if (flair && setFlair) {
+    try {
+      await setFlair(player.username, flair);
+      flairSet = true;
+    } catch (err) {
+      console.error('hold flair refused', err);
+    }
+  }
 
   const mine = await me(kv, day, player);
   const dayStats = await stats(kv, day, runs.length >= ATTEMPTS_PER_DAY);
@@ -168,6 +199,9 @@ export async function run(kv: Kv, player: Player, req: HoldRunRequest, nowMs: nu
     me: mine,
     stats: dayStats,
     beatsPct: await beatsPct(kv, n, score),
+    milestone,
+    flair,
+    flairSet,
   });
 }
 
@@ -183,8 +217,11 @@ export async function board(kv: Kv, player: Player, nowMs: number, size = 10): P
   const n = currentDay(nowMs).number;
   const top = await kv.zRange(keys.best(n), 0, size - 1, { by: 'rank', reverse: true });
   const names = top.length ? await kv.hMGet(keys.names, top.map((t) => t.member)) : [];
+  const longest = await kv.zRange(keys.longest, 0, size - 1, { by: 'rank', reverse: true });
+  const longNames = longest.length ? await kv.hMGet(keys.names, longest.map((t) => t.member)) : [];
   const out = create(HoldBoardResponseSchema, {
     top: top.map((t, i) => ({ username: names[i] ?? 'someone', score: t.score, rank: i + 1 })),
+    streaks: longest.map((t, i) => ({ username: longNames[i] ?? 'someone', score: t.score, rank: i + 1 })),
   });
   if (player) {
     const [score, rankAsc, players] = await Promise.all([
@@ -217,6 +254,54 @@ export function teaser(nowMs: number, simulate: Simulate): Promise<HoldTeaserRes
   }
   return out;
 }
+/**
+ * Yesterday's top three designs and par, now that the day is over, each with
+ * the engine's review of its run. No run can change a finished day, so it is
+ * worked out once and kept in the subreddit's store.
+ */
+export async function yesterday(kv: Kv, nowMs: number, simulate: Simulate): Promise<HoldYesterdayResponse> {
+  const n = currentDay(nowMs).number - 1;
+  const day = calendarDay(n);
+  if (!day) return create(HoldYesterdayResponseSchema);
+  const cached = await kv.hGet(keys.reveals, String(n));
+  if (cached) return fromJsonString(HoldYesterdayResponseSchema, cached);
+  const out = await pastDay(kv, day, simulate);
+  await kv.hSet(keys.reveals, { [String(n)]: toJsonString(HoldYesterdayResponseSchema, out) });
+  return out;
+}
+
+async function pastDay(kv: Kv, day: CalendarDay, simulate: Simulate): Promise<HoldYesterdayResponse> {
+  const n = day.number;
+  const [top, players] = await Promise.all([kv.zRange(keys.best(n), 0, 2, { by: 'rank', reverse: true }), kv.zCard(keys.best(n))]);
+  const names = top.length ? await kv.hMGet(keys.names, top.map((t) => t.member)) : [];
+  const entries = await Promise.all(
+    top.map(async (t, i) => {
+      // The run that set the best: the first one that reached it.
+      const runs = await storedRuns(kv, n, t.member);
+      const best = runs.find((r) => r.score === t.score);
+      const design = best ? fromJsonString(DesignSchema, best.design) : undefined;
+      const result = design ? await simulate(day, design) : undefined;
+      return { username: names[i] ?? 'someone', score: t.score, rank: i + 1, design, review: result?.review };
+    }),
+  );
+  return create(HoldYesterdayResponseSchema, { number: n, title: day.title, players, par: day.par, parDesign: day.parDesign, top: entries });
+}
+
+const MEDALS = ['🥇', '🥈', '🥉'];
+
+/** The comment on each new post that reveals yesterday's best (Markdown). Empty when nobody played. */
+export function yesterdayText(y: HoldYesterdayResponse): string {
+  if (!y.number || y.top.length === 0) return '';
+  const lines = y.top.map((e, i) => `${MEDALS[i] ?? `${e.rank}.`} u/${e.username} · **${e.score}** · ${designWords(e.design)}`);
+  const players = y.players === 1 ? '1 player' : `${y.players} players`;
+  return [
+    `**Yesterday: Hold the Line #${y.number} · ${y.title}**`,
+    `${players} · par **${y.par}** (${designWords(y.parDesign)})`,
+    lines.join('  \n'),
+    'Open the game and tap **Yesterday** to see their designs and why they held.',
+  ].join('\n\n');
+}
+
 /** One square per attempt, by how it went: held well, held, went down. */
 export function runSquares(scores: number[]): string {
   return scores.map((s) => (s >= 800 ? '🟢' : s >= 500 ? '🟡' : '🔴')).join('');

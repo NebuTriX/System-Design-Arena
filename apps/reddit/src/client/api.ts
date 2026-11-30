@@ -8,6 +8,8 @@ import {
   HoldShareResponseSchema,
   HoldTeaserResponseSchema,
   HoldTodayResponseSchema,
+  HoldYesterdayResponseSchema,
+  type HoldYesterdayResponse,
   type Design,
   type HoldBoardResponse,
   type HoldRunResponse,
@@ -53,4 +55,6 @@ export const postRun = (day: number, design: Design): Promise<HoldRunResponse> =
 
 export const getTeaser = (): Promise<HoldTeaserResponse> => call(HoldTeaserResponseSchema, '/api/teaser');
 
-export const postShare = (): Promise<HoldShareResponse> => call(HoldShareResponseSchema, '/api/share', { method: 'POST' });
+export const getYesterday = (): Promise<HoldYesterdayResponse> => call(HoldYesterdayResponseSchema, '/api/yesterday');
+
+export const postShare =(): Promise<HoldShareResponse> => call(HoldShareResponseSchema, '/api/share', { method: 'POST' });

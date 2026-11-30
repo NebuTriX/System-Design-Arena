@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { describeReview, tipText, type HoldRunResponse, type HoldStats } from '@arena/core';
 import { ApiError, postShare } from './api';
+import { Milestone } from './extras';
 import { Button, Num } from './ui';
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -117,6 +118,8 @@ export function Result({ run, attemptsMax }: { run: HoldRunResponse; attemptsMax
           rank <Num className="text-text">#{run.me?.rank}</Num> of <Num>{run.stats?.players}</Num>
         </span>
       </div>
+
+      <Milestone run={run} />
 
       <Share scores={run.me?.runs.map((r) => r.score) ?? [score]} />
 

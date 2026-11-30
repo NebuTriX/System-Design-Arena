@@ -19,6 +19,7 @@ import {
 } from '@arena/core';
 import { ApiError, getBoard, getToday, postRun } from './api';
 import { Board as BoardView, Ghost, Tray, useDragController } from './board';
+import { Hints, Yesterday, useHints } from './extras';
 import { Replay } from './replay';
 import { Result } from './result';
 import { Button, Meter, Num, TrafficChart, timeLeft } from './ui';
@@ -35,20 +36,37 @@ function Dots({ used, max }: { used: number; max: number }) {
   );
 }
 
-function Board({ board }: { board: HoldBoardResponse | undefined }) {
-  if (!board || board.top.length === 0) return null;
+function Board({ board, me }: { board: HoldBoardResponse | undefined; me: string | undefined }) {
+  const [tab, setTab] = useState<'today' | 'streaks'>('today');
+  if (!board || (board.top.length === 0 && board.streaks.length === 0)) return null;
+  const rows = tab === 'today' ? board.top : board.streaks;
   return (
-    <section aria-label="Today's board" className="flex flex-col gap-1.5">
-      <p className="text-xs font-semibold uppercase tracking-widest text-text-muted">Today’s board</p>
-      <ol className="flex flex-col divide-y divide-border rounded-xl border border-border bg-surface">
-        {board.top.map((e) => (
-          <li key={e.rank} className={`flex items-center gap-3 px-3 py-2 text-sm ${board.me?.username === e.username ? 'text-accent' : ''}`}>
-            <Num className="w-6 text-text-muted">{e.rank}</Num>
-            <span className="flex-1 truncate">u/{e.username}</span>
-            <Num>{e.score}</Num>
-          </li>
+    <section aria-label="Boards" className="flex flex-col gap-1.5">
+      <div role="tablist" aria-label="Boards" className="flex gap-4 text-xs font-semibold uppercase tracking-widest">
+        {(
+          [
+            ['today', 'Today’s board'],
+            ['streaks', 'Longest streaks'],
+          ] as const
+        ).map(([key, label]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={tab === key ? 'text-text underline decoration-accent decoration-2 underline-offset-4' : 'text-text-muted'}>
+            {label}
+          </button>
         ))}
-      </ol>
+      </div>
+      {rows.length === 0 ? (
+        <p className="rounded-xl border border-border bg-surface px-3 py-2 text-sm text-text-muted">Nobody yet.</p>
+      ) : (
+        <ol className="flex flex-col divide-y divide-border rounded-xl border border-border bg-surface">
+          {rows.map((e) => (
+            <li key={e.rank} className={`flex items-center gap-3 px-3 py-2 text-sm ${me === e.username ? 'text-accent' : ''}`}>
+              <Num className="w-6 text-text-muted">{e.rank}</Num>
+              <span className="flex-1 truncate">u/{e.username}</span>
+              <Num>{tab === 'today' ? e.score : `🔥 ${e.score}`}</Num>
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }
@@ -87,6 +105,8 @@ function Game() {
   const building = phase.kind === 'build' || phase.kind === 'running';
   const ctl = useDragController(slots, setSlots, phase.kind !== 'build' || left <= 0);
   const untouched = used === 0 && JSON.stringify(slots) === JSON.stringify(defaultSlots);
+  // Never played here: no run today and no streak ever.
+  const hints = useHints(!!today && (today.me?.runs.length ?? 0) === 0 && (today.me?.streak?.best ?? 0) === 0);
 
   const hold = async () => {
     if (!day) return;
@@ -122,7 +142,12 @@ function Game() {
           <h1 className="text-lg font-semibold leading-tight">{day?.info?.title}</h1>
         </div>
         <div className="flex flex-col items-end gap-1 text-xs text-text-muted">
-          <Dots used={used} max={max} />
+          <span className="flex items-center gap-2">
+            <button type="button" aria-label="How to play" className="h-5 w-5 rounded-full border border-border text-[11px] leading-none text-text-muted" onClick={hints.open}>
+              ?
+            </button>
+            <Dots used={used} max={max} />
+          </span>
           {closes ? (
             <span>
               New system in <Num>{timeLeft(closes, Date.now())}</Num>
@@ -130,6 +155,8 @@ function Game() {
           ) : null}
         </div>
       </header>
+
+      {phase.kind === 'build' ? <Hints step={hints.step} next={hints.next} close={hints.close} /> : null}
 
       {phase.kind === 'build' || phase.kind === 'running' ? (
         <>
@@ -200,7 +227,8 @@ function Game() {
 
       {error ? <p className="rounded-lg border border-fail/60 bg-surface px-3 py-2 text-sm text-fail">✕ {error}</p> : null}
 
-      {phase.kind === 'result' || (phase.kind === 'build' && left <= 0) ? <Board board={board} /> : null}
+      {phase.kind === 'result' || (phase.kind === 'build' && left <= 0) ? <Board board={board} me={today.me?.username} /> : null}
+      {phase.kind === 'result' || phase.kind === 'build' ? <Yesterday /> : null}
 
       <footer className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-bg/95 p-3 backdrop-blur">
         {building && left > 0 ? (

@@ -8,8 +8,9 @@ import {
   HoldShareResponseSchema,
   HoldTeaserResponseSchema,
   HoldTodayResponseSchema,
+  HoldYesterdayResponseSchema,
 } from '@arena/core';
-import { GameError, board, run, share, teaser, today, type Player } from '../game/game';
+import { GameError, board, run, share, teaser, today, yesterday, type Player } from '../game/game';
 import { SimError } from '../../shared/sim';
 import { enginePrices, simulate } from '../sim-runtime';
 
@@ -44,7 +45,12 @@ api.get('/today', async (c) => {
 api.post('/run', async (c) => {
   try {
     const req = fromJsonString(HoldRunRequestSchema, await c.req.text());
-    return proto(c, HoldRunResponseSchema, await run(redis, await player(), req, Date.now(), simulate));
+    const setFlair = async (username: string, text: string) => {
+      const subredditName = context.subredditName;
+      if (!subredditName) throw new Error('no subreddit in context');
+      await reddit.setUserFlair({ subredditName, username, text });
+    };
+    return proto(c, HoldRunResponseSchema, await run(redis, await player(), req, Date.now(), simulate, setFlair));
   } catch (err) {
     return fail(c, err);
   }
@@ -65,6 +71,14 @@ api.get('/teaser', async (c) => {
     return fail(c, err);
   }
 });
+api.get('/yesterday', async (c) => {
+  try {
+    return proto(c, HoldYesterdayResponseSchema, await yesterday(redis, Date.now(), simulate));
+  } catch (err) {
+    return fail(c, err);
+  }
+});
+
 api.post('/share', async (c) => {
   try {
     const postId = context.postId;

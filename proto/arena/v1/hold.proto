@@ -77,6 +77,12 @@ message HoldRunResponse {
   HoldStats stats = 3;
   // Share of today's other players this run beats, 0..100.
   int32 beats_pct = 4;
+  // Set when this run's streak reached a milestone (3, 7 or 30 days): the
+  // days and the user flair it unlocked. flair_set is false when Reddit
+  // refused to set the flair (the milestone still counts).
+  int32 milestone = 5;
+  string flair = 6;
+  bool flair_set = 7;
 }
 
 // The feed card's loop: the plainest design (one app server, one database)
@@ -104,4 +110,27 @@ message HoldBoardResponse {
   repeated HoldBoardEntry top = 1;
   // The caller's entry; unset before their first run.
   HoldBoardEntry me = 2;
+  // Longest streaks of all time; score is days in a row.
+  repeated HoldBoardEntry streaks = 3;
+}
+
+// One of yesterday's best runs, revealed now that the day is over.
+message HoldPastEntry {
+  string username = 1;
+  int32 score = 2;
+  int32 rank = 3;
+  Design design = 4;
+  // The engine's review of that run, for a line on why it held.
+  Review review = 5;
+}
+
+// GET /api/yesterday: the day before today, with its top three designs and
+// par. number is 0 when there was no yesterday.
+message HoldYesterdayResponse {
+  int32 number = 1;
+  string title = 2;
+  int32 players = 3;
+  int32 par = 4;
+  Design par_design = 5;
+  repeated HoldPastEntry top = 6;
 }
