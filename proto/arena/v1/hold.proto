@@ -1,0 +1,136 @@
+syntax = "proto3";
+
+package arena.v1;
+
+import "arena/v1/match.proto";
+import "arena/v1/sim.proto";
+import "google/protobuf/timestamp.proto";
+
+// Hold the Line: the daily Reddit game (apps/reddit). Everyone gets the same
+// scenario and seed each day and builds a Quick Build design to survive it.
+// These messages travel as proto JSON between the post's webview and the app's
+// Devvit server, which routes plain HTTP under /api (no Connect service).
+
+message HoldDay {
+  // #1 is the first day.
+  int32 number = 1;
+  // YYYY-MM-DD in UTC; a day runs from 00:00 to 24:00 UTC.
+  string date = 2;
+  ScenarioInfo info = 3;
+  // Traffic, budget and the chaos to face. When and where the chaos hits comes
+  // from the day's seed, which stays on the server.
+  Scenario scenario = 4;
+  Prices prices = 5;
+  google.protobuf.Timestamp closes_at = 6;
+  int32 attempts_max = 7;
+}
+
+message HoldRun {
+  Design design = 1;
+  int32 score = 2;
+  google.protobuf.Timestamp at = 3;
+}
+
+message HoldStreak {
+  // Days played in a row, ending today or yesterday.
+  int32 current = 1;
+  int32 best = 2;
+}
+
+// The caller's day.
+message HoldMe {
+  // Empty when not logged in to Reddit.
+  string username = 1;
+  // Today's runs, oldest first.
+  repeated HoldRun runs = 2;
+  int32 best_score = 3;
+  // 1-based rank today; 0 before the first run.
+  int32 rank = 4;
+  HoldStreak streak = 5;
+}
+
+message HoldStats {
+  int32 players = 1;
+  // Players per score bucket of 100 points: 0-99, 100-199, ..., 900-1000.
+  repeated int32 histogram = 2;
+  // Best score any design can reach today. 0 until the caller has used every
+  // attempt, so it never gives the answer away.
+  int32 par = 3;
+}
+
+message HoldTodayResponse {
+  HoldDay day = 1;
+  HoldMe me = 2;
+  HoldStats stats = 3;
+}
+
+message HoldRunRequest {
+  // The day being played, so a run sent just after midnight is not counted
+  // against the next day.
+  int32 day = 1;
+  Design design = 2;
+}
+
+message HoldRunResponse {
+  SimResult result = 1;
+  HoldMe me = 2;
+  HoldStats stats = 3;
+  // Share of today's other players this run beats, 0..100.
+  int32 beats_pct = 4;
+  // Set when this run's streak reached a milestone (3, 7 or 30 days): the
+  // days and the user flair it unlocked. flair_set is false when Reddit
+  // refused to set the flair (the milestone still counts).
+  int32 milestone = 5;
+  string flair = 6;
+  bool flair_set = 7;
+}
+
+// The feed card's loop: the plainest design (one app server, one database)
+// under today's traffic and chaos. It always goes down, which is the hook.
+message HoldTeaserResponse {
+  int32 day = 1;
+  Design design = 2;
+  SimResult result = 3;
+}
+
+// POST /api/share posts the caller's day as a comment on the post, as them,
+// once a day. The line never gives the design away.
+message HoldShareResponse {
+  // The comment as posted (Markdown).
+  string text = 1;
+}
+
+message HoldBoardEntry {
+  string username = 1;
+  int32 score = 2;
+  int32 rank = 3;
+}
+
+message HoldBoardResponse {
+  repeated HoldBoardEntry top = 1;
+  // The caller's entry; unset before their first run.
+  HoldBoardEntry me = 2;
+  // Longest streaks of all time; score is days in a row.
+  repeated HoldBoardEntry streaks = 3;
+}
+
+// One of yesterday's best runs, revealed now that the day is over.
+message HoldPastEntry {
+  string username = 1;
+  int32 score = 2;
+  int32 rank = 3;
+  Design design = 4;
+  // The engine's review of that run, for a line on why it held.
+  Review review = 5;
+}
+
+// GET /api/yesterday: the day before today, with its top three designs and
+// par. number is 0 when there was no yesterday.
+message HoldYesterdayResponse {
+  int32 number = 1;
+  string title = 2;
+  int32 players = 3;
+  int32 par = 4;
+  Design par_design = 5;
+  repeated HoldPastEntry top = 6;
+}
