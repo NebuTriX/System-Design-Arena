@@ -2,27 +2,27 @@
   {
     "number": 1,
     "date": "2026-11-27",
-    "scenarioId": "flash-sale",
-    "title": "Flash sale",
-    "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
+    "scenarioId": "dinner-rush",
+    "title": "Dinner rush",
+    "brief": "A food delivery app at dinner time. Orders swell to a peak around eight and ease off. People browse menus before they order, and one in five requests places or updates an order. The payment partner is not always quick.",
     "tier": "medium",
-    "seed": "3718062624843106135",
+    "seed": "11329313539934130793",
     "scenario": {
       "ticks": 60,
       "baseRps": 250,
-      "peakRps": 1300,
+      "peakRps": 850,
       "jitterPct": 8,
       "chaos": [
         "CHAOS_KIND_NODE_CRASH",
-        "CHAOS_KIND_HOT_KEY"
+        "CHAOS_KIND_CACHE_FLUSH"
       ],
-      "writePct": 10,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_BURST",
-      "cdnHitPct": 55,
-      "cacheHitPct": 85
+      "writePct": 20,
+      "budget": 24,
+      "shape": "TRAFFIC_SHAPE_WAVE",
+      "cdnHitPct": 35,
+      "cacheHitPct": 70
     },
-    "par": 855,
+    "par": 920,
     "parDesign": {
       "nodes": [
         {
@@ -41,13 +41,8 @@
           "replicas": 4
         },
         {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
           "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
           "replicas": 1
         }
       ],
@@ -62,16 +57,12 @@
         },
         {
           "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
           "to": "db"
         }
       ],
       "resilience": {
         "failover": false,
-        "retryBackoff": true,
+        "retryBackoff": false,
         "circuitBreaker": false
       }
     },
@@ -79,54 +70,55 @@
       "cdn": true,
       "lb": false,
       "appReplicas": 4,
-      "cache": true,
-      "db": "sql",
+      "cache": false,
+      "db": "nosql",
       "dbReplicas": 1,
       "failover": false,
-      "retryBackoff": true,
+      "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 115,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 4,
+    "median": 258,
+    "bare": 79,
+    "affordable": 1439,
+    "nearPar": 116,
+    "held": 86,
     "spread": [
-      511,
-      495,
-      43,
-      30,
-      16,
-      29,
-      28,
-      14,
-      6,
-      0
+      313,
+      360,
+      99,
+      49,
+      38,
+      50,
+      122,
+      122,
+      199,
+      87
     ]
   },
   {
     "number": 2,
     "date": "2026-11-28",
-    "scenarioId": "launch-day",
-    "title": "Launch day",
-    "brief": "Your app goes live this morning. Traffic climbs steadily from the first visitors to a crowd more than three times the size. Most requests read the same pages; a few write. Anything can go wrong on day one.",
-    "tier": "easy",
+    "scenarioId": "exam-results",
+    "title": "Exam results day",
+    "brief": "Results go live at ten. Students refresh a quiet page, then the whole country looks up its result at once and the rush fades over the morning. Everyone reads; nobody writes. Each student looks up a different roll number.",
+    "tier": "medium",
     "seed": "12795482231949204080",
     "scenario": {
       "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1000,
-      "jitterPct": 8,
+      "baseRps": 150,
+      "peakRps": 850,
+      "jitterPct": 10,
       "chaos": [
-        "CHAOS_KIND_DB_PRIMARY_FAILURE",
-        "CHAOS_KIND_NODE_CRASH"
+        "CHAOS_KIND_HOT_KEY",
+        "CHAOS_KIND_CACHE_FLUSH"
       ],
-      "writePct": 15,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_RAMP",
-      "cdnHitPct": 55,
-      "cacheHitPct": 80
+      "writePct": 2,
+      "budget": 21,
+      "shape": "TRAFFIC_SHAPE_BURST",
+      "cdnHitPct": 30,
+      "cacheHitPct": 75
     },
-    "par": 909,
+    "par": 938,
     "parDesign": {
       "nodes": [
         {
@@ -135,32 +127,32 @@
           "replicas": 1
         },
         {
-          "id": "cdn",
-          "kind": "COMPONENT_KIND_CDN",
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 3
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
           "replicas": 1
         },
         {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 2
-        },
-        {
           "id": "db",
-          "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 2
+          "kind": "COMPONENT_KIND_SQL_DB",
+          "replicas": 1
         }
       ],
       "edges": [
         {
           "from": "client",
-          "to": "cdn"
-        },
-        {
-          "from": "cdn",
           "to": "app"
         },
         {
           "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
           "to": "db"
         }
       ],
@@ -171,58 +163,58 @@
       }
     },
     "parSlots": {
-      "cdn": true,
+      "cdn": false,
       "lb": false,
-      "appReplicas": 2,
-      "cache": false,
-      "db": "nosql",
-      "dbReplicas": 2,
+      "appReplicas": 3,
+      "cache": true,
+      "db": "sql",
+      "dbReplicas": 1,
       "failover": false,
       "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 159,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 20,
+    "median": 121,
+    "bare": 76,
+    "affordable": 1036,
+    "nearPar": 91,
+    "held": 177,
     "spread": [
-      376,
-      297,
-      49,
-      56,
-      69,
-      92,
-      91,
-      85,
-      48,
-      9
+      403,
+      293,
+      29,
+      70,
+      15,
+      13,
+      0,
+      35,
+      1,
+      177
     ]
   },
   {
     "number": 3,
     "date": "2026-11-29",
-    "scenarioId": "ledger",
-    "title": "Payments ledger",
-    "brief": "Every request records or checks a payment. Traffic climbs quickly and stays high. A third of the requests are writes, which no cache can answer, and a payment must never be lost or counted twice.",
-    "tier": "hard",
+    "scenarioId": "flash-sale",
+    "title": "Flash sale",
+    "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
+    "tier": "medium",
     "seed": "18286826397313864034",
     "scenario": {
       "ticks": 60,
       "baseRps": 250,
-      "peakRps": 550,
+      "peakRps": 1300,
       "jitterPct": 8,
       "chaos": [
-        "CHAOS_KIND_NODE_CRASH",
-        "CHAOS_KIND_DB_PRIMARY_FAILURE"
+        "CHAOS_KIND_HOT_KEY",
+        "CHAOS_KIND_NODE_CRASH"
       ],
-      "writePct": 30,
-      "budget": 25,
-      "shape": "TRAFFIC_SHAPE_PLATEAU",
-      "cdnHitPct": 5,
-      "cacheHitPct": 50,
-      "strongConsistency": true
+      "writePct": 10,
+      "budget": 22,
+      "shape": "TRAFFIC_SHAPE_BURST",
+      "cdnHitPct": 55,
+      "cacheHitPct": 85
     },
-    "par": 873,
+    "par": 922,
     "parDesign": {
       "nodes": [
         {
@@ -231,9 +223,14 @@
           "replicas": 1
         },
         {
+          "id": "cdn",
+          "kind": "COMPONENT_KIND_CDN",
+          "replicas": 1
+        },
+        {
           "id": "app",
           "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 4
+          "replicas": 2
         },
         {
           "id": "cache",
@@ -243,12 +240,16 @@
         {
           "id": "db",
           "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 2
+          "replicas": 1
         }
       ],
       "edges": [
         {
           "from": "client",
+          "to": "cdn"
+        },
+        {
+          "from": "cdn",
           "to": "app"
         },
         {
@@ -261,1103 +262,378 @@
         }
       ],
       "resilience": {
-        "failover": true,
-        "retryBackoff": true,
+        "failover": false,
+        "retryBackoff": false,
         "circuitBreaker": false
       }
     },
     "parSlots": {
-      "cdn": false,
+      "cdn": true,
       "lb": false,
-      "appReplicas": 4,
+      "appReplicas": 2,
       "cache": true,
       "db": "sql",
-      "dbReplicas": 2,
-      "failover": true,
-      "retryBackoff": true,
+      "dbReplicas": 1,
+      "failover": false,
+      "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 158,
-    "bare": 80,
-    "affordable": 1565,
-    "nearPar": 24,
+    "median": 135,
+    "bare": 77,
+    "affordable": 1172,
+    "nearPar": 140,
+    "held": 134,
     "spread": [
-      504,
-      497,
-      200,
-      43,
-      44,
-      12,
-      79,
-      122,
-      64,
-      0
+      468,
+      286,
+      35,
+      34,
+      34,
+      9,
+      9,
+      111,
+      67,
+      119
     ]
   },
   {
     "number": 4,
     "date": "2026-11-30",
-    "scenarioId": "viral-post",
-    "title": "Viral post",
-    "brief": "One post takes off. Traffic swells to its peak halfway through and then dies down, like a day of attention squeezed into a minute. Almost everyone is reading the same thing.",
-    "tier": "medium",
+    "scenarioId": "group-chat",
+    "title": "Group chat",
+    "brief": "A chat app on a busy evening. Traffic climbs quickly and stays high. Nearly half the requests send a message; the rest load recent ones. A lost message is annoying, but it is not money.",
+    "tier": "hard",
     "seed": "4854135966483558626",
     "scenario": {
       "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1200,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_TRAFFIC_SPIKE",
-        "CHAOS_KIND_SLOW_DEPENDENCY"
-      ],
-      "writePct": 5,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_WAVE",
-      "cdnHitPct": 70,
-      "cacheHitPct": 85
-    },
-    "par": 918,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "cdn",
-          "kind": "COMPONENT_KIND_CDN",
-          "replicas": 1
-        },
-        {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 2
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "cdn"
-        },
-        {
-          "from": "cdn",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": false,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": true,
-      "lb": true,
-      "appReplicas": 2,
-      "cache": true,
-      "db": "sql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": false,
-      "circuitBreaker": false
-    },
-    "median": 113,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 67,
-    "spread": [
-      535,
-      149,
-      49,
-      31,
-      37,
-      56,
-      39,
-      151,
-      79,
-      46
-    ]
-  },
-  {
-    "number": 5,
-    "date": "2026-12-01",
-    "scenarioId": "flash-sale",
-    "title": "Flash sale",
-    "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
-    "tier": "medium",
-    "seed": "10663558413762081570",
-    "scenario": {
-      "ticks": 60,
       "baseRps": 250,
-      "peakRps": 1300,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_HOT_KEY",
-        "CHAOS_KIND_NODE_CRASH"
-      ],
-      "writePct": 10,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_BURST",
-      "cdnHitPct": 55,
-      "cacheHitPct": 85
-    },
-    "par": 918,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 4
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": false,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": false,
-      "lb": true,
-      "appReplicas": 4,
-      "cache": true,
-      "db": "nosql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": false,
-      "circuitBreaker": false
-    },
-    "median": 123,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 81,
-    "spread": [
-      492,
-      313,
-      21,
-      42,
-      41,
-      24,
-      40,
-      44,
-      103,
-      52
-    ]
-  },
-  {
-    "number": 6,
-    "date": "2026-12-02",
-    "scenarioId": "launch-day",
-    "title": "Launch day",
-    "brief": "Your app goes live this morning. Traffic climbs steadily from the first visitors to a crowd more than three times the size. Most requests read the same pages; a few write. Anything can go wrong on day one.",
-    "tier": "easy",
-    "seed": "15075917886957842302",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1000,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_HOT_KEY",
-        "CHAOS_KIND_CACHE_FLUSH"
-      ],
-      "writePct": 15,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_RAMP",
-      "cdnHitPct": 55,
-      "cacheHitPct": 80
-    },
-    "par": 913,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "cdn",
-          "kind": "COMPONENT_KIND_CDN",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 2
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "cdn"
-        },
-        {
-          "from": "cdn",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": false,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": true,
-      "lb": false,
-      "appReplicas": 2,
-      "cache": true,
-      "db": "nosql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": false,
-      "circuitBreaker": false
-    },
-    "median": 142,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 18,
-    "spread": [
-      439,
-      267,
-      70,
-      77,
-      47,
-      70,
-      69,
-      44,
-      73,
-      16
-    ]
-  },
-  {
-    "number": 7,
-    "date": "2026-12-03",
-    "scenarioId": "ledger",
-    "title": "Payments ledger",
-    "brief": "Every request records or checks a payment. Traffic climbs quickly and stays high. A third of the requests are writes, which no cache can answer, and a payment must never be lost or counted twice.",
-    "tier": "hard",
-    "seed": "17851315724605540615",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 250,
-      "peakRps": 550,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_SLOW_DEPENDENCY",
-        "CHAOS_KIND_NODE_CRASH"
-      ],
-      "writePct": 30,
-      "budget": 25,
-      "shape": "TRAFFIC_SHAPE_PLATEAU",
-      "cdnHitPct": 5,
-      "cacheHitPct": 50,
-      "strongConsistency": true
-    },
-    "par": 875,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 4
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 3
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": true,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": false,
-      "lb": true,
-      "appReplicas": 4,
-      "cache": true,
-      "db": "sql",
-      "dbReplicas": 3,
-      "failover": false,
-      "retryBackoff": true,
-      "circuitBreaker": false
-    },
-    "median": 169,
-    "bare": 80,
-    "affordable": 1565,
-    "nearPar": 24,
-    "spread": [
-      516,
-      488,
-      192,
-      33,
-      78,
-      44,
-      62,
-      96,
-      56,
-      0
-    ]
-  },
-  {
-    "number": 8,
-    "date": "2026-12-04",
-    "scenarioId": "viral-post",
-    "title": "Viral post",
-    "brief": "One post takes off. Traffic swells to its peak halfway through and then dies down, like a day of attention squeezed into a minute. Almost everyone is reading the same thing.",
-    "tier": "medium",
-    "seed": "7035746021402621860",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1200,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_HOT_KEY",
-        "CHAOS_KIND_SLOW_DEPENDENCY"
-      ],
-      "writePct": 5,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_WAVE",
-      "cdnHitPct": 70,
-      "cacheHitPct": 85
-    },
-    "par": 931,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "cdn",
-          "kind": "COMPONENT_KIND_CDN",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 1
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "cdn"
-        },
-        {
-          "from": "cdn",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": false,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": true,
-      "lb": false,
-      "appReplicas": 1,
-      "cache": true,
-      "db": "sql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": false,
-      "circuitBreaker": false
-    },
-    "median": 132,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 116,
-    "spread": [
-      536,
-      61,
-      49,
-      0,
-      52,
-      39,
-      81,
-      20,
-      180,
-      154
-    ]
-  },
-  {
-    "number": 9,
-    "date": "2026-12-05",
-    "scenarioId": "flash-sale",
-    "title": "Flash sale",
-    "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
-    "tier": "medium",
-    "seed": "4316074285963574776",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 250,
-      "peakRps": 1300,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_TRAFFIC_SPIKE",
-        "CHAOS_KIND_CACHE_FLUSH"
-      ],
-      "writePct": 10,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_BURST",
-      "cdnHitPct": 55,
-      "cacheHitPct": 85
-    },
-    "par": 909,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "cdn",
-          "kind": "COMPONENT_KIND_CDN",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 2
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 3
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "cdn"
-        },
-        {
-          "from": "cdn",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": true,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": true,
-      "lb": false,
-      "appReplicas": 2,
-      "cache": false,
-      "db": "sql",
-      "dbReplicas": 3,
-      "failover": false,
-      "retryBackoff": true,
-      "circuitBreaker": false
-    },
-    "median": 141,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 60,
-    "spread": [
-      382,
-      304,
-      29,
-      27,
-      56,
-      70,
-      52,
-      57,
-      153,
-      42
-    ]
-  },
-  {
-    "number": 10,
-    "date": "2026-12-06",
-    "scenarioId": "launch-day",
-    "title": "Launch day",
-    "brief": "Your app goes live this morning. Traffic climbs steadily from the first visitors to a crowd more than three times the size. Most requests read the same pages; a few write. Anything can go wrong on day one.",
-    "tier": "easy",
-    "seed": "6113280721463466023",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1000,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_SLOW_DEPENDENCY",
-        "CHAOS_KIND_HOT_KEY"
-      ],
-      "writePct": 15,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_RAMP",
-      "cdnHitPct": 55,
-      "cacheHitPct": 80
-    },
-    "par": 927,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 3
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": false,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": false,
-      "lb": true,
-      "appReplicas": 3,
-      "cache": true,
-      "db": "nosql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": false,
-      "circuitBreaker": false
-    },
-    "median": 131,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 66,
-    "spread": [
-      521,
-      154,
-      24,
-      53,
-      46,
-      19,
-      55,
-      166,
-      71,
-      63
-    ]
-  },
-  {
-    "number": 11,
-    "date": "2026-12-07",
-    "scenarioId": "ledger",
-    "title": "Payments ledger",
-    "brief": "Every request records or checks a payment. Traffic climbs quickly and stays high. A third of the requests are writes, which no cache can answer, and a payment must never be lost or counted twice.",
-    "tier": "hard",
-    "seed": "11945954067556505680",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 250,
-      "peakRps": 550,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_SLOW_DEPENDENCY",
-        "CHAOS_KIND_DB_PRIMARY_FAILURE"
-      ],
-      "writePct": 30,
-      "budget": 25,
-      "shape": "TRAFFIC_SHAPE_PLATEAU",
-      "cdnHitPct": 5,
-      "cacheHitPct": 50,
-      "strongConsistency": true
-    },
-    "par": 823,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 3
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 3
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": true,
-        "retryBackoff": true,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": false,
-      "lb": true,
-      "appReplicas": 3,
-      "cache": true,
-      "db": "sql",
-      "dbReplicas": 3,
-      "failover": true,
-      "retryBackoff": true,
-      "circuitBreaker": false
-    },
-    "median": 125,
-    "bare": 80,
-    "affordable": 1565,
-    "nearPar": 7,
-    "spread": [
-      622,
-      453,
-      184,
-      48,
-      45,
-      73,
-      76,
-      57,
-      7,
-      0
-    ]
-  },
-  {
-    "number": 12,
-    "date": "2026-12-08",
-    "scenarioId": "viral-post",
-    "title": "Viral post",
-    "brief": "One post takes off. Traffic swells to its peak halfway through and then dies down, like a day of attention squeezed into a minute. Almost everyone is reading the same thing.",
-    "tier": "medium",
-    "seed": "18125756017887427356",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1200,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_HOT_KEY",
-        "CHAOS_KIND_SLOW_DEPENDENCY"
-      ],
-      "writePct": 5,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_WAVE",
-      "cdnHitPct": 70,
-      "cacheHitPct": 85
-    },
-    "par": 931,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "cdn",
-          "kind": "COMPONENT_KIND_CDN",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 1
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "cdn"
-        },
-        {
-          "from": "cdn",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": false,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": true,
-      "lb": false,
-      "appReplicas": 1,
-      "cache": true,
-      "db": "sql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": false,
-      "circuitBreaker": false
-    },
-    "median": 130,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 129,
-    "spread": [
-      529,
-      67,
-      50,
-      12,
-      32,
-      20,
-      83,
-      45,
-      165,
-      169
-    ]
-  },
-  {
-    "number": 13,
-    "date": "2026-12-09",
-    "scenarioId": "flash-sale",
-    "title": "Flash sale",
-    "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
-    "tier": "medium",
-    "seed": "5445612432962542309",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 250,
-      "peakRps": 1300,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_CACHE_FLUSH",
-        "CHAOS_KIND_TRAFFIC_SPIKE"
-      ],
-      "writePct": 10,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_BURST",
-      "cdnHitPct": 55,
-      "cacheHitPct": 85
-    },
-    "par": 900,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 6
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": false,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": false,
-      "lb": true,
-      "appReplicas": 6,
-      "cache": true,
-      "db": "nosql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": false,
-      "circuitBreaker": false
-    },
-    "median": 120,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 9,
-    "spread": [
-      491,
-      409,
-      46,
-      59,
-      44,
-      19,
-      42,
-      36,
-      24,
-      2
-    ]
-  },
-  {
-    "number": 14,
-    "date": "2026-12-10",
-    "scenarioId": "launch-day",
-    "title": "Launch day",
-    "brief": "Your app goes live this morning. Traffic climbs steadily from the first visitors to a crowd more than three times the size. Most requests read the same pages; a few write. Anything can go wrong on day one.",
-    "tier": "easy",
-    "seed": "549879690962197801",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1000,
+      "peakRps": 700,
       "jitterPct": 8,
       "chaos": [
         "CHAOS_KIND_NODE_CRASH",
         "CHAOS_KIND_DB_PRIMARY_FAILURE"
       ],
+      "writePct": 45,
+      "budget": 24,
+      "shape": "TRAFFIC_SHAPE_PLATEAU",
+      "cdnHitPct": 5,
+      "cacheHitPct": 50
+    },
+    "par": 904,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "lb",
+          "kind": "COMPONENT_KIND_LOAD_BALANCER",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 4
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "lb"
+        },
+        {
+          "from": "lb",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": true,
+      "appReplicas": 4,
+      "cache": true,
+      "db": "nosql",
+      "dbReplicas": 2,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 79,
+    "bare": 79,
+    "affordable": 1439,
+    "nearPar": 21,
+    "held": 3,
+    "spread": [
+      862,
+      241,
+      53,
+      75,
+      52,
+      29,
+      35,
+      63,
+      26,
+      3
+    ]
+  },
+  {
+    "number": 5,
+    "date": "2026-12-01",
+    "scenarioId": "launch-day",
+    "title": "Launch day",
+    "brief": "Your app goes live this morning. Traffic climbs steadily from the first visitors to a crowd more than three times the size. Most requests read the same pages; a few write. Anything can go wrong on day one.",
+    "tier": "easy",
+    "seed": "4675835293048593065",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 300,
+      "peakRps": 1000,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_SLOW_DEPENDENCY",
+        "CHAOS_KIND_TRAFFIC_SPIKE"
+      ],
       "writePct": 15,
       "budget": 22,
       "shape": "TRAFFIC_SHAPE_RAMP",
       "cdnHitPct": 55,
       "cacheHitPct": 80
+    },
+    "par": 926,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "lb",
+          "kind": "COMPONENT_KIND_LOAD_BALANCER",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 3
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "lb"
+        },
+        {
+          "from": "lb",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": true,
+      "appReplicas": 3,
+      "cache": true,
+      "db": "nosql",
+      "dbReplicas": 1,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 136,
+    "bare": 77,
+    "affordable": 1172,
+    "nearPar": 111,
+    "held": 120,
+    "spread": [
+      469,
+      177,
+      12,
+      46,
+      42,
+      59,
+      91,
+      108,
+      62,
+      106
+    ]
+  },
+  {
+    "number": 6,
+    "date": "2026-12-02",
+    "scenarioId": "ledger",
+    "title": "Payments ledger",
+    "brief": "Every request records or checks a payment. Traffic climbs quickly and stays high. A third of the requests are writes, which no cache can answer, and a payment must never be lost or counted twice.",
+    "tier": "hard",
+    "seed": "9062348303095472891",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 250,
+      "peakRps": 550,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_NODE_CRASH",
+        "CHAOS_KIND_SLOW_DEPENDENCY"
+      ],
+      "writePct": 30,
+      "budget": 25,
+      "shape": "TRAFFIC_SHAPE_PLATEAU",
+      "cdnHitPct": 5,
+      "cacheHitPct": 50,
+      "strongConsistency": true
+    },
+    "par": 881,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "lb",
+          "kind": "COMPONENT_KIND_LOAD_BALANCER",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 4
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_SQL_DB",
+          "replicas": 3
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "lb"
+        },
+        {
+          "from": "lb",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": true,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": true,
+      "appReplicas": 4,
+      "cache": true,
+      "db": "sql",
+      "dbReplicas": 3,
+      "failover": false,
+      "retryBackoff": true,
+      "circuitBreaker": false
+    },
+    "median": 172,
+    "bare": 80,
+    "affordable": 1565,
+    "nearPar": 24,
+    "held": 97,
+    "spread": [
+      485,
+      498,
+      220,
+      46,
+      40,
+      38,
+      79,
+      83,
+      76,
+      0
+    ]
+  },
+  {
+    "number": 7,
+    "date": "2026-12-03",
+    "scenarioId": "morning-headlines",
+    "title": "Morning headlines",
+    "brief": "A news site wakes up. Readers arrive as the city does, the crowd builds to a breakfast peak, and almost nobody writes anything: they all read the same front page and the same few stories. Money is tight this month.",
+    "tier": "easy",
+    "seed": "17851315724605540615",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 250,
+      "peakRps": 1100,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_TRAFFIC_SPIKE",
+        "CHAOS_KIND_NODE_CRASH"
+      ],
+      "writePct": 3,
+      "budget": 16,
+      "shape": "TRAFFIC_SHAPE_RAMP",
+      "cdnHitPct": 80,
+      "cacheHitPct": 90
     },
     "par": 895,
     "parDesign": {
@@ -1380,7 +656,7 @@
         {
           "id": "db",
           "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 2
+          "replicas": 1
         }
       ],
       "edges": [
@@ -1398,7 +674,103 @@
         }
       ],
       "resilience": {
-        "failover": true,
+        "failover": false,
+        "retryBackoff": true,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": true,
+      "lb": false,
+      "appReplicas": 2,
+      "cache": false,
+      "db": "nosql",
+      "dbReplicas": 1,
+      "failover": false,
+      "retryBackoff": true,
+      "circuitBreaker": false
+    },
+    "median": 50,
+    "bare": 68,
+    "affordable": 426,
+    "nearPar": 5,
+    "held": 5,
+    "spread": [
+      318,
+      47,
+      0,
+      0,
+      0,
+      6,
+      22,
+      21,
+      12,
+      0
+    ]
+  },
+  {
+    "number": 8,
+    "date": "2026-12-04",
+    "scenarioId": "patch-day",
+    "title": "Game patch day",
+    "brief": "A popular game ships a big update. Players log in through the day to download it, and the crowd keeps growing. Nearly every request fetches the same files; a few save progress.",
+    "tier": "easy",
+    "seed": "7035746021402621860",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 300,
+      "peakRps": 1600,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_TRAFFIC_SPIKE",
+        "CHAOS_KIND_NODE_CRASH"
+      ],
+      "writePct": 4,
+      "budget": 18,
+      "shape": "TRAFFIC_SHAPE_RAMP",
+      "cdnHitPct": 90,
+      "cacheHitPct": 75
+    },
+    "par": 916,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "cdn",
+          "kind": "COMPONENT_KIND_CDN",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 2
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "cdn"
+        },
+        {
+          "from": "cdn",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
         "retryBackoff": false,
         "circuitBreaker": false
       }
@@ -1409,53 +781,159 @@
       "appReplicas": 2,
       "cache": false,
       "db": "nosql",
-      "dbReplicas": 2,
-      "failover": true,
+      "dbReplicas": 1,
+      "failover": false,
       "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 146,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 16,
+    "median": 51,
+    "bare": 72,
+    "affordable": 643,
+    "nearPar": 29,
+    "held": 29,
     "spread": [
-      389,
-      316,
-      42,
-      81,
-      83,
-      75,
-      86,
-      52,
-      48,
-      0
+      460,
+      53,
+      0,
+      0,
+      0,
+      1,
+      17,
+      49,
+      34,
+      29
     ]
   },
   {
-    "number": 15,
-    "date": "2026-12-11",
-    "scenarioId": "ledger",
-    "title": "Payments ledger",
-    "brief": "Every request records or checks a payment. Traffic climbs quickly and stays high. A third of the requests are writes, which no cache can answer, and a payment must never be lost or counted twice.",
+    "number": 9,
+    "date": "2026-12-05",
+    "scenarioId": "payday",
+    "title": "Payday",
+    "brief": "Salaries land at midnight. Traffic climbs fast and holds as everyone checks their balance and pays their bills. One in five requests moves money, and every rupee must be counted exactly once.",
     "tier": "hard",
-    "seed": "17418780735575486409",
+    "seed": "10496826888090811481",
     "scenario": {
       "ticks": 60,
-      "baseRps": 250,
-      "peakRps": 550,
+      "baseRps": 200,
+      "peakRps": 650,
       "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_SLOW_DEPENDENCY",
+        "CHAOS_KIND_NODE_CRASH"
+      ],
+      "writePct": 20,
+      "budget": 28,
+      "shape": "TRAFFIC_SHAPE_PLATEAU",
+      "cdnHitPct": 5,
+      "cacheHitPct": 55,
+      "strongConsistency": true
+    },
+    "par": 915,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "lb",
+          "kind": "COMPONENT_KIND_LOAD_BALANCER",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 4
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_SQL_DB",
+          "replicas": 3
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "lb"
+        },
+        {
+          "from": "lb",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": true,
+      "appReplicas": 4,
+      "cache": true,
+      "db": "sql",
+      "dbReplicas": 3,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 163,
+    "bare": 82,
+    "affordable": 1882,
+    "nearPar": 48,
+    "held": 124,
+    "spread": [
+      648,
+      560,
+      286,
+      56,
+      48,
+      49,
+      61,
+      41,
+      89,
+      44
+    ]
+  },
+  {
+    "number": 10,
+    "date": "2026-12-06",
+    "scenarioId": "seat-rush",
+    "title": "Concert ticket drop",
+    "brief": "Tickets for a sold-out tour go on sale at a set time. The crowd waits on a quiet page, then everyone hits buy in the same second. One in five requests reserves a seat, and they all want the same few rows.",
+    "tier": "hard",
+    "seed": "6113280721463466023",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 200,
+      "peakRps": 850,
+      "jitterPct": 10,
       "chaos": [
         "CHAOS_KIND_DB_PRIMARY_FAILURE",
         "CHAOS_KIND_NODE_CRASH"
       ],
-      "writePct": 30,
-      "budget": 25,
-      "shape": "TRAFFIC_SHAPE_PLATEAU",
-      "cdnHitPct": 5,
-      "cacheHitPct": 50,
-      "strongConsistency": true
+      "writePct": 20,
+      "budget": 28,
+      "shape": "TRAFFIC_SHAPE_BURST",
+      "cdnHitPct": 20,
+      "cacheHitPct": 60
     },
-    "par": 873,
+    "par": 935,
     "parDesign": {
       "nodes": [
         {
@@ -1466,16 +944,11 @@
         {
           "id": "app",
           "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 4
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
+          "replicas": 3
         },
         {
           "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
           "replicas": 2
         }
       ],
@@ -1486,472 +959,52 @@
         },
         {
           "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
           "to": "db"
         }
       ],
       "resilience": {
         "failover": true,
-        "retryBackoff": true,
+        "retryBackoff": false,
         "circuitBreaker": false
       }
     },
     "parSlots": {
       "cdn": false,
       "lb": false,
-      "appReplicas": 4,
-      "cache": true,
-      "db": "sql",
-      "dbReplicas": 2,
-      "failover": true,
-      "retryBackoff": true,
-      "circuitBreaker": false
-    },
-    "median": 162,
-    "bare": 80,
-    "affordable": 1565,
-    "nearPar": 24,
-    "spread": [
-      498,
-      499,
-      199,
-      52,
-      44,
-      24,
-      67,
-      108,
-      74,
-      0
-    ]
-  },
-  {
-    "number": 16,
-    "date": "2026-12-12",
-    "scenarioId": "viral-post",
-    "title": "Viral post",
-    "brief": "One post takes off. Traffic swells to its peak halfway through and then dies down, like a day of attention squeezed into a minute. Almost everyone is reading the same thing.",
-    "tier": "medium",
-    "seed": "13724063762468979381",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1200,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_CACHE_FLUSH",
-        "CHAOS_KIND_HOT_KEY"
-      ],
-      "writePct": 5,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_WAVE",
-      "cdnHitPct": 70,
-      "cacheHitPct": 85
-    },
-    "par": 940,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "cdn",
-          "kind": "COMPONENT_KIND_CDN",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "cdn"
-        },
-        {
-          "from": "cdn",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": false,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": true,
-      "lb": false,
-      "appReplicas": 1,
+      "appReplicas": 3,
       "cache": false,
       "db": "nosql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": false,
-      "circuitBreaker": false
-    },
-    "median": 161,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 73,
-    "spread": [
-      485,
-      110,
-      38,
-      9,
-      19,
-      41,
-      38,
-      110,
-      129,
-      193
-    ]
-  },
-  {
-    "number": 17,
-    "date": "2026-12-13",
-    "scenarioId": "flash-sale",
-    "title": "Flash sale",
-    "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
-    "tier": "medium",
-    "seed": "659771560603091808",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 250,
-      "peakRps": 1300,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_TRAFFIC_SPIKE",
-        "CHAOS_KIND_CACHE_FLUSH"
-      ],
-      "writePct": 10,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_BURST",
-      "cdnHitPct": 55,
-      "cacheHitPct": 85
-    },
-    "par": 880,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "cdn",
-          "kind": "COMPONENT_KIND_CDN",
-          "replicas": 1
-        },
-        {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 3
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "cdn"
-        },
-        {
-          "from": "cdn",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": false,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": true,
-      "lb": true,
-      "appReplicas": 3,
-      "cache": true,
-      "db": "nosql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": false,
-      "circuitBreaker": false
-    },
-    "median": 116,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 7,
-    "spread": [
-      514,
-      360,
-      56,
-      40,
-      35,
-      56,
-      42,
-      37,
-      32,
-      0
-    ]
-  },
-  {
-    "number": 18,
-    "date": "2026-12-14",
-    "scenarioId": "launch-day",
-    "title": "Launch day",
-    "brief": "Your app goes live this morning. Traffic climbs steadily from the first visitors to a crowd more than three times the size. Most requests read the same pages; a few write. Anything can go wrong on day one.",
-    "tier": "easy",
-    "seed": "6941261916526800466",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1000,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_HOT_KEY",
-        "CHAOS_KIND_CACHE_FLUSH"
-      ],
-      "writePct": 15,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_RAMP",
-      "cdnHitPct": 55,
-      "cacheHitPct": 80
-    },
-    "par": 874,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "cdn",
-          "kind": "COMPONENT_KIND_CDN",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 2
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "cdn"
-        },
-        {
-          "from": "cdn",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": true,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": true,
-      "lb": false,
-      "appReplicas": 2,
-      "cache": true,
-      "db": "nosql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": true,
-      "circuitBreaker": false
-    },
-    "median": 129,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 12,
-    "spread": [
-      455,
-      309,
-      56,
-      95,
-      77,
-      49,
-      87,
-      28,
-      16,
-      0
-    ]
-  },
-  {
-    "number": 19,
-    "date": "2026-12-15",
-    "scenarioId": "ledger",
-    "title": "Payments ledger",
-    "brief": "Every request records or checks a payment. Traffic climbs quickly and stays high. A third of the requests are writes, which no cache can answer, and a payment must never be lost or counted twice.",
-    "tier": "hard",
-    "seed": "15680780498594725630",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 250,
-      "peakRps": 550,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_SLOW_DEPENDENCY",
-        "CHAOS_KIND_DB_PRIMARY_FAILURE"
-      ],
-      "writePct": 30,
-      "budget": 25,
-      "shape": "TRAFFIC_SHAPE_PLATEAU",
-      "cdnHitPct": 5,
-      "cacheHitPct": 50,
-      "strongConsistency": true
-    },
-    "par": 823,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 3
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 3
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": true,
-        "retryBackoff": true,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": false,
-      "lb": true,
-      "appReplicas": 3,
-      "cache": true,
-      "db": "sql",
-      "dbReplicas": 3,
+      "dbReplicas": 2,
       "failover": true,
-      "retryBackoff": true,
+      "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 127,
-    "bare": 80,
-    "affordable": 1565,
-    "nearPar": 9,
+    "median": 171,
+    "bare": 82,
+    "affordable": 1882,
+    "nearPar": 116,
+    "held": 160,
     "spread": [
-      623,
-      453,
-      185,
-      47,
-      42,
-      73,
-      75,
-      60,
-      7,
-      0
+      367,
+      697,
+      116,
+      43,
+      64,
+      79,
+      78,
+      115,
+      134,
+      189
     ]
   },
   {
-    "number": 20,
-    "date": "2026-12-16",
+    "number": 11,
+    "date": "2026-12-07",
     "scenarioId": "viral-post",
     "title": "Viral post",
     "brief": "One post takes off. Traffic swells to its peak halfway through and then dies down, like a day of attention squeezed into a minute. Almost everyone is reading the same thing.",
     "tier": "medium",
-    "seed": "14852552650762681576",
+    "seed": "11945954067556505680",
     "scenario": {
       "ticks": 60,
       "baseRps": 300,
@@ -1966,214 +1019,6 @@
       "shape": "TRAFFIC_SHAPE_WAVE",
       "cdnHitPct": 70,
       "cacheHitPct": 85
-    },
-    "par": 931,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "cdn",
-          "kind": "COMPONENT_KIND_CDN",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 1
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "cdn"
-        },
-        {
-          "from": "cdn",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": false,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": true,
-      "lb": false,
-      "appReplicas": 1,
-      "cache": true,
-      "db": "sql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": false,
-      "circuitBreaker": false
-    },
-    "median": 132,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 95,
-    "spread": [
-      497,
-      127,
-      18,
-      0,
-      10,
-      61,
-      125,
-      52,
-      156,
-      126
-    ]
-  },
-  {
-    "number": 21,
-    "date": "2026-12-17",
-    "scenarioId": "flash-sale",
-    "title": "Flash sale",
-    "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
-    "tier": "medium",
-    "seed": "10462701146666965871",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 250,
-      "peakRps": 1300,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_NODE_CRASH",
-        "CHAOS_KIND_HOT_KEY"
-      ],
-      "writePct": 10,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_BURST",
-      "cdnHitPct": 55,
-      "cacheHitPct": 85
-    },
-    "par": 909,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 4
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": true,
-        "retryBackoff": false,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": false,
-      "lb": true,
-      "appReplicas": 4,
-      "cache": true,
-      "db": "nosql",
-      "dbReplicas": 1,
-      "failover": true,
-      "retryBackoff": false,
-      "circuitBreaker": false
-    },
-    "median": 137,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 59,
-    "spread": [
-      419,
-      307,
-      65,
-      19,
-      52,
-      8,
-      25,
-      76,
-      163,
-      38
-    ]
-  },
-  {
-    "number": 22,
-    "date": "2026-12-18",
-    "scenarioId": "launch-day",
-    "title": "Launch day",
-    "brief": "Your app goes live this morning. Traffic climbs steadily from the first visitors to a crowd more than three times the size. Most requests read the same pages; a few write. Anything can go wrong on day one.",
-    "tier": "easy",
-    "seed": "13994555531892376671",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1000,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_CACHE_FLUSH",
-        "CHAOS_KIND_HOT_KEY"
-      ],
-      "writePct": 15,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_RAMP",
-      "cdnHitPct": 55,
-      "cacheHitPct": 80
     },
     "par": 927,
     "parDesign": {
@@ -2184,6 +1029,111 @@
           "replicas": 1
         },
         {
+          "id": "cdn",
+          "kind": "COMPONENT_KIND_CDN",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 1
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_SQL_DB",
+          "replicas": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "cdn"
+        },
+        {
+          "from": "cdn",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": true,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": true,
+      "lb": false,
+      "appReplicas": 1,
+      "cache": true,
+      "db": "sql",
+      "dbReplicas": 1,
+      "failover": false,
+      "retryBackoff": true,
+      "circuitBreaker": false
+    },
+    "median": 130,
+    "bare": 77,
+    "affordable": 1172,
+    "nearPar": 110,
+    "held": 113,
+    "spread": [
+      488,
+      133,
+      21,
+      1,
+      22,
+      108,
+      89,
+      65,
+      135,
+      110
+    ]
+  },
+  {
+    "number": 12,
+    "date": "2026-12-08",
+    "scenarioId": "dinner-rush",
+    "title": "Dinner rush",
+    "brief": "A food delivery app at dinner time. Orders swell to a peak around eight and ease off. People browse menus before they order, and one in five requests places or updates an order. The payment partner is not always quick.",
+    "tier": "medium",
+    "seed": "12487176926728403528",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 250,
+      "peakRps": 850,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_SLOW_DEPENDENCY",
+        "CHAOS_KIND_NODE_CRASH"
+      ],
+      "writePct": 20,
+      "budget": 24,
+      "shape": "TRAFFIC_SHAPE_WAVE",
+      "cdnHitPct": 35,
+      "cacheHitPct": 70
+    },
+    "par": 904,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
           "id": "lb",
           "kind": "COMPONENT_KIND_LOAD_BALANCER",
           "replicas": 1
@@ -2191,7 +1141,7 @@
         {
           "id": "app",
           "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 3
+          "replicas": 4
         },
         {
           "id": "cache",
@@ -2201,7 +1151,7 @@
         {
           "id": "db",
           "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 1
+          "replicas": 2
         }
       ],
       "edges": [
@@ -2231,56 +1181,362 @@
     "parSlots": {
       "cdn": false,
       "lb": true,
-      "appReplicas": 3,
+      "appReplicas": 4,
       "cache": true,
       "db": "nosql",
+      "dbReplicas": 2,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 165,
+    "bare": 79,
+    "affordable": 1439,
+    "nearPar": 25,
+    "held": 16,
+    "spread": [
+      371,
+      406,
+      114,
+      58,
+      93,
+      117,
+      49,
+      81,
+      142,
+      8
+    ]
+  },
+  {
+    "number": 13,
+    "date": "2026-12-09",
+    "scenarioId": "exam-results",
+    "title": "Exam results day",
+    "brief": "Results go live at ten. Students refresh a quiet page, then the whole country looks up its result at once and the rush fades over the morning. Everyone reads; nobody writes. Each student looks up a different roll number.",
+    "tier": "medium",
+    "seed": "5445612432962542309",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 150,
+      "peakRps": 850,
+      "jitterPct": 10,
+      "chaos": [
+        "CHAOS_KIND_CACHE_FLUSH",
+        "CHAOS_KIND_HOT_KEY"
+      ],
+      "writePct": 2,
+      "budget": 21,
+      "shape": "TRAFFIC_SHAPE_BURST",
+      "cdnHitPct": 30,
+      "cacheHitPct": 75
+    },
+    "par": 938,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 3
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_SQL_DB",
+          "replicas": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": false,
+      "appReplicas": 3,
+      "cache": true,
+      "db": "sql",
       "dbReplicas": 1,
       "failover": false,
       "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 149,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 67,
+    "median": 140,
+    "bare": 76,
+    "affordable": 1036,
+    "nearPar": 91,
+    "held": 177,
     "spread": [
-      423,
-      239,
-      35,
+      310,
+      369,
       42,
-      46,
-      29,
-      46,
-      162,
-      88,
-      62
+      81,
+      10,
+      10,
+      1,
+      36,
+      0,
+      177
     ]
   },
   {
-    "number": 23,
-    "date": "2026-12-19",
-    "scenarioId": "ledger",
-    "title": "Payments ledger",
-    "brief": "Every request records or checks a payment. Traffic climbs quickly and stays high. A third of the requests are writes, which no cache can answer, and a payment must never be lost or counted twice.",
-    "tier": "hard",
-    "seed": "11721717203040181852",
+    "number": 14,
+    "date": "2026-12-10",
+    "scenarioId": "flash-sale",
+    "title": "Flash sale",
+    "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
+    "tier": "medium",
+    "seed": "549879690962197801",
     "scenario": {
       "ticks": 60,
       "baseRps": 250,
-      "peakRps": 550,
+      "peakRps": 1300,
       "jitterPct": 8,
       "chaos": [
-        "CHAOS_KIND_SLOW_DEPENDENCY",
-        "CHAOS_KIND_DB_PRIMARY_FAILURE"
+        "CHAOS_KIND_CACHE_FLUSH",
+        "CHAOS_KIND_HOT_KEY"
       ],
-      "writePct": 30,
-      "budget": 25,
+      "writePct": 10,
+      "budget": 22,
+      "shape": "TRAFFIC_SHAPE_BURST",
+      "cdnHitPct": 55,
+      "cacheHitPct": 85
+    },
+    "par": 899,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "cdn",
+          "kind": "COMPONENT_KIND_CDN",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 2
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "cdn"
+        },
+        {
+          "from": "cdn",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": true,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": true,
+      "lb": false,
+      "appReplicas": 2,
+      "cache": true,
+      "db": "nosql",
+      "dbReplicas": 1,
+      "failover": false,
+      "retryBackoff": true,
+      "circuitBreaker": false
+    },
+    "median": 115,
+    "bare": 77,
+    "affordable": 1172,
+    "nearPar": 25,
+    "held": 25,
+    "spread": [
+      513,
+      448,
+      65,
+      45,
+      34,
+      14,
+      20,
+      8,
+      25,
+      0
+    ]
+  },
+  {
+    "number": 15,
+    "date": "2026-12-11",
+    "scenarioId": "group-chat",
+    "title": "Group chat",
+    "brief": "A chat app on a busy evening. Traffic climbs quickly and stays high. Nearly half the requests send a message; the rest load recent ones. A lost message is annoying, but it is not money.",
+    "tier": "hard",
+    "seed": "17418780735575486409",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 250,
+      "peakRps": 700,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_DB_PRIMARY_FAILURE",
+        "CHAOS_KIND_NODE_CRASH"
+      ],
+      "writePct": 45,
+      "budget": 24,
       "shape": "TRAFFIC_SHAPE_PLATEAU",
       "cdnHitPct": 5,
-      "cacheHitPct": 50,
-      "strongConsistency": true
+      "cacheHitPct": 50
     },
-    "par": 822,
+    "par": 904,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "lb",
+          "kind": "COMPONENT_KIND_LOAD_BALANCER",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 4
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "lb"
+        },
+        {
+          "from": "lb",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": true,
+      "appReplicas": 4,
+      "cache": true,
+      "db": "nosql",
+      "dbReplicas": 2,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 83,
+    "bare": 79,
+    "affordable": 1439,
+    "nearPar": 25,
+    "held": 3,
+    "spread": [
+      841,
+      264,
+      59,
+      66,
+      51,
+      31,
+      32,
+      50,
+      42,
+      3
+    ]
+  },
+  {
+    "number": 16,
+    "date": "2026-12-12",
+    "scenarioId": "launch-day",
+    "title": "Launch day",
+    "brief": "Your app goes live this morning. Traffic climbs steadily from the first visitors to a crowd more than three times the size. Most requests read the same pages; a few write. Anything can go wrong on day one.",
+    "tier": "easy",
+    "seed": "13724063762468979381",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 300,
+      "peakRps": 1000,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_CACHE_FLUSH",
+        "CHAOS_KIND_DB_PRIMARY_FAILURE"
+      ],
+      "writePct": 15,
+      "budget": 22,
+      "shape": "TRAFFIC_SHAPE_RAMP",
+      "cdnHitPct": 55,
+      "cacheHitPct": 80
+    },
+    "par": 921,
     "parDesign": {
       "nodes": [
         {
@@ -2297,6 +1553,392 @@
           "id": "app",
           "kind": "COMPONENT_KIND_APP_SERVER",
           "replicas": 3
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "lb"
+        },
+        {
+          "from": "lb",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": true,
+      "appReplicas": 3,
+      "cache": false,
+      "db": "nosql",
+      "dbReplicas": 2,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 346,
+    "bare": 77,
+    "affordable": 1172,
+    "nearPar": 64,
+    "held": 62,
+    "spread": [
+      367,
+      169,
+      31,
+      52,
+      38,
+      89,
+      111,
+      142,
+      118,
+      55
+    ]
+  },
+  {
+    "number": 17,
+    "date": "2026-12-13",
+    "scenarioId": "ledger",
+    "title": "Payments ledger",
+    "brief": "Every request records or checks a payment. Traffic climbs quickly and stays high. A third of the requests are writes, which no cache can answer, and a payment must never be lost or counted twice.",
+    "tier": "hard",
+    "seed": "9499079828348197015",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 250,
+      "peakRps": 550,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_SLOW_DEPENDENCY",
+        "CHAOS_KIND_NODE_CRASH"
+      ],
+      "writePct": 30,
+      "budget": 25,
+      "shape": "TRAFFIC_SHAPE_PLATEAU",
+      "cdnHitPct": 5,
+      "cacheHitPct": 50,
+      "strongConsistency": true
+    },
+    "par": 881,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 4
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_SQL_DB",
+          "replicas": 3
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": true,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": false,
+      "appReplicas": 4,
+      "cache": true,
+      "db": "sql",
+      "dbReplicas": 3,
+      "failover": false,
+      "retryBackoff": true,
+      "circuitBreaker": false
+    },
+    "median": 178,
+    "bare": 80,
+    "affordable": 1565,
+    "nearPar": 24,
+    "held": 97,
+    "spread": [
+      483,
+      464,
+      272,
+      31,
+      32,
+      19,
+      104,
+      72,
+      88,
+      0
+    ]
+  },
+  {
+    "number": 18,
+    "date": "2026-12-14",
+    "scenarioId": "morning-headlines",
+    "title": "Morning headlines",
+    "brief": "A news site wakes up. Readers arrive as the city does, the crowd builds to a breakfast peak, and almost nobody writes anything: they all read the same front page and the same few stories. Money is tight this month.",
+    "tier": "easy",
+    "seed": "6941261916526800466",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 250,
+      "peakRps": 1100,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_TRAFFIC_SPIKE",
+        "CHAOS_KIND_CACHE_FLUSH"
+      ],
+      "writePct": 3,
+      "budget": 16,
+      "shape": "TRAFFIC_SHAPE_RAMP",
+      "cdnHitPct": 80,
+      "cacheHitPct": 90
+    },
+    "par": 913,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "cdn",
+          "kind": "COMPONENT_KIND_CDN",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "cdn"
+        },
+        {
+          "from": "cdn",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": true,
+      "lb": false,
+      "appReplicas": 1,
+      "cache": false,
+      "db": "nosql",
+      "dbReplicas": 1,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 50,
+    "bare": 68,
+    "affordable": 426,
+    "nearPar": 29,
+    "held": 29,
+    "spread": [
+      319,
+      44,
+      1,
+      0,
+      1,
+      0,
+      0,
+      12,
+      26,
+      23
+    ]
+  },
+  {
+    "number": 19,
+    "date": "2026-12-15",
+    "scenarioId": "patch-day",
+    "title": "Game patch day",
+    "brief": "A popular game ships a big update. Players log in through the day to download it, and the crowd keeps growing. Nearly every request fetches the same files; a few save progress.",
+    "tier": "easy",
+    "seed": "15680780498594725630",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 300,
+      "peakRps": 1600,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_TRAFFIC_SPIKE",
+        "CHAOS_KIND_NODE_CRASH"
+      ],
+      "writePct": 4,
+      "budget": 18,
+      "shape": "TRAFFIC_SHAPE_RAMP",
+      "cdnHitPct": 90,
+      "cacheHitPct": 75
+    },
+    "par": 927,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "cdn",
+          "kind": "COMPONENT_KIND_CDN",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 2
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_SQL_DB",
+          "replicas": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "cdn"
+        },
+        {
+          "from": "cdn",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": true,
+      "lb": false,
+      "appReplicas": 2,
+      "cache": false,
+      "db": "sql",
+      "dbReplicas": 1,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 55,
+    "bare": 72,
+    "affordable": 643,
+    "nearPar": 62,
+    "held": 61,
+    "spread": [
+      476,
+      37,
+      0,
+      0,
+      0,
+      0,
+      3,
+      31,
+      34,
+      62
+    ]
+  },
+  {
+    "number": 20,
+    "date": "2026-12-16",
+    "scenarioId": "payday",
+    "title": "Payday",
+    "brief": "Salaries land at midnight. Traffic climbs fast and holds as everyone checks their balance and pays their bills. One in five requests moves money, and every rupee must be counted exactly once.",
+    "tier": "hard",
+    "seed": "10127492183552905219",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 200,
+      "peakRps": 650,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_NODE_CRASH",
+        "CHAOS_KIND_SLOW_DEPENDENCY"
+      ],
+      "writePct": 20,
+      "budget": 28,
+      "shape": "TRAFFIC_SHAPE_PLATEAU",
+      "cdnHitPct": 5,
+      "cacheHitPct": 55,
+      "strongConsistency": true
+    },
+    "par": 915,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "lb",
+          "kind": "COMPONENT_KIND_LOAD_BALANCER",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 4
         },
         {
           "id": "cache",
@@ -2328,6 +1970,102 @@
         }
       ],
       "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": true,
+      "appReplicas": 4,
+      "cache": true,
+      "db": "sql",
+      "dbReplicas": 3,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 159,
+    "bare": 82,
+    "affordable": 1882,
+    "nearPar": 48,
+    "held": 124,
+    "spread": [
+      655,
+      581,
+      269,
+      43,
+      46,
+      75,
+      53,
+      35,
+      82,
+      43
+    ]
+  },
+  {
+    "number": 21,
+    "date": "2026-12-17",
+    "scenarioId": "seat-rush",
+    "title": "Concert ticket drop",
+    "brief": "Tickets for a sold-out tour go on sale at a set time. The crowd waits on a quiet page, then everyone hits buy in the same second. One in five requests reserves a seat, and they all want the same few rows.",
+    "tier": "hard",
+    "seed": "10462701146666965871",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 200,
+      "peakRps": 850,
+      "jitterPct": 10,
+      "chaos": [
+        "CHAOS_KIND_DB_PRIMARY_FAILURE",
+        "CHAOS_KIND_NODE_CRASH"
+      ],
+      "writePct": 20,
+      "budget": 28,
+      "shape": "TRAFFIC_SHAPE_BURST",
+      "cdnHitPct": 20,
+      "cacheHitPct": 60
+    },
+    "par": 921,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "lb",
+          "kind": "COMPONENT_KIND_LOAD_BALANCER",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 4
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "lb"
+        },
+        {
+          "from": "lb",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "db"
+        }
+      ],
+      "resilience": {
         "failover": true,
         "retryBackoff": true,
         "circuitBreaker": false
@@ -2336,47 +2074,48 @@
     "parSlots": {
       "cdn": false,
       "lb": true,
-      "appReplicas": 3,
-      "cache": true,
-      "db": "sql",
-      "dbReplicas": 3,
+      "appReplicas": 4,
+      "cache": false,
+      "db": "nosql",
+      "dbReplicas": 2,
       "failover": true,
       "retryBackoff": true,
       "circuitBreaker": false
     },
-    "median": 124,
-    "bare": 80,
-    "affordable": 1565,
-    "nearPar": 7,
+    "median": 180,
+    "bare": 82,
+    "affordable": 1882,
+    "nearPar": 69,
+    "held": 54,
     "spread": [
-      636,
-      442,
-      184,
-      46,
-      45,
-      71,
+      365,
+      622,
       81,
-      53,
-      7,
-      0
+      81,
+      95,
+      116,
+      114,
+      144,
+      215,
+      49
     ]
   },
   {
-    "number": 24,
-    "date": "2026-12-20",
+    "number": 22,
+    "date": "2026-12-18",
     "scenarioId": "viral-post",
     "title": "Viral post",
     "brief": "One post takes off. Traffic swells to its peak halfway through and then dies down, like a day of attention squeezed into a minute. Almost everyone is reading the same thing.",
     "tier": "medium",
-    "seed": "11638575921779133523",
+    "seed": "54787380096607986",
     "scenario": {
       "ticks": 60,
       "baseRps": 300,
       "peakRps": 1200,
       "jitterPct": 8,
       "chaos": [
-        "CHAOS_KIND_SLOW_DEPENDENCY",
-        "CHAOS_KIND_HOT_KEY"
+        "CHAOS_KIND_TRAFFIC_SPIKE",
+        "CHAOS_KIND_SLOW_DEPENDENCY"
       ],
       "writePct": 5,
       "budget": 22,
@@ -2384,7 +2123,7 @@
       "cdnHitPct": 70,
       "cacheHitPct": 85
     },
-    "par": 931,
+    "par": 922,
     "parDesign": {
       "nodes": [
         {
@@ -2433,7 +2172,7 @@
       ],
       "resilience": {
         "failover": false,
-        "retryBackoff": false,
+        "retryBackoff": true,
         "circuitBreaker": false
       }
     },
@@ -2445,24 +2184,217 @@
       "db": "sql",
       "dbReplicas": 1,
       "failover": false,
+      "retryBackoff": true,
+      "circuitBreaker": false
+    },
+    "median": 133,
+    "bare": 77,
+    "affordable": 1172,
+    "nearPar": 207,
+    "held": 206,
+    "spread": [
+      527,
+      88,
+      14,
+      2,
+      24,
+      44,
+      39,
+      23,
+      239,
+      172
+    ]
+  },
+  {
+    "number": 23,
+    "date": "2026-12-19",
+    "scenarioId": "dinner-rush",
+    "title": "Dinner rush",
+    "brief": "A food delivery app at dinner time. Orders swell to a peak around eight and ease off. People browse menus before they order, and one in five requests places or updates an order. The payment partner is not always quick.",
+    "tier": "medium",
+    "seed": "10608259964370133022",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 250,
+      "peakRps": 850,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_CACHE_FLUSH",
+        "CHAOS_KIND_NODE_CRASH"
+      ],
+      "writePct": 20,
+      "budget": 24,
+      "shape": "TRAFFIC_SHAPE_WAVE",
+      "cdnHitPct": 35,
+      "cacheHitPct": 70
+    },
+    "par": 920,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "cdn",
+          "kind": "COMPONENT_KIND_CDN",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 4
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "cdn"
+        },
+        {
+          "from": "cdn",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": true,
+      "lb": false,
+      "appReplicas": 4,
+      "cache": false,
+      "db": "nosql",
+      "dbReplicas": 1,
+      "failover": false,
       "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 134,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 114,
+    "median": 378,
+    "bare": 79,
+    "affordable": 1439,
+    "nearPar": 193,
+    "held": 122,
     "spread": [
-      516,
-      92,
-      26,
-      1,
-      13,
-      111,
-      66,
-      21,
-      173,
-      153
+      284,
+      287,
+      78,
+      105,
+      54,
+      63,
+      20,
+      163,
+      242,
+      143
+    ]
+  },
+  {
+    "number": 24,
+    "date": "2026-12-20",
+    "scenarioId": "exam-results",
+    "title": "Exam results day",
+    "brief": "Results go live at ten. Students refresh a quiet page, then the whole country looks up its result at once and the rush fades over the morning. Everyone reads; nobody writes. Each student looks up a different roll number.",
+    "tier": "medium",
+    "seed": "11638575921779133523",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 150,
+      "peakRps": 850,
+      "jitterPct": 10,
+      "chaos": [
+        "CHAOS_KIND_NODE_CRASH",
+        "CHAOS_KIND_HOT_KEY"
+      ],
+      "writePct": 2,
+      "budget": 21,
+      "shape": "TRAFFIC_SHAPE_BURST",
+      "cdnHitPct": 30,
+      "cacheHitPct": 75
+    },
+    "par": 928,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 3
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": false,
+      "appReplicas": 3,
+      "cache": true,
+      "db": "nosql",
+      "dbReplicas": 1,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 99,
+    "bare": 76,
+    "affordable": 1036,
+    "nearPar": 53,
+    "held": 81,
+    "spread": [
+      519,
+      281,
+      10,
+      36,
+      0,
+      5,
+      56,
+      48,
+      28,
+      53
     ]
   },
   {
@@ -2556,6 +2488,7 @@
     "bare": 77,
     "affordable": 1172,
     "nearPar": 11,
+    "held": 11,
     "spread": [
       508,
       410,
@@ -2572,19 +2505,124 @@
   {
     "number": 26,
     "date": "2026-12-22",
+    "scenarioId": "group-chat",
+    "title": "Group chat",
+    "brief": "A chat app on a busy evening. Traffic climbs quickly and stays high. Nearly half the requests send a message; the rest load recent ones. A lost message is annoying, but it is not money.",
+    "tier": "hard",
+    "seed": "13067001850779987503",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 250,
+      "peakRps": 700,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_NODE_CRASH",
+        "CHAOS_KIND_SLOW_DEPENDENCY"
+      ],
+      "writePct": 45,
+      "budget": 24,
+      "shape": "TRAFFIC_SHAPE_PLATEAU",
+      "cdnHitPct": 5,
+      "cacheHitPct": 50
+    },
+    "par": 904,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "lb",
+          "kind": "COMPONENT_KIND_LOAD_BALANCER",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 4
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "lb"
+        },
+        {
+          "from": "lb",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": true,
+      "appReplicas": 4,
+      "cache": true,
+      "db": "nosql",
+      "dbReplicas": 2,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 78,
+    "bare": 79,
+    "affordable": 1439,
+    "nearPar": 12,
+    "held": 4,
+    "spread": [
+      862,
+      182,
+      48,
+      46,
+      94,
+      75,
+      60,
+      55,
+      13,
+      4
+    ]
+  },
+  {
+    "number": 27,
+    "date": "2026-12-23",
     "scenarioId": "launch-day",
     "title": "Launch day",
     "brief": "Your app goes live this morning. Traffic climbs steadily from the first visitors to a crowd more than three times the size. Most requests read the same pages; a few write. Anything can go wrong on day one.",
     "tier": "easy",
-    "seed": "13067001850779987503",
+    "seed": "9770709395226685678",
     "scenario": {
       "ticks": 60,
       "baseRps": 300,
       "peakRps": 1000,
       "jitterPct": 8,
       "chaos": [
-        "CHAOS_KIND_SLOW_DEPENDENCY",
-        "CHAOS_KIND_HOT_KEY"
+        "CHAOS_KIND_HOT_KEY",
+        "CHAOS_KIND_CACHE_FLUSH"
       ],
       "writePct": 15,
       "budget": 22,
@@ -2656,439 +2694,32 @@
       "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 138,
+    "median": 162,
     "bare": 77,
     "affordable": 1172,
-    "nearPar": 78,
+    "nearPar": 150,
+    "held": 142,
     "spread": [
-      486,
-      173,
-      22,
-      36,
+      401,
+      227,
+      56,
+      23,
+      19,
       66,
-      31,
-      13,
-      167,
-      106,
-      72
-    ]
-  },
-  {
-    "number": 27,
-    "date": "2026-12-23",
-    "scenarioId": "ledger",
-    "title": "Payments ledger",
-    "brief": "Every request records or checks a payment. Traffic climbs quickly and stays high. A third of the requests are writes, which no cache can answer, and a payment must never be lost or counted twice.",
-    "tier": "hard",
-    "seed": "9770709395226685678",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 250,
-      "peakRps": 550,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_SLOW_DEPENDENCY",
-        "CHAOS_KIND_DB_PRIMARY_FAILURE"
-      ],
-      "writePct": 30,
-      "budget": 25,
-      "shape": "TRAFFIC_SHAPE_PLATEAU",
-      "cdnHitPct": 5,
-      "cacheHitPct": 50,
-      "strongConsistency": true
-    },
-    "par": 829,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 3
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 3
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": true,
-        "retryBackoff": true,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": false,
-      "lb": true,
-      "appReplicas": 3,
-      "cache": true,
-      "db": "sql",
-      "dbReplicas": 3,
-      "failover": true,
-      "retryBackoff": true,
-      "circuitBreaker": false
-    },
-    "median": 127,
-    "bare": 80,
-    "affordable": 1565,
-    "nearPar": 9,
-    "spread": [
-      611,
-      452,
-      190,
-      40,
-      51,
-      75,
+      41,
+      114,
       76,
-      61,
-      9,
-      0
+      149
     ]
   },
   {
     "number": 28,
     "date": "2026-12-24",
-    "scenarioId": "viral-post",
-    "title": "Viral post",
-    "brief": "One post takes off. Traffic swells to its peak halfway through and then dies down, like a day of attention squeezed into a minute. Almost everyone is reading the same thing.",
-    "tier": "medium",
-    "seed": "913674129408078441",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1200,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_CACHE_FLUSH",
-        "CHAOS_KIND_TRAFFIC_SPIKE"
-      ],
-      "writePct": 5,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_WAVE",
-      "cdnHitPct": 70,
-      "cacheHitPct": 85
-    },
-    "par": 940,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "cdn",
-          "kind": "COMPONENT_KIND_CDN",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "cdn"
-        },
-        {
-          "from": "cdn",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": false,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": true,
-      "lb": false,
-      "appReplicas": 1,
-      "cache": false,
-      "db": "nosql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": false,
-      "circuitBreaker": false
-    },
-    "median": 290,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 98,
-    "spread": [
-      414,
-      138,
-      36,
-      31,
-      46,
-      26,
-      65,
-      50,
-      116,
-      250
-    ]
-  },
-  {
-    "number": 29,
-    "date": "2026-12-25",
-    "scenarioId": "flash-sale",
-    "title": "Flash sale",
-    "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
-    "tier": "medium",
-    "seed": "16903606498128347870",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 250,
-      "peakRps": 1300,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_HOT_KEY",
-        "CHAOS_KIND_CACHE_FLUSH"
-      ],
-      "writePct": 10,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_BURST",
-      "cdnHitPct": 55,
-      "cacheHitPct": 85
-    },
-    "par": 909,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "cdn",
-          "kind": "COMPONENT_KIND_CDN",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 2
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "cdn"
-        },
-        {
-          "from": "cdn",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": true,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": true,
-      "lb": false,
-      "appReplicas": 2,
-      "cache": true,
-      "db": "nosql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": true,
-      "circuitBreaker": false
-    },
-    "median": 117,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 25,
-    "spread": [
-      511,
-      415,
-      55,
-      55,
-      18,
-      36,
-      28,
-      22,
-      11,
-      21
-    ]
-  },
-  {
-    "number": 30,
-    "date": "2026-12-26",
-    "scenarioId": "launch-day",
-    "title": "Launch day",
-    "brief": "Your app goes live this morning. Traffic climbs steadily from the first visitors to a crowd more than three times the size. Most requests read the same pages; a few write. Anything can go wrong on day one.",
-    "tier": "easy",
-    "seed": "9407645044169611902",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1000,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_TRAFFIC_SPIKE",
-        "CHAOS_KIND_SLOW_DEPENDENCY"
-      ],
-      "writePct": 15,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_RAMP",
-      "cdnHitPct": 55,
-      "cacheHitPct": 80
-    },
-    "par": 918,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 4
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": false,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": false,
-      "lb": true,
-      "appReplicas": 4,
-      "cache": true,
-      "db": "nosql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": false,
-      "circuitBreaker": false
-    },
-    "median": 124,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 63,
-    "spread": [
-      497,
-      216,
-      21,
-      28,
-      87,
-      105,
-      45,
-      26,
-      94,
-      53
-    ]
-  },
-  {
-    "number": 31,
-    "date": "2026-12-27",
     "scenarioId": "ledger",
     "title": "Payments ledger",
     "brief": "Every request records or checks a payment. Traffic climbs quickly and stays high. A third of the requests are writes, which no cache can answer, and a payment must never be lost or counted twice.",
     "tier": "hard",
-    "seed": "4995121706016192983",
+    "seed": "5205803170243579253",
     "scenario": {
       "ticks": 60,
       "baseRps": 250,
@@ -3160,151 +2791,48 @@
       "retryBackoff": true,
       "circuitBreaker": false
     },
-    "median": 176,
+    "median": 174,
     "bare": 80,
     "affordable": 1565,
     "nearPar": 24,
+    "held": 97,
     "spread": [
-      491,
-      462,
-      248,
-      66,
-      35,
-      48,
-      81,
-      54,
+      505,
+      464,
+      212,
+      38,
+      82,
+      34,
+      57,
+      93,
       80,
       0
     ]
   },
   {
-    "number": 32,
-    "date": "2026-12-28",
-    "scenarioId": "viral-post",
-    "title": "Viral post",
-    "brief": "One post takes off. Traffic swells to its peak halfway through and then dies down, like a day of attention squeezed into a minute. Almost everyone is reading the same thing.",
-    "tier": "medium",
-    "seed": "9864469288045066060",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1200,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_HOT_KEY",
-        "CHAOS_KIND_SLOW_DEPENDENCY"
-      ],
-      "writePct": 5,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_WAVE",
-      "cdnHitPct": 70,
-      "cacheHitPct": 85
-    },
-    "par": 931,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 3
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 1
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": false,
-        "retryBackoff": false,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": false,
-      "lb": true,
-      "appReplicas": 3,
-      "cache": true,
-      "db": "sql",
-      "dbReplicas": 1,
-      "failover": false,
-      "retryBackoff": false,
-      "circuitBreaker": false
-    },
-    "median": 129,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 189,
-    "spread": [
-      527,
-      87,
-      20,
-      5,
-      43,
-      71,
-      92,
-      20,
-      61,
-      246
-    ]
-  },
-  {
-    "number": 33,
-    "date": "2026-12-29",
-    "scenarioId": "flash-sale",
-    "title": "Flash sale",
-    "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
-    "tier": "medium",
-    "seed": "10073691739688794707",
+    "number": 29,
+    "date": "2026-12-25",
+    "scenarioId": "morning-headlines",
+    "title": "Morning headlines",
+    "brief": "A news site wakes up. Readers arrive as the city does, the crowd builds to a breakfast peak, and almost nobody writes anything: they all read the same front page and the same few stories. Money is tight this month.",
+    "tier": "easy",
+    "seed": "16903606498128347870",
     "scenario": {
       "ticks": 60,
       "baseRps": 250,
-      "peakRps": 1300,
+      "peakRps": 1100,
       "jitterPct": 8,
       "chaos": [
         "CHAOS_KIND_NODE_CRASH",
-        "CHAOS_KIND_TRAFFIC_SPIKE"
+        "CHAOS_KIND_CACHE_FLUSH"
       ],
-      "writePct": 10,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_BURST",
-      "cdnHitPct": 55,
-      "cacheHitPct": 85
+      "writePct": 3,
+      "budget": 16,
+      "shape": "TRAFFIC_SHAPE_RAMP",
+      "cdnHitPct": 80,
+      "cacheHitPct": 90
     },
-    "par": 900,
+    "par": 918,
     "parDesign": {
       "nodes": [
         {
@@ -3318,19 +2846,9 @@
           "replicas": 1
         },
         {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
           "id": "app",
           "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 4
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
+          "replicas": 2
         },
         {
           "id": "db",
@@ -3345,18 +2863,10 @@
         },
         {
           "from": "cdn",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
           "to": "app"
         },
         {
           "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
           "to": "db"
         }
       ],
@@ -3368,56 +2878,57 @@
     },
     "parSlots": {
       "cdn": true,
-      "lb": true,
-      "appReplicas": 4,
-      "cache": true,
+      "lb": false,
+      "appReplicas": 2,
+      "cache": false,
       "db": "sql",
       "dbReplicas": 1,
       "failover": false,
       "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 115,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 4,
+    "median": 66,
+    "bare": 68,
+    "affordable": 426,
+    "nearPar": 21,
+    "held": 21,
     "spread": [
-      504,
-      357,
-      38,
-      18,
-      16,
-      53,
-      78,
-      73,
-      34,
-      1
+      277,
+      63,
+      8,
+      8,
+      1,
+      1,
+      9,
+      21,
+      17,
+      21
     ]
   },
   {
-    "number": 34,
-    "date": "2026-12-30",
-    "scenarioId": "launch-day",
-    "title": "Launch day",
-    "brief": "Your app goes live this morning. Traffic climbs steadily from the first visitors to a crowd more than three times the size. Most requests read the same pages; a few write. Anything can go wrong on day one.",
+    "number": 30,
+    "date": "2026-12-26",
+    "scenarioId": "patch-day",
+    "title": "Game patch day",
+    "brief": "A popular game ships a big update. Players log in through the day to download it, and the crowd keeps growing. Nearly every request fetches the same files; a few save progress.",
     "tier": "easy",
-    "seed": "13601902540934217734",
+    "seed": "9407645044169611902",
     "scenario": {
       "ticks": 60,
       "baseRps": 300,
-      "peakRps": 1000,
+      "peakRps": 1600,
       "jitterPct": 8,
       "chaos": [
-        "CHAOS_KIND_DB_PRIMARY_FAILURE",
-        "CHAOS_KIND_CACHE_FLUSH"
+        "CHAOS_KIND_NODE_CRASH",
+        "CHAOS_KIND_TRAFFIC_SPIKE"
       ],
-      "writePct": 15,
-      "budget": 22,
+      "writePct": 4,
+      "budget": 18,
       "shape": "TRAFFIC_SHAPE_RAMP",
-      "cdnHitPct": 55,
-      "cacheHitPct": 80
+      "cdnHitPct": 90,
+      "cacheHitPct": 75
     },
-    "par": 909,
+    "par": 916,
     "parDesign": {
       "nodes": [
         {
@@ -3438,7 +2949,7 @@
         {
           "id": "db",
           "kind": "COMPONENT_KIND_NOSQL_DB",
-          "replicas": 2
+          "replicas": 1
         }
       ],
       "edges": [
@@ -3467,58 +2978,64 @@
       "appReplicas": 2,
       "cache": false,
       "db": "nosql",
-      "dbReplicas": 2,
+      "dbReplicas": 1,
       "failover": false,
       "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 160,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 16,
+    "median": 55,
+    "bare": 72,
+    "affordable": 643,
+    "nearPar": 43,
+    "held": 61,
     "spread": [
-      374,
-      301,
-      98,
-      72,
-      66,
-      58,
-      97,
-      65,
-      28,
-      13
+      458,
+      55,
+      0,
+      0,
+      0,
+      0,
+      0,
+      13,
+      86,
+      31
     ]
   },
   {
-    "number": 35,
-    "date": "2026-12-31",
-    "scenarioId": "ledger",
-    "title": "Payments ledger",
-    "brief": "Every request records or checks a payment. Traffic climbs quickly and stays high. A third of the requests are writes, which no cache can answer, and a payment must never be lost or counted twice.",
+    "number": 31,
+    "date": "2026-12-27",
+    "scenarioId": "payday",
+    "title": "Payday",
+    "brief": "Salaries land at midnight. Traffic climbs fast and holds as everyone checks their balance and pays their bills. One in five requests moves money, and every rupee must be counted exactly once.",
     "tier": "hard",
-    "seed": "4885614647504765235",
+    "seed": "4995121706016192983",
     "scenario": {
       "ticks": 60,
-      "baseRps": 250,
-      "peakRps": 550,
+      "baseRps": 200,
+      "peakRps": 650,
       "jitterPct": 8,
       "chaos": [
-        "CHAOS_KIND_DB_PRIMARY_FAILURE",
+        "CHAOS_KIND_SLOW_DEPENDENCY",
         "CHAOS_KIND_NODE_CRASH"
       ],
-      "writePct": 30,
-      "budget": 25,
+      "writePct": 20,
+      "budget": 28,
       "shape": "TRAFFIC_SHAPE_PLATEAU",
       "cdnHitPct": 5,
-      "cacheHitPct": 50,
+      "cacheHitPct": 55,
       "strongConsistency": true
     },
-    "par": 872,
+    "par": 916,
     "parDesign": {
       "nodes": [
         {
           "id": "client",
           "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "lb",
+          "kind": "COMPONENT_KIND_LOAD_BALANCER",
           "replicas": 1
         },
         {
@@ -3534,12 +3051,16 @@
         {
           "id": "db",
           "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 2
+          "replicas": 3
         }
       ],
       "edges": [
         {
           "from": "client",
+          "to": "lb"
+        },
+        {
+          "from": "lb",
           "to": "app"
         },
         {
@@ -3552,55 +3073,161 @@
         }
       ],
       "resilience": {
-        "failover": true,
-        "retryBackoff": true,
+        "failover": false,
+        "retryBackoff": false,
         "circuitBreaker": false
       }
     },
     "parSlots": {
       "cdn": false,
-      "lb": false,
+      "lb": true,
       "appReplicas": 4,
       "cache": true,
       "db": "sql",
-      "dbReplicas": 2,
-      "failover": true,
-      "retryBackoff": true,
+      "dbReplicas": 3,
+      "failover": false,
+      "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 157,
-    "bare": 80,
-    "affordable": 1565,
-    "nearPar": 23,
+    "median": 166,
+    "bare": 82,
+    "affordable": 1882,
+    "nearPar": 48,
+    "held": 124,
     "spread": [
-      523,
-      488,
-      190,
-      43,
-      45,
-      14,
-      83,
-      117,
-      62,
-      0
+      620,
+      582,
+      290,
+      49,
+      39,
+      78,
+      48,
+      37,
+      95,
+      44
     ]
   },
   {
-    "number": 36,
-    "date": "2027-01-01",
+    "number": 32,
+    "date": "2026-12-28",
+    "scenarioId": "seat-rush",
+    "title": "Concert ticket drop",
+    "brief": "Tickets for a sold-out tour go on sale at a set time. The crowd waits on a quiet page, then everyone hits buy in the same second. One in five requests reserves a seat, and they all want the same few rows.",
+    "tier": "hard",
+    "seed": "9864469288045066060",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 200,
+      "peakRps": 850,
+      "jitterPct": 10,
+      "chaos": [
+        "CHAOS_KIND_TRAFFIC_SPIKE",
+        "CHAOS_KIND_DB_PRIMARY_FAILURE"
+      ],
+      "writePct": 20,
+      "budget": 28,
+      "shape": "TRAFFIC_SHAPE_BURST",
+      "cdnHitPct": 20,
+      "cacheHitPct": 60
+    },
+    "par": 903,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "lb",
+          "kind": "COMPONENT_KIND_LOAD_BALANCER",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 6
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "lb"
+        },
+        {
+          "from": "lb",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": true,
+      "appReplicas": 6,
+      "cache": true,
+      "db": "nosql",
+      "dbReplicas": 2,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 90,
+    "bare": 82,
+    "affordable": 1882,
+    "nearPar": 3,
+    "held": 3,
+    "spread": [
+      1045,
+      727,
+      43,
+      31,
+      13,
+      11,
+      2,
+      7,
+      0,
+      3
+    ]
+  },
+  {
+    "number": 33,
+    "date": "2026-12-29",
     "scenarioId": "viral-post",
     "title": "Viral post",
     "brief": "One post takes off. Traffic swells to its peak halfway through and then dies down, like a day of attention squeezed into a minute. Almost everyone is reading the same thing.",
     "tier": "medium",
-    "seed": "13635005210735294104",
+    "seed": "10073691739688794707",
     "scenario": {
       "ticks": 60,
       "baseRps": 300,
       "peakRps": 1200,
       "jitterPct": 8,
       "chaos": [
-        "CHAOS_KIND_HOT_KEY",
-        "CHAOS_KIND_CACHE_FLUSH"
+        "CHAOS_KIND_SLOW_DEPENDENCY",
+        "CHAOS_KIND_HOT_KEY"
       ],
       "writePct": 5,
       "budget": 22,
@@ -3608,7 +3235,7 @@
       "cdnHitPct": 70,
       "cacheHitPct": 85
     },
-    "par": 927,
+    "par": 926,
     "parDesign": {
       "nodes": [
         {
@@ -3657,7 +3284,7 @@
       ],
       "resilience": {
         "failover": false,
-        "retryBackoff": true,
+        "retryBackoff": false,
         "circuitBreaker": false
       }
     },
@@ -3669,50 +3296,51 @@
       "db": "sql",
       "dbReplicas": 1,
       "failover": false,
-      "retryBackoff": true,
+      "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 135,
+    "median": 122,
     "bare": 77,
     "affordable": 1172,
-    "nearPar": 146,
+    "nearPar": 112,
+    "held": 153,
     "spread": [
-      494,
-      124,
-      16,
-      0,
-      32,
-      106,
-      61,
-      105,
-      92,
-      142
+      524,
+      95,
+      15,
+      8,
+      46,
+      93,
+      74,
+      119,
+      104,
+      94
     ]
   },
   {
-    "number": 37,
-    "date": "2027-01-02",
-    "scenarioId": "flash-sale",
-    "title": "Flash sale",
-    "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
+    "number": 34,
+    "date": "2026-12-30",
+    "scenarioId": "dinner-rush",
+    "title": "Dinner rush",
+    "brief": "A food delivery app at dinner time. Orders swell to a peak around eight and ease off. People browse menus before they order, and one in five requests places or updates an order. The payment partner is not always quick.",
     "tier": "medium",
-    "seed": "14195435091280790161",
+    "seed": "13601902540934217734",
     "scenario": {
       "ticks": 60,
       "baseRps": 250,
-      "peakRps": 1300,
+      "peakRps": 850,
       "jitterPct": 8,
       "chaos": [
         "CHAOS_KIND_CACHE_FLUSH",
-        "CHAOS_KIND_HOT_KEY"
+        "CHAOS_KIND_NODE_CRASH"
       ],
-      "writePct": 10,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_BURST",
-      "cdnHitPct": 55,
-      "cacheHitPct": 85
+      "writePct": 20,
+      "budget": 24,
+      "shape": "TRAFFIC_SHAPE_WAVE",
+      "cdnHitPct": 35,
+      "cacheHitPct": 70
     },
-    "par": 918,
+    "par": 916,
     "parDesign": {
       "nodes": [
         {
@@ -3760,7 +3388,7 @@
         }
       ],
       "resilience": {
-        "failover": false,
+        "failover": true,
         "retryBackoff": false,
         "circuitBreaker": false
       }
@@ -3772,25 +3400,332 @@
       "cache": true,
       "db": "nosql",
       "dbReplicas": 1,
+      "failover": true,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 255,
+    "bare": 79,
+    "affordable": 1439,
+    "nearPar": 160,
+    "held": 97,
+    "spread": [
+      301,
+      351,
+      111,
+      28,
+      23,
+      18,
+      158,
+      115,
+      253,
+      81
+    ]
+  },
+  {
+    "number": 35,
+    "date": "2026-12-31",
+    "scenarioId": "exam-results",
+    "title": "Exam results day",
+    "brief": "Results go live at ten. Students refresh a quiet page, then the whole country looks up its result at once and the rush fades over the morning. Everyone reads; nobody writes. Each student looks up a different roll number.",
+    "tier": "medium",
+    "seed": "4885614647504765235",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 150,
+      "peakRps": 850,
+      "jitterPct": 10,
+      "chaos": [
+        "CHAOS_KIND_NODE_CRASH",
+        "CHAOS_KIND_HOT_KEY"
+      ],
+      "writePct": 2,
+      "budget": 21,
+      "shape": "TRAFFIC_SHAPE_BURST",
+      "cdnHitPct": 30,
+      "cacheHitPct": 75
+    },
+    "par": 928,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 4
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_SQL_DB",
+          "replicas": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": false,
+      "appReplicas": 4,
+      "cache": true,
+      "db": "sql",
+      "dbReplicas": 1,
       "failover": false,
       "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 136,
+    "median": 143,
+    "bare": 76,
+    "affordable": 1036,
+    "nearPar": 101,
+    "held": 97,
+    "spread": [
+      308,
+      337,
+      1,
+      0,
+      0,
+      47,
+      10,
+      81,
+      154,
+      98
+    ]
+  },
+  {
+    "number": 36,
+    "date": "2027-01-01",
+    "scenarioId": "flash-sale",
+    "title": "Flash sale",
+    "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
+    "tier": "medium",
+    "seed": "13635005210735294104",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 250,
+      "peakRps": 1300,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_TRAFFIC_SPIKE",
+        "CHAOS_KIND_CACHE_FLUSH"
+      ],
+      "writePct": 10,
+      "budget": 22,
+      "shape": "TRAFFIC_SHAPE_BURST",
+      "cdnHitPct": 55,
+      "cacheHitPct": 85
+    },
+    "par": 900,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "lb",
+          "kind": "COMPONENT_KIND_LOAD_BALANCER",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 6
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "lb"
+        },
+        {
+          "from": "lb",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": true,
+      "appReplicas": 6,
+      "cache": true,
+      "db": "nosql",
+      "dbReplicas": 1,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 110,
     "bare": 77,
     "affordable": 1172,
-    "nearPar": 106,
+    "nearPar": 11,
+    "held": 11,
     "spread": [
-      423,
-      290,
-      5,
-      61,
-      42,
-      17,
-      54,
-      88,
-      94,
-      98
+      528,
+      364,
+      70,
+      35,
+      37,
+      33,
+      28,
+      44,
+      31,
+      2
+    ]
+  },
+  {
+    "number": 37,
+    "date": "2027-01-02",
+    "scenarioId": "group-chat",
+    "title": "Group chat",
+    "brief": "A chat app on a busy evening. Traffic climbs quickly and stays high. Nearly half the requests send a message; the rest load recent ones. A lost message is annoying, but it is not money.",
+    "tier": "hard",
+    "seed": "14195435091280790161",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 250,
+      "peakRps": 700,
+      "jitterPct": 8,
+      "chaos": [
+        "CHAOS_KIND_SLOW_DEPENDENCY",
+        "CHAOS_KIND_NODE_CRASH"
+      ],
+      "writePct": 45,
+      "budget": 24,
+      "shape": "TRAFFIC_SHAPE_PLATEAU",
+      "cdnHitPct": 5,
+      "cacheHitPct": 50
+    },
+    "par": 904,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
+          "replicas": 1
+        },
+        {
+          "id": "lb",
+          "kind": "COMPONENT_KIND_LOAD_BALANCER",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 4
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "lb"
+        },
+        {
+          "from": "lb",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": true,
+      "appReplicas": 4,
+      "cache": true,
+      "db": "nosql",
+      "dbReplicas": 2,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 76,
+    "bare": 79,
+    "affordable": 1439,
+    "nearPar": 7,
+    "held": 4,
+    "spread": [
+      884,
+      180,
+      35,
+      63,
+      87,
+      76,
+      44,
+      56,
+      11,
+      3
     ]
   },
   {
@@ -3875,6 +3810,7 @@
     "bare": 77,
     "affordable": 1172,
     "nearPar": 21,
+    "held": 10,
     "spread": [
       388,
       272,
@@ -3980,6 +3916,7 @@
     "bare": 80,
     "affordable": 1565,
     "nearPar": 24,
+    "held": 97,
     "spread": [
       497,
       502,
@@ -3996,27 +3933,27 @@
   {
     "number": 40,
     "date": "2027-01-05",
-    "scenarioId": "viral-post",
-    "title": "Viral post",
-    "brief": "One post takes off. Traffic swells to its peak halfway through and then dies down, like a day of attention squeezed into a minute. Almost everyone is reading the same thing.",
-    "tier": "medium",
+    "scenarioId": "morning-headlines",
+    "title": "Morning headlines",
+    "brief": "A news site wakes up. Readers arrive as the city does, the crowd builds to a breakfast peak, and almost nobody writes anything: they all read the same front page and the same few stories. Money is tight this month.",
+    "tier": "easy",
     "seed": "4615616987813667670",
     "scenario": {
       "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1200,
+      "baseRps": 250,
+      "peakRps": 1100,
       "jitterPct": 8,
       "chaos": [
         "CHAOS_KIND_TRAFFIC_SPIKE",
         "CHAOS_KIND_CACHE_FLUSH"
       ],
-      "writePct": 5,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_WAVE",
-      "cdnHitPct": 70,
-      "cacheHitPct": 85
+      "writePct": 3,
+      "budget": 16,
+      "shape": "TRAFFIC_SHAPE_RAMP",
+      "cdnHitPct": 80,
+      "cacheHitPct": 90
     },
-    "par": 909,
+    "par": 906,
     "parDesign": {
       "nodes": [
         {
@@ -4030,19 +3967,14 @@
           "replicas": 1
         },
         {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
           "id": "app",
           "kind": "COMPONENT_KIND_APP_SERVER",
           "replicas": 2
         },
         {
           "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 3
+          "kind": "COMPONENT_KIND_NOSQL_DB",
+          "replicas": 1
         }
       ],
       "edges": [
@@ -4052,10 +3984,6 @@
         },
         {
           "from": "cdn",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
           "to": "app"
         },
         {
@@ -4071,56 +3999,57 @@
     },
     "parSlots": {
       "cdn": true,
-      "lb": true,
+      "lb": false,
       "appReplicas": 2,
       "cache": false,
-      "db": "sql",
-      "dbReplicas": 3,
+      "db": "nosql",
+      "dbReplicas": 1,
       "failover": false,
       "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 118,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 76,
+    "median": 57,
+    "bare": 68,
+    "affordable": 426,
+    "nearPar": 5,
+    "held": 5,
     "spread": [
-      525,
-      209,
-      27,
-      44,
-      35,
-      27,
-      20,
-      82,
-      173,
-      30
+      301,
+      64,
+      0,
+      0,
+      0,
+      0,
+      17,
+      14,
+      25,
+      5
     ]
   },
   {
     "number": 41,
     "date": "2027-01-06",
-    "scenarioId": "flash-sale",
-    "title": "Flash sale",
-    "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
-    "tier": "medium",
-    "seed": "9841638903001699601",
+    "scenarioId": "patch-day",
+    "title": "Game patch day",
+    "brief": "A popular game ships a big update. Players log in through the day to download it, and the crowd keeps growing. Nearly every request fetches the same files; a few save progress.",
+    "tier": "easy",
+    "seed": "15837646496574445019",
     "scenario": {
       "ticks": 60,
-      "baseRps": 250,
-      "peakRps": 1300,
+      "baseRps": 300,
+      "peakRps": 1600,
       "jitterPct": 8,
       "chaos": [
         "CHAOS_KIND_CACHE_FLUSH",
-        "CHAOS_KIND_HOT_KEY"
+        "CHAOS_KIND_TRAFFIC_SPIKE"
       ],
-      "writePct": 10,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_BURST",
-      "cdnHitPct": 55,
-      "cacheHitPct": 85
+      "writePct": 4,
+      "budget": 18,
+      "shape": "TRAFFIC_SHAPE_RAMP",
+      "cdnHitPct": 90,
+      "cacheHitPct": 75
     },
-    "par": 909,
+    "par": 938,
     "parDesign": {
       "nodes": [
         {
@@ -4134,19 +4063,14 @@
           "replicas": 1
         },
         {
-          "id": "lb",
-          "kind": "COMPONENT_KIND_LOAD_BALANCER",
-          "replicas": 1
-        },
-        {
           "id": "app",
           "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 2
+          "replicas": 1
         },
         {
           "id": "db",
           "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 3
+          "replicas": 1
         }
       ],
       "edges": [
@@ -4156,10 +4080,6 @@
         },
         {
           "from": "cdn",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
           "to": "app"
         },
         {
@@ -4175,56 +4095,58 @@
     },
     "parSlots": {
       "cdn": true,
-      "lb": true,
-      "appReplicas": 2,
+      "lb": false,
+      "appReplicas": 1,
       "cache": false,
       "db": "sql",
-      "dbReplicas": 3,
+      "dbReplicas": 1,
       "failover": false,
       "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 126,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 46,
+    "median": 50,
+    "bare": 72,
+    "affordable": 643,
+    "nearPar": 61,
+    "held": 130,
     "spread": [
-      451,
-      353,
-      24,
-      72,
-      63,
-      32,
-      36,
-      66,
-      60,
-      15
+      462,
+      41,
+      6,
+      3,
+      0,
+      1,
+      0,
+      0,
+      0,
+      130
     ]
   },
   {
     "number": 42,
     "date": "2027-01-07",
-    "scenarioId": "launch-day",
-    "title": "Launch day",
-    "brief": "Your app goes live this morning. Traffic climbs steadily from the first visitors to a crowd more than three times the size. Most requests read the same pages; a few write. Anything can go wrong on day one.",
-    "tier": "easy",
+    "scenarioId": "payday",
+    "title": "Payday",
+    "brief": "Salaries land at midnight. Traffic climbs fast and holds as everyone checks their balance and pays their bills. One in five requests moves money, and every rupee must be counted exactly once.",
+    "tier": "hard",
     "seed": "18410597133688374635",
     "scenario": {
       "ticks": 60,
-      "baseRps": 300,
-      "peakRps": 1000,
+      "baseRps": 200,
+      "peakRps": 650,
       "jitterPct": 8,
       "chaos": [
         "CHAOS_KIND_SLOW_DEPENDENCY",
-        "CHAOS_KIND_HOT_KEY"
+        "CHAOS_KIND_NODE_CRASH"
       ],
-      "writePct": 15,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_RAMP",
-      "cdnHitPct": 55,
-      "cacheHitPct": 80
+      "writePct": 20,
+      "budget": 28,
+      "shape": "TRAFFIC_SHAPE_PLATEAU",
+      "cdnHitPct": 5,
+      "cacheHitPct": 55,
+      "strongConsistency": true
     },
-    "par": 927,
+    "par": 915,
     "parDesign": {
       "nodes": [
         {
@@ -4235,6 +4157,106 @@
         {
           "id": "lb",
           "kind": "COMPONENT_KIND_LOAD_BALANCER",
+          "replicas": 1
+        },
+        {
+          "id": "app",
+          "kind": "COMPONENT_KIND_APP_SERVER",
+          "replicas": 4
+        },
+        {
+          "id": "cache",
+          "kind": "COMPONENT_KIND_CACHE",
+          "replicas": 1
+        },
+        {
+          "id": "db",
+          "kind": "COMPONENT_KIND_SQL_DB",
+          "replicas": 3
+        }
+      ],
+      "edges": [
+        {
+          "from": "client",
+          "to": "lb"
+        },
+        {
+          "from": "lb",
+          "to": "app"
+        },
+        {
+          "from": "app",
+          "to": "cache"
+        },
+        {
+          "from": "cache",
+          "to": "db"
+        }
+      ],
+      "resilience": {
+        "failover": false,
+        "retryBackoff": false,
+        "circuitBreaker": false
+      }
+    },
+    "parSlots": {
+      "cdn": false,
+      "lb": true,
+      "appReplicas": 4,
+      "cache": true,
+      "db": "sql",
+      "dbReplicas": 3,
+      "failover": false,
+      "retryBackoff": false,
+      "circuitBreaker": false
+    },
+    "median": 157,
+    "bare": 82,
+    "affordable": 1882,
+    "nearPar": 48,
+    "held": 124,
+    "spread": [
+      661,
+      579,
+      278,
+      35,
+      45,
+      53,
+      61,
+      41,
+      86,
+      43
+    ]
+  },
+  {
+    "number": 43,
+    "date": "2027-01-08",
+    "scenarioId": "seat-rush",
+    "title": "Concert ticket drop",
+    "brief": "Tickets for a sold-out tour go on sale at a set time. The crowd waits on a quiet page, then everyone hits buy in the same second. One in five requests reserves a seat, and they all want the same few rows.",
+    "tier": "hard",
+    "seed": "1773233432664076160",
+    "scenario": {
+      "ticks": 60,
+      "baseRps": 200,
+      "peakRps": 850,
+      "jitterPct": 10,
+      "chaos": [
+        "CHAOS_KIND_TRAFFIC_SPIKE",
+        "CHAOS_KIND_HOT_KEY"
+      ],
+      "writePct": 20,
+      "budget": 28,
+      "shape": "TRAFFIC_SHAPE_BURST",
+      "cdnHitPct": 20,
+      "cacheHitPct": 60
+    },
+    "par": 946,
+    "parDesign": {
+      "nodes": [
+        {
+          "id": "client",
+          "kind": "COMPONENT_KIND_CLIENT",
           "replicas": 1
         },
         {
@@ -4256,10 +4278,6 @@
       "edges": [
         {
           "from": "client",
-          "to": "lb"
-        },
-        {
-          "from": "lb",
           "to": "app"
         },
         {
@@ -4279,7 +4297,7 @@
     },
     "parSlots": {
       "cdn": false,
-      "lb": true,
+      "lb": false,
       "appReplicas": 3,
       "cache": true,
       "db": "nosql",
@@ -4288,117 +4306,22 @@
       "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 151,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 145,
+    "median": 399,
+    "bare": 82,
+    "affordable": 1882,
+    "nearPar": 168,
+    "held": 403,
     "spread": [
-      466,
-      171,
-      50,
-      13,
-      36,
-      49,
-      54,
-      87,
-      103,
-      143
-    ]
-  },
-  {
-    "number": 43,
-    "date": "2027-01-08",
-    "scenarioId": "ledger",
-    "title": "Payments ledger",
-    "brief": "Every request records or checks a payment. Traffic climbs quickly and stays high. A third of the requests are writes, which no cache can answer, and a payment must never be lost or counted twice.",
-    "tier": "hard",
-    "seed": "1773233432664076160",
-    "scenario": {
-      "ticks": 60,
-      "baseRps": 250,
-      "peakRps": 550,
-      "jitterPct": 8,
-      "chaos": [
-        "CHAOS_KIND_NODE_CRASH",
-        "CHAOS_KIND_DB_PRIMARY_FAILURE"
-      ],
-      "writePct": 30,
-      "budget": 25,
-      "shape": "TRAFFIC_SHAPE_PLATEAU",
-      "cdnHitPct": 5,
-      "cacheHitPct": 50,
-      "strongConsistency": true
-    },
-    "par": 871,
-    "parDesign": {
-      "nodes": [
-        {
-          "id": "client",
-          "kind": "COMPONENT_KIND_CLIENT",
-          "replicas": 1
-        },
-        {
-          "id": "app",
-          "kind": "COMPONENT_KIND_APP_SERVER",
-          "replicas": 4
-        },
-        {
-          "id": "cache",
-          "kind": "COMPONENT_KIND_CACHE",
-          "replicas": 1
-        },
-        {
-          "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
-          "replicas": 2
-        }
-      ],
-      "edges": [
-        {
-          "from": "client",
-          "to": "app"
-        },
-        {
-          "from": "app",
-          "to": "cache"
-        },
-        {
-          "from": "cache",
-          "to": "db"
-        }
-      ],
-      "resilience": {
-        "failover": true,
-        "retryBackoff": true,
-        "circuitBreaker": false
-      }
-    },
-    "parSlots": {
-      "cdn": false,
-      "lb": false,
-      "appReplicas": 4,
-      "cache": true,
-      "db": "sql",
-      "dbReplicas": 2,
-      "failover": true,
-      "retryBackoff": true,
-      "circuitBreaker": false
-    },
-    "median": 155,
-    "bare": 80,
-    "affordable": 1565,
-    "nearPar": 23,
-    "spread": [
-      544,
-      471,
-      192,
-      41,
-      45,
-      13,
-      109,
-      86,
-      64,
-      0
+      333,
+      479,
+      77,
+      53,
+      84,
+      129,
+      133,
+      119,
+      72,
+      403
     ]
   },
   {
@@ -4483,6 +4406,7 @@
     "bare": 77,
     "affordable": 1172,
     "nearPar": 126,
+    "held": 210,
     "spread": [
       489,
       120,
@@ -4499,27 +4423,27 @@
   {
     "number": 45,
     "date": "2027-01-10",
-    "scenarioId": "flash-sale",
-    "title": "Flash sale",
-    "brief": "A one-hour sale goes live a third of the way in. Traffic is quiet, then jumps to five times normal in a second and slowly fades. Shoppers mostly browse the same few products before they buy.",
+    "scenarioId": "dinner-rush",
+    "title": "Dinner rush",
+    "brief": "A food delivery app at dinner time. Orders swell to a peak around eight and ease off. People browse menus before they order, and one in five requests places or updates an order. The payment partner is not always quick.",
     "tier": "medium",
     "seed": "9834025539815280798",
     "scenario": {
       "ticks": 60,
       "baseRps": 250,
-      "peakRps": 1300,
+      "peakRps": 850,
       "jitterPct": 8,
       "chaos": [
-        "CHAOS_KIND_HOT_KEY",
-        "CHAOS_KIND_CACHE_FLUSH"
+        "CHAOS_KIND_CACHE_FLUSH",
+        "CHAOS_KIND_NODE_CRASH"
       ],
-      "writePct": 10,
-      "budget": 22,
-      "shape": "TRAFFIC_SHAPE_BURST",
-      "cdnHitPct": 55,
-      "cacheHitPct": 85
+      "writePct": 20,
+      "budget": 24,
+      "shape": "TRAFFIC_SHAPE_WAVE",
+      "cdnHitPct": 35,
+      "cacheHitPct": 70
     },
-    "par": 922,
+    "par": 925,
     "parDesign": {
       "nodes": [
         {
@@ -4544,7 +4468,7 @@
         },
         {
           "id": "db",
-          "kind": "COMPONENT_KIND_SQL_DB",
+          "kind": "COMPONENT_KIND_NOSQL_DB",
           "replicas": 1
         }
       ],
@@ -4577,27 +4501,28 @@
       "lb": true,
       "appReplicas": 4,
       "cache": true,
-      "db": "sql",
+      "db": "nosql",
       "dbReplicas": 1,
       "failover": false,
       "retryBackoff": false,
       "circuitBreaker": false
     },
-    "median": 125,
-    "bare": 77,
-    "affordable": 1172,
-    "nearPar": 134,
+    "median": 337,
+    "bare": 79,
+    "affordable": 1439,
+    "nearPar": 178,
+    "held": 178,
     "spread": [
-      509,
-      360,
-      55,
-      23,
-      7,
-      24,
-      0,
-      32,
-      33,
-      129
+      282,
+      289,
+      118,
+      80,
+      45,
+      45,
+      57,
+      166,
+      188,
+      169
     ]
   }
 ]

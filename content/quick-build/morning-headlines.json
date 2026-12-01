@@ -1,0 +1,11 @@
+{
+  "id": "morning-headlines",
+  "title": "Morning headlines",
+  "brief": "A news site wakes up. Readers arrive as the city does, the crowd builds to a breakfast peak, and almost nobody writes anything: they all read the same front page and the same few stories. Money is tight this month.",
+  "tier": "easy",
+  "slug": "news-site",
+  "traffic": { "shape": "ramp", "ticks": 60, "base_rps": 250, "peak_rps": 1100, "jitter_pct": 8, "write_pct": 3, "cdn_hit_pct": 80, "cache_hit_pct": 90 },
+  "budget": 16,
+  "chaos": { "pool": ["cache_flush", "traffic_spike", "node_crash"], "count": 2 },
+  "notes": "A small budget on read-only traffic: the CDN does most of the work and is the best value. Spending on database replicas wastes money; one spare app server is what survives a crash or a flush."
+}

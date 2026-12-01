@@ -67,7 +67,7 @@ Never run on Reddit yet. In the first `devvit playtest`, check:
 
 Submission copy and the video shot list are in `docs/reddit-devpost.md`; the app listing is `apps/reddit/README.md`.
 
-The calendar cycles four scenarios, so judges will see repeats during 9-16 Dec. More scenarios would help.
+The calendar cycles eleven Quick Build scenarios (budgets 16 to 28), so the judging days 9-16 Dec (#13-#20) show eight different systems. Every day's par design holds to the end, and at least three designs do (`holdHeldMin` in `content/hold.go`).
 
 ## Out of scope for the hackathon
 Free-form canvas, Break It (hacking yesterday's winners), ghost 1v1s, AI review. All are candidates after 8 Dec, now that we know the simulator runs on Reddit.

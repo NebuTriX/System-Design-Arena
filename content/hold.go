@@ -38,13 +38,16 @@ const (
 //   - par must beat the median affordable design by holdSpreadMin, so skill
 //     shows;
 //   - at least holdAtParMin designs must reach par minus holdNearPar, so there
-//     is more than one way to win.
+//     is more than one way to win;
+//   - at least holdHeldMin designs, par among them, must hold to the end, so
+//     "it held" is always within reach.
 const (
 	holdBareMax   = 600
 	holdParMin    = 800
 	holdSpreadMin = 150
 	holdNearPar   = 30
 	holdAtParMin  = 3
+	holdHeldMin   = 3
 )
 
 // Quick Build limits; they mirror packages/core/src/slots.ts.
@@ -142,6 +145,8 @@ type HoldDay struct {
 	Bare       int `json:"bare"`
 	Affordable int `json:"affordable"`
 	NearPar    int `json:"nearPar"`
+	// Affordable designs that hold to the end.
+	Held int `json:"held"`
 	// Every affordable design's score, bucketed by 100 (0-99 ... 900-1000).
 	Spread [10]int `json:"spread"`
 }
@@ -189,11 +194,14 @@ func holdDay(sc Scenario, seed uint64) (HoldDay, bool, string, error) {
 		return HoldDay{}, false, "", err
 	}
 	par, median := all[0], all[len(all)/2]
-	near := 0
+	near, held := 0, 0
 	var spread [10]int
 	for _, s := range all {
 		if s.score >= par.score-holdNearPar {
 			near++
+		}
+		if s.held {
+			held++
 		}
 		b := s.score / 100
 		if b > 9 {
@@ -213,7 +221,7 @@ func holdDay(sc Scenario, seed uint64) (HoldDay, bool, string, error) {
 		ScenarioID: sc.ID, Title: sc.Title, Brief: sc.Brief, Tier: sc.Tier,
 		Seed: fmt.Sprint(seed), Scenario: sj,
 		Par: par.score, ParDesign: dj, ParSlots: par.slots,
-		Median: median.score, Bare: bare.Summary.Score, Affordable: len(all), NearPar: near, Spread: spread,
+		Median: median.score, Bare: bare.Summary.Score, Affordable: len(all), NearPar: near, Held: held, Spread: spread,
 	}
 	switch {
 	case bare.Failure == nil && bare.Summary.Score > holdBareMax:
@@ -224,6 +232,10 @@ func holdDay(sc Scenario, seed uint64) (HoldDay, bool, string, error) {
 		return day, false, fmt.Sprintf("par %d only %d above median %d", par.score, par.score-median.score, median.score), nil
 	case near < holdAtParMin:
 		return day, false, fmt.Sprintf("only %d designs near par", near), nil
+	case !par.held:
+		return day, false, fmt.Sprintf("par %d goes down", par.score), nil
+	case held < holdHeldMin:
+		return day, false, fmt.Sprintf("only %d designs hold", held), nil
 	}
 	return day, true, "", nil
 }

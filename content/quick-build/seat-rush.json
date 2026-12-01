@@ -1,0 +1,11 @@
+{
+  "id": "seat-rush",
+  "title": "Concert ticket drop",
+  "brief": "Tickets for a sold-out tour go on sale at a set time. The crowd waits on a quiet page, then everyone hits buy in the same second. One in five requests reserves a seat, and they all want the same few rows.",
+  "tier": "hard",
+  "slug": "concert-tickets",
+  "traffic": { "shape": "burst", "ticks": 60, "base_rps": 200, "peak_rps": 850, "jitter_pct": 10, "write_pct": 20, "cdn_hit_pct": 20, "cache_hit_pct": 60 },
+  "budget": 28,
+  "chaos": { "pool": ["traffic_spike", "hot_key", "node_crash", "db_primary_failure"], "count": 2 },
+  "notes": "The burst is write-heavy, so a cache only takes part of the load and the database must take the reservations. A load balancer with five or six app servers carries the spike, and NoSQL replicas take the reservations; failover and retries are the next spend."
+}

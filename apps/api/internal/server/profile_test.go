@@ -22,7 +22,7 @@ func (e *env) claim(t *testing.T, player, handle string) *arenav1.Me {
 // design and settles it.
 func (e *env) playRated(t *testing.T, player string) *arenav1.Submission {
 	t.Helper()
-	m := e.createMatchFor(t, player, arenav1.Format_FORMAT_QUICK_BUILD)
+	m := e.createMatchIn(t, player, arenav1.Format_FORMAT_QUICK_BUILD, fixtureScenario)
 	sub := e.submitAs(t, player, m.GetId(), goodDesign())
 	e.drain(t)
 	return sub

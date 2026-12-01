@@ -1,0 +1,11 @@
+{
+  "id": "dinner-rush",
+  "title": "Dinner rush",
+  "brief": "A food delivery app at dinner time. Orders swell to a peak around eight and ease off. People browse menus before they order, and one in five requests places or updates an order. The payment partner is not always quick.",
+  "tier": "medium",
+  "slug": "food-delivery",
+  "traffic": { "shape": "wave", "ticks": 60, "base_rps": 250, "peak_rps": 850, "jitter_pct": 8, "write_pct": 20, "cdn_hit_pct": 35, "cache_hit_pct": 70 },
+  "budget": 24,
+  "chaos": { "pool": ["slow_dependency", "node_crash", "cache_flush", "traffic_spike"], "count": 2 },
+  "notes": "A mix: menus cache well, orders do not. The slow partner backs requests up into the app servers, so a circuit breaker and spare servers decide the day."
+}
