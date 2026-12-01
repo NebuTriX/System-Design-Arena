@@ -1,7 +1,7 @@
 // The run, replayed on the board: traffic down the wires, health on every part,
 // chaos banners as events land, the moment it broke, and a strip of requests
 // lost each second. Under reduced motion it jumps to the end.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { SimResult, Slots } from '@arena/core';
 import { Board } from './board';
 import { Num } from './ui';
@@ -34,7 +34,15 @@ export function usePlayback(result: SimResult | undefined, { ms = TICK_MS, loop 
 }
 
 export function Replay({ slots, result, writePct, onDone }: { slots: Slots; result: SimResult; writePct?: number; onDone?: () => void }) {
-  const t = usePlayback(result, { onDone });
+  // Stay on the last second a moment, longer when it held, so the ending lands.
+  const [ended, setEnded] = useState(false);
+  const end = useCallback(() => setEnded(true), []);
+  useEffect(() => {
+    if (!ended || !onDone) return;
+    const id = window.setTimeout(onDone, reducedMotion() ? 0 : result.failure ? 700 : 1600);
+    return () => window.clearTimeout(id);
+  }, [ended, onDone, result.failure]);
+  const t = usePlayback(result, { onDone: end });
   const last = Math.max(result.ticks.length - 1, 0);
   const peak = Math.max(1, ...result.ticks.map((k) => k.dropped));
   return (

@@ -79,15 +79,23 @@ export function Result({ run, attemptsMax }: { run: HoldRunResponse; attemptsMax
   const used = run.me?.runs.length ?? 0;
   const par = run.stats?.par ?? 0;
   const lines = [review?.headline, ...(review?.decisions ?? [])].filter((x) => x !== undefined).map(describeReview);
+  // Earlier runs today, to tell a new personal best from a repeat.
+  const earlier = (run.me?.runs ?? []).slice(0, -1).map((r) => r.score);
+  const newBest = earlier.length > 0 && score > Math.max(...earlier);
 
   return (
     <section aria-label="Result" className="flex flex-col gap-4">
-      <div className="rounded-2xl border border-border bg-surface p-4 text-center">
-        <p className={`text-sm font-semibold ${held ? 'text-ok' : 'text-fail'}`}>{held ? '● It held' : '✕ It went down'}</p>
-        <p className="mt-1 text-5xl font-semibold">
+      <div className={`rounded-2xl border bg-surface p-4 text-center ${held ? 'hero-glow-ok board-held border-ok' : 'border-border'}`}>
+        <p className={`text-sm font-semibold ${held ? 'text-ok' : 'text-fail'}`}>{held ? '✓ It held' : '✕ It went down'}</p>
+        <p className={`mt-1 text-5xl font-semibold ${held ? 'anim-pop' : ''}`}>
           <CountUp to={score} />
         </p>
         <p className="text-xs text-text-muted">out of 1000</p>
+        {newBest ? (
+          <p className="anim-rise mt-2 inline-block rounded-full border border-accent/60 px-2.5 py-0.5 text-xs font-semibold text-accent">
+            ▲ New personal best, up <Num>{score - Math.max(...earlier)}</Num>
+          </p>
+        ) : null}
         <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
           <div className="rounded-lg bg-surface-2 px-2 py-1.5">
             <p className="text-text-muted">Reliability</p>

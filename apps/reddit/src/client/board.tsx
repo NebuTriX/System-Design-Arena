@@ -72,8 +72,8 @@ interface Geo {
 function geo(compact: boolean, banner: number, fit?: number): Geo {
   const pad = compact ? 24 : 34;
   let row = compact ? 46 : 70;
-  if (!compact && fit) row = Math.max(40, Math.min(76, Math.floor((fit - banner - pad * 2) / (ROWS.length - 1))));
-  const tile = compact ? 34 : Math.min(48, row - 10);
+  if (fit) row = compact ? Math.max(30, Math.min(46, Math.floor((fit - banner - pad * 2) / (ROWS.length - 1)))) : Math.max(40, Math.min(76, Math.floor((fit - banner - pad * 2) / (ROWS.length - 1))));
+  const tile = compact ? Math.min(34, row - 8) : Math.min(48, row - 10);
   const top = pad + banner;
   return { tile, row, top, height: top + pad + row * (ROWS.length - 1) };
 }
@@ -422,6 +422,8 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, wr
   const drawn = bypass ? [...wires, bypass] : wires;
 
   const shake = !!failed && !reducedMotion();
+  // The run reached its last second without going down.
+  const heldAll = !!play && !play.result.failure && play.t >= play.result.ticks.length - 1;
 
   return (
     <div
@@ -429,7 +431,7 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, wr
         wrap.current = el;
         if (ctl) ctl.boardRef.current = el;
       }}
-      className={`board-grid relative isolate w-full select-none overflow-hidden rounded-2xl border ${target ? 'border-accent/60' : 'border-border'} ${className}`}
+      className={`board-grid relative isolate w-full select-none overflow-hidden rounded-2xl border ${heldAll ? 'board-held border-ok' : target ? 'border-accent/60' : 'border-border'} transition-shadow duration-base ${className}`}
       style={{ height: g.height }}
       onClick={(e) => {
         if (e.target === e.currentTarget) ctl?.setSelected(undefined);
@@ -676,6 +678,11 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, wr
               {!compact ? <p className="truncate text-text-muted">{chaosBlurb[e.kind] ?? ''}</p> : null}
             </div>
           ))}
+          {heldAll ? (
+            <div className="anim-banner rounded-lg border border-ok bg-surface/95 px-2.5 py-1.5 text-xs font-semibold text-ok shadow-lg">
+              ✓ Held all <Num>{play!.result.ticks.length}</Num> seconds
+            </div>
+          ) : null}
           {failed && active.length === 0 ? (
             <div className="anim-banner rounded-lg border border-fail bg-surface/95 px-2.5 py-1.5 text-xs font-semibold text-fail shadow-lg">
               ✕ Down at second <Num>{failed.tick + 1}</Num>: {nodeWords[failed.nodeId] ?? failed.nodeId} gave out
@@ -721,7 +728,24 @@ function Label({ g, x, y, title, sub, muted, tone, compact }: { g: Geo; x: numbe
  * The parts. `row` is one line that scrolls sideways (phones): a sideways swipe
  * scrolls it, a drag upwards picks a part up. `grid` is three rows of three.
  */
-export function Tray({ slots, prices, budget, ctl, disabled, layout = 'row' }: { slots: Slots; prices?: Prices; budget: number; ctl: DragController; disabled?: boolean; layout?: 'row' | 'grid' }) {
+export function Tray({
+  slots,
+  prices,
+  budget,
+  ctl,
+  disabled,
+  layout = 'row',
+  suggest = [],
+}: {
+  slots: Slots;
+  prices?: Prices;
+  budget: number;
+  ctl: DragController;
+  disabled?: boolean;
+  layout?: 'row' | 'grid';
+  /** Parts to point a first-time player at. */
+  suggest?: Part[];
+}) {
   const row = layout === 'row';
   return (
     <div
@@ -746,7 +770,7 @@ export function Tray({ slots, prices, budget, ctl, disabled, layout = 'row' }: {
             }}
             style={{ touchAction: row ? 'pan-x' : 'none' }}
             className={`flex h-[54px] ${row ? 'w-[60px] shrink-0' : ''} flex-col items-center justify-center gap-0.5 rounded-xl border bg-surface transition-[transform,opacity,border-color] duration-fast active:scale-95 focus-visible:shadow-glow focus-visible:outline-none disabled:opacity-40 ${
-              ctl.drag?.part === part ? 'border-accent opacity-50' : can ? 'border-border' : 'border-border opacity-45'
+              ctl.drag?.part === part ? 'border-accent opacity-50' : can && suggest.includes(part) ? 'suggest-glow border-accent' : can ? 'border-border' : 'border-border opacity-45'
             }`}>
             <PartGlyph part={part} size={20} className={partKind[part] === undefined ? 'text-accent' : 'text-flow'} />
             <span className="text-[10px] font-medium leading-none text-text">{partShort[part]}</span>

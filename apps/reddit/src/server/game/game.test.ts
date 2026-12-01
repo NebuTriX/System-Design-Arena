@@ -41,6 +41,7 @@ describe('today', () => {
     expect(t.day?.scenario?.chaos.length).toBeGreaterThan(0);
     expect(t.stats?.par).toBe(0);
     expect(t.stats?.histogram).toHaveLength(10);
+    expect(t.stats?.best).toBe(0);
     expect(t.me?.runs).toHaveLength(0);
     expect(toJsonString(HoldTodayResponseSchema, t)).not.toContain(String(calendarDay(1)!.seed));
   });
@@ -98,6 +99,8 @@ describe('run', () => {
     expect(b.beatsPct).toBe(100);
     expect(b.me?.rank).toBe(1);
     expect(b.stats?.players).toBe(2);
+    // Today's top score, for anyone (the feed card shows it).
+    expect((await today(kv, undefined, day1, prices)).stats?.best).toBe(600);
     const top = await board(kv, alice, day1);
     expect(top.top.map((e) => [e.username, e.score, e.rank])).toEqual([
       ['bob', 600, 1],

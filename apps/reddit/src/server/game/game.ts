@@ -100,9 +100,13 @@ function streakView(s: StoredStreak, n: number): HoldStreak {
 }
 
 async function stats(kv: Kv, day: CalendarDay, revealPar: boolean): Promise<HoldStats> {
-  const [players, hist] = await Promise.all([kv.zCard(keys.best(day.number)), kv.hGetAll(keys.hist(day.number))]);
+  const [players, hist, top] = await Promise.all([
+    kv.zCard(keys.best(day.number)),
+    kv.hGetAll(keys.hist(day.number)),
+    kv.zRange(keys.best(day.number), 0, 0, { by: 'rank', reverse: true }),
+  ]);
   const histogram = Array.from({ length: BUCKETS }, (_, i) => Math.max(0, Number(hist[String(i)] ?? 0)));
-  return create(HoldStatsSchema, { players, histogram, par: revealPar ? day.par : 0 });
+  return create(HoldStatsSchema, { players, histogram, par: revealPar ? day.par : 0, best: top[0]?.score ?? 0 });
 }
 
 async function me(kv: Kv, day: CalendarDay, player: Player): Promise<HoldMe> {

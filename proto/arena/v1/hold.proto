@@ -56,6 +56,8 @@ message HoldStats {
   // Best score any design can reach today. 0 until the caller has used every
   // attempt, so it never gives the answer away.
   int32 par = 3;
+  // Today's top score so far (0 before anyone plays). Shown on the feed card.
+  int32 best = 4;
 }
 
 message HoldTodayResponse {

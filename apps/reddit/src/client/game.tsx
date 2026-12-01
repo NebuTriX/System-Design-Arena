@@ -14,13 +14,16 @@ import {
   designCost,
   slotsFromDesign,
   tierLabel,
+  type SimResult,
   type HoldBoardResponse,
   type HoldRunResponse,
+  type HoldTeaserResponse,
   type HoldTodayResponse,
   type Slots,
 } from '@arena/core';
-import { ApiError, getBoard, getToday, postRun } from './api';
+import { ApiError, getBoard, getTeaser, getToday, postRun } from './api';
 import { Board as BoardView, Ghost, Tray, useDragController } from './board';
+import type { Part } from './board-model';
 import { Hints, Yesterday, useHints } from './extras';
 import { Replay } from './replay';
 import { Result } from './result';
@@ -40,6 +43,18 @@ function useWide(): boolean {
     return () => mq.removeEventListener('change', on);
   }, []);
   return wide;
+}
+
+/**
+ * A first attempt's coaching: where the plain setup breaks under today's
+ * traffic and chaos (the feed card's teaser run), and the parts that help there.
+ */
+function coachFor(failure: SimResult['failure'], slots: Slots): { text: string; parts: Part[] } | undefined {
+  if (!failure) return undefined;
+  const at = `The plain setup goes down at second ${failure.tick + 1}`;
+  if (failure.nodeId === 'db') return { text: `${at}: the database gives out. A cache in front of it, or a replica, takes load off it.`, parts: ['cache', slots.db] };
+  if (failure.nodeId === 'app') return { text: `${at}: the app server gives out. More app servers, with a load balancer to share the work, carry more.`, parts: ['app', 'lb'] };
+  return { text: `${at}. Build on it to hold the line.`, parts: [] };
 }
 
 function Dots({ used, max }: { used: number; max: number }) {
@@ -125,6 +140,13 @@ function Game() {
   const hints = useHints(!!today && (today.me?.runs.length ?? 0) === 0 && (today.me?.streak?.best ?? 0) === 0);
   const wide = useWide();
   const split = wide && building;
+
+  // Before the first attempt, point at where the plain setup breaks today.
+  const [teaser, setTeaser] = useState<HoldTeaserResponse>();
+  useEffect(() => {
+    getTeaser().then(setTeaser, () => undefined);
+  }, []);
+  const coach = used === 0 && phase.kind === 'build' ? coachFor(teaser?.result?.failure, slots) : undefined;
 
   // Size the board to the room between what sits above it and the pinned footer,
   // so the whole path is in view without scrolling.
@@ -268,7 +290,14 @@ function Game() {
         />
       </div>
       <p className="min-h-[1.25rem] text-center text-xs text-text-muted" aria-live="polite">
-        {ctl.note || (untouched ? (split ? 'Drag parts from the left onto the board. Click works too.' : 'Drag parts up onto the board. Tap works too.') : 'Drag a part off the board to remove it, or tap it.')}
+        {ctl.note ||
+          (untouched && coach ? (
+            <span className="text-text">{coach.text}</span>
+          ) : untouched ? (
+            split ? 'Drag parts from the left onto the board. Click works too.' : 'Drag parts up onto the board. Tap works too.'
+          ) : (
+            'Drag a part off the board to remove it, or tap it.'
+          ))}
       </p>
       <Ghost ctl={ctl} />
     </div>
@@ -297,7 +326,7 @@ function Game() {
   );
 
   const errorNote = error ? <p className="rounded-lg border border-fail/60 bg-surface px-3 py-2 text-sm text-fail">✕ {error}</p> : null;
-  const tray = (layout: 'row' | 'grid') => <Tray slots={slots} prices={day?.prices} budget={budget} ctl={ctl} disabled={phase.kind === 'running'} layout={layout} />;
+  const tray = (layout: 'row' | 'grid') => <Tray slots={slots} prices={day?.prices} budget={budget} ctl={ctl} disabled={phase.kind === 'running'} layout={layout} suggest={coach?.parts} />;
 
   if (split) {
     return (

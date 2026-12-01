@@ -39,6 +39,19 @@ body {
   box-shadow: 0 0 26px 4px color-mix(in srgb, var(--color-fail) 60%, transparent);
 }
 
+/* A run that held to the end, and parts suggested for a first attempt. */
+.board-held {
+  box-shadow: 0 0 0 1px var(--color-ok), 0 0 32px 2px color-mix(in srgb, var(--color-ok) 35%, transparent);
+}
+
+.suggest-glow {
+  box-shadow: 0 0 0 1px var(--color-accent), 0 0 16px 2px color-mix(in srgb, var(--color-accent) 40%, transparent);
+}
+
+.hero-glow-ok {
+  background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--color-ok) 20%, transparent), transparent 70%);
+}
+
 .hero-glow {
   background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--color-accent) 18%, transparent), transparent 70%);
 }
