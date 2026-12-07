@@ -64,6 +64,9 @@ message HoldTodayResponse {
   HoldDay day = 1;
   HoldMe me = 2;
   HoldStats stats = 3;
+  // The day of the post the game was opened from; 0 when unknown. A post
+  // older than today's shows its own day's results and sends players to today.
+  int32 post_day = 4;
 }
 
 message HoldRunRequest {

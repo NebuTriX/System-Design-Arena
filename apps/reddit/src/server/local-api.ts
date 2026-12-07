@@ -15,7 +15,7 @@ import {
   SimRequestSchema,
   type Prices,
 } from '@arena/core';
-import { GameError, board, run, share, teaser, today, yesterday, type Player, type Simulate } from './game/game';
+import { GameError, board, finishedDay, run, share, teaser, today, yesterday, type Player, type Simulate } from './game/game';
 import { MemoryKv } from './game/kv';
 import { runSimulation, SimError } from '../shared/sim';
 import { runWasi } from '../shared/wasi';
@@ -37,12 +37,19 @@ async function enginePrices(): Promise<Prices> {
 
 export type LocalResponse = { status: number; body: string };
 
-/** Handles one /api request. `who` picks a pretend player ("" for logged out). */
-export async function handle(method: string, path: string, body: string, who: string, nowMs: number): Promise<LocalResponse> {
+/**
+ * Handles one /api request. `who` picks a pretend player ("" for logged out);
+ * `postDay` pretends the game was opened from that day's post.
+ */
+export async function handle(method: string, path: string, body: string, who: string, nowMs: number, postDay = 0): Promise<LocalResponse> {
   const player: Player = who ? { userId: `t2_${who}`, username: who } : undefined;
   try {
     if (method === 'GET' && path === '/api/today') {
-      return { status: 200, body: toJsonString(HoldTodayResponseSchema, await today(kv, player, nowMs, await enginePrices())) };
+      return { status: 200, body: toJsonString(HoldTodayResponseSchema, await today(kv, player, nowMs, await enginePrices(), postDay)) };
+    }
+    const dayPath = /^\/api\/day\/(\d+)$/.exec(path);
+    if (method === 'GET' && dayPath) {
+      return { status: 200, body: toJsonString(HoldYesterdayResponseSchema, await finishedDay(kv, Number(dayPath[1]), nowMs, simulate)) };
     }
     if (method === 'POST' && path === '/api/run') {
       const req = fromJsonString(HoldRunRequestSchema, body);

@@ -57,4 +57,7 @@ export const getTeaser = (): Promise<HoldTeaserResponse> => call(HoldTeaserRespo
 
 export const getYesterday = (): Promise<HoldYesterdayResponse> => call(HoldYesterdayResponseSchema, '/api/yesterday');
 
+/** A finished day's top three and par, for an older post. */
+export const getDay = (n: number): Promise<HoldYesterdayResponse> => call(HoldYesterdayResponseSchema, `/api/day/${n}`);
+
 export const postShare =(): Promise<HoldShareResponse> => call(HoldShareResponseSchema, '/api/share', { method: 'POST' });

@@ -128,13 +128,15 @@ async function me(kv: Kv, day: CalendarDay, player: Player): Promise<HoldMe> {
   });
 }
 
-export async function today(kv: Kv, player: Player, nowMs: number, prices: Prices): Promise<HoldTodayResponse> {
+/** Today's game. `postDay` is the day of the post it was opened from (0 if unknown). */
+export async function today(kv: Kv, player: Player, nowMs: number, prices: Prices, postDay = 0): Promise<HoldTodayResponse> {
   const day = currentDay(nowMs);
   const mine = await me(kv, day, player);
   return create(HoldTodayResponseSchema, {
     day: publicDay(day, prices),
     me: mine,
     stats: await stats(kv, day, mine.runs.length >= ATTEMPTS_PER_DAY),
+    postDay: Number.isInteger(postDay) && postDay > 0 ? postDay : 0,
   });
 }
 
@@ -263,8 +265,13 @@ export function teaser(nowMs: number, simulate: Simulate): Promise<HoldTeaserRes
  * the engine's review of its run. No run can change a finished day, so it is
  * worked out once and kept in the subreddit's store.
  */
-export async function yesterday(kv: Kv, nowMs: number, simulate: Simulate): Promise<HoldYesterdayResponse> {
-  const n = currentDay(nowMs).number - 1;
+export function yesterday(kv: Kv, nowMs: number, simulate: Simulate): Promise<HoldYesterdayResponse> {
+  return finishedDay(kv, currentDay(nowMs).number - 1, nowMs, simulate);
+}
+
+/** Any finished day's top three and par (the same reveal as yesterday's); empty for today or later. */
+export async function finishedDay(kv: Kv, n: number, nowMs: number, simulate: Simulate): Promise<HoldYesterdayResponse> {
+  if (!Number.isInteger(n) || n < 1 || n >= currentDay(nowMs).number) return create(HoldYesterdayResponseSchema);
   const day = calendarDay(n);
   if (!day) return create(HoldYesterdayResponseSchema);
   const cached = await kv.hGet(keys.reveals, String(n));

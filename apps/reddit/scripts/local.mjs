@@ -5,6 +5,7 @@
 //   pnpm --filter @arena/reddit local          (from the repo root)
 //   ?as=<name> pretends to be another player; ?as= logs out.
 //   ?shift=<days> moves the clock, e.g. ?shift=-1 plays yesterday.
+//   ?post=<day> pretends the game was opened from that day's (older) post.
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -26,7 +27,8 @@ function localApi() {
         const who = referer.searchParams.has('as') ? (referer.searchParams.get('as') ?? '') : 'you';
         const shiftDays = Number(referer.searchParams.get('shift') ?? 0) || 0;
         const api = await server.ssrLoadModule(`${appRoot}src/server/local-api.ts`);
-        const out = await api.handle(req.method ?? 'GET', url.pathname, body, who, Date.now() + shiftDays * 86_400_000);
+        const postDay = Number(referer.searchParams.get('post') ?? 0) || 0;
+        const out = await api.handle(req.method ?? 'GET', url.pathname, body, who, Date.now() + shiftDays * 86_400_000, postDay);
         res.statusCode = out.status;
         res.setHeader('content-type', 'application/json');
         res.end(out.body);

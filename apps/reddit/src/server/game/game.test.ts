@@ -11,7 +11,7 @@ import {
   type Slots,
 } from '@arena/core';
 import { ATTEMPTS_PER_DAY, calendarDay } from './calendar';
-import { GameError, MILESTONES, board, run, runSquares, share, shareText, teaser, today, yesterday, yesterdayText, type Simulate } from './game';
+import { GameError, MILESTONES, board, finishedDay, run, runSquares, share, shareText, teaser, today, yesterday, yesterdayText, type Simulate } from './game';
 import { MemoryKv } from './kv';
 import { designWords } from '../../shared/design-words';
 
@@ -201,6 +201,24 @@ describe('yesterday', () => {
     const again = await yesterday(kv, day1 + DAY_MS + 3_600_000, counting);
     expect(calls).toBe(1);
     expect(again.top[0]?.username).toBe('alice');
+  });
+});
+
+describe('older posts', () => {
+  it('reports the post’s day and reveals any finished day, never today’s', async () => {
+    const kv = new MemoryKv();
+    await run(kv, bob, req(1, design({ appReplicas: 3 })), day1, fakeSim);
+    const day3 = day1 + 2 * DAY_MS;
+    expect((await today(kv, undefined, day3, prices, 1)).postDay).toBe(1);
+    expect((await today(kv, undefined, day3, prices)).postDay).toBe(0);
+
+    const d1 = await finishedDay(kv, 1, day3, fakeSim);
+    expect(d1).toMatchObject({ number: 1, title: calendarDay(1)!.title, players: 1, par: calendarDay(1)!.par });
+    expect(d1.top[0]?.username).toBe('bob');
+    // Today's and later days stay hidden; nonsense is empty, not an error.
+    expect((await finishedDay(kv, 3, day3, fakeSim)).number).toBe(0);
+    expect((await finishedDay(kv, 4, day3, fakeSim)).number).toBe(0);
+    expect((await finishedDay(kv, Number.NaN, day3, fakeSim)).number).toBe(0);
   });
 });
 

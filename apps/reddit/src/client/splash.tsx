@@ -6,8 +6,8 @@ import './index.css';
 import { StrictMode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { requestExpandedMode } from '@devvit/web/client';
-import { chaosLabel, defaultSlots, tierLabel, type HoldTeaserResponse, type HoldTodayResponse } from '@arena/core';
-import { getTeaser, getToday } from './api';
+import { chaosLabel, defaultSlots, slotsFromDesign, tierLabel, type HoldTeaserResponse, type HoldTodayResponse, type HoldYesterdayResponse } from '@arena/core';
+import { getDay, getTeaser, getToday } from './api';
 import { Board } from './board';
 import { usePlayback } from './replay';
 import { Button, Num, TrafficChart, timeLeft } from './ui';
@@ -25,6 +25,67 @@ function useHeight() {
     return () => ro.disconnect();
   }, []);
   return [ref, h] as const;
+}
+
+const MEDALS = ['🥇', '🥈', '🥉'];
+
+/** An older day's post: that day's results and par design, and a way to today's. */
+function Closed({ today, past }: { today: HoldTodayResponse; past: HoldYesterdayResponse | undefined }) {
+  const [boxRef, boxH] = useHeight();
+  const parSlots = past?.parDesign ? slotsFromDesign(past.parDesign) : undefined;
+  return (
+    <main className="flex h-full flex-col gap-2 p-4 pb-3">
+      <header className="flex items-baseline justify-between gap-2">
+        <p className="text-xs font-semibold uppercase tracking-widest text-text-muted">
+          Hold the Line <Num>#{today.postDay}</Num> · closed
+        </p>
+        {past?.players ? (
+          <p className="text-xs text-text-muted">
+            <Num className="text-text">{past.players}</Num> {past.players === 1 ? 'player' : 'players'}
+          </p>
+        ) : null}
+      </header>
+
+      <section className="flex flex-col gap-1">
+        <h1 className="truncate text-xl font-semibold leading-tight">{past?.title ?? 'Loading…'}</h1>
+        {past?.number ? (
+          past.top.length ? (
+            <ol className="flex flex-col text-sm" aria-label="Top three">
+              {past.top.map((e, i) => (
+                <li key={i} className="flex items-center gap-2">
+                  <span aria-hidden>{MEDALS[i] ?? `#${e.rank}`}</span>
+                  <span className="min-w-0 flex-1 truncate">u/{e.username}</span>
+                  <Num>{e.score}</Num>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-sm text-text-muted">Nobody held this one.</p>
+          )
+        ) : null}
+      </section>
+
+      {/* That day's best possible design. */}
+      {past?.par ? (
+        <p className="text-xs text-text-muted">
+          Par <Num className="text-accent">{past.par}</Num>
+          {parSlots ? ' · the best possible design:' : ''}
+        </p>
+      ) : null}
+      <div ref={boxRef} className="min-h-0 flex-1 overflow-hidden">
+        {parSlots && (boxH ?? 0) >= 200 ? <Board slots={parSlots} fit={boxH} compact /> : null}
+      </div>
+
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-sm leading-snug text-text-muted">
+          Today: <span className="font-semibold text-text">#{today.day?.number} {today.day?.info?.title}</span>
+        </p>
+        <Button className="shrink-0" onClick={(e) => requestExpandedMode(e.nativeEvent, 'game')}>
+          Play today’s
+        </Button>
+      </div>
+    </main>
+  );
 }
 
 function Splash() {
@@ -49,6 +110,14 @@ function Splash() {
   const closes = day?.closesAt ? Number(day.closesAt.seconds) * 1000 : 0;
   const cta = used === 0 ? 'Hold the line' : used < max ? 'Beat your best' : 'See how you did';
   const players = stats?.players ?? 0;
+
+  // Opened from an older day's post: show that day, not today's.
+  const old = !!today && today.postDay > 0 && !!day && today.postDay < day.number;
+  const [past, setPast] = useState<HoldYesterdayResponse>();
+  useEffect(() => {
+    if (old) getDay(today.postDay).then(setPast, () => undefined);
+  }, [old, today?.postDay]);
+  if (old) return <Closed today={today} past={past} />;
 
   return (
     <main className="flex h-full flex-col gap-2 p-4 pb-3">
