@@ -39,6 +39,34 @@ body {
   box-shadow: 0 0 26px 4px color-mix(in srgb, var(--color-fail) 60%, transparent);
 }
 
+/*
+ * Light mode (Reddit's light theme): the shared tokens keep status colours as
+ * they are, and cyan and amber are faint on white. Here they are mixed with the
+ * theme's text colour so wires, icons and chaos chips keep their contrast.
+ */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    --flow-ink: color-mix(in srgb, var(--color-flow) 55%, var(--color-text));
+    --warn-ink: color-mix(in srgb, var(--color-warn) 60%, var(--color-text));
+    --ok-ink: color-mix(in srgb, var(--color-ok) 70%, var(--color-text));
+  }
+  :root:not([data-theme='dark']) .text-flow { color: var(--flow-ink); }
+  :root:not([data-theme='dark']) .stroke-flow { stroke: var(--flow-ink); }
+  :root:not([data-theme='dark']) .fill-flow { fill: var(--flow-ink); }
+  :root:not([data-theme='dark']) .text-warn { color: var(--warn-ink); }
+  :root:not([data-theme='dark']) .text-ok { color: var(--ok-ink); }
+}
+
+/* Small tiles keep a 44px touch area: --slop is how far it reaches past the tile. */
+.hit-slop {
+  position: relative;
+}
+.hit-slop::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--slop, 0px));
+}
+
 /* A run that held to the end, and parts suggested for a first attempt. */
 .board-held {
   box-shadow: 0 0 0 1px var(--color-ok), 0 0 32px 2px color-mix(in srgb, var(--color-ok) 35%, transparent);

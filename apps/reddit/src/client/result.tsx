@@ -34,7 +34,7 @@ export function Spread({ stats, mine }: { stats: HoldStats; mine: number }) {
           <div key={i} className={`flex-1 rounded-t-sm ${i === myBucket ? 'bg-accent' : 'bg-surface-2'}`} style={{ height: `${6 + (c / max) * 42}px` }} />
         ))}
       </div>
-      <div className="mt-1 flex justify-between text-[10px] text-text-muted">
+      <div className="mt-1 flex justify-between text-[11px] text-text-muted">
         <Num>0</Num>
         <Num>500</Num>
         <Num>1000</Num>
@@ -57,11 +57,11 @@ function Share({ scores }: { scores: number[] }) {
     }
   };
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2">
+    <div className="flex items-center gap-3 px-1">
       <span className="text-lg tracking-widest" aria-label={`Attempts: ${scores.join(', ')}`}>
         {squares}
       </span>
-      <span className="flex-1 text-xs text-text-muted">{state === 'done' ? '✓ Posted to the comments' : state === 'idle' || state === 'busy' ? 'Show the thread how you did. No spoilers.' : `✕ ${state}`}</span>
+      <span className="flex-1 text-xs text-text-muted">{state === 'done' ? '✓ Posted to the comments' : state === 'idle' || state === 'busy' ? 'Post your squares. No spoilers.' : `✕ ${state}`}</span>
       {state !== 'done' ? (
         <Button variant="secondary" className="!h-9 shrink-0" disabled={state === 'busy'} onClick={go}>
           {state === 'busy' ? 'Posting…' : 'Share'}
@@ -96,65 +96,62 @@ export function Result({ run, attemptsMax }: { run: HoldRunResponse; attemptsMax
             ▲ New personal best, up <Num>{score - Math.max(...earlier)}</Num>
           </p>
         ) : null}
-        <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-          <div className="rounded-lg bg-surface-2 px-2 py-1.5">
-            <p className="text-text-muted">Reliability</p>
-            <Num>{s?.reliabilityPoints ?? 0}</Num>
-          </div>
-          <div className="rounded-lg bg-surface-2 px-2 py-1.5">
-            <p className="text-text-muted">Speed</p>
-            <Num>{s?.latencyPoints ?? 0}</Num>
-          </div>
-          <div className="rounded-lg bg-surface-2 px-2 py-1.5">
-            <p className="text-text-muted">Thrift</p>
-            <Num>{s?.efficiencyPoints ?? 0}</Num>
-          </div>
+        <p className="mt-2 text-xs text-text-muted">
+          Reliability <Num className="text-text">{s?.reliabilityPoints ?? 0}</Num> · Speed <Num className="text-text">{s?.latencyPoints ?? 0}</Num> · Thrift <Num className="text-text">{s?.efficiencyPoints ?? 0}</Num>
+        </p>
+        {/* Where it stands today, inside the same card. */}
+        <div className="mt-3 border-t border-border pt-3 text-left">
+          <p className="mb-2 flex items-center justify-between text-sm">
+            <span>
+              {(run.stats?.players ?? 0) > 1 ? (
+                <>
+                  Beats <Num>{run.beatsPct}%</Num> of today’s players
+                </>
+              ) : held ? (
+                'First to hold today’s line'
+              ) : (
+                'First to play today'
+              )}
+            </span>
+            <span className="text-text-muted">
+              rank <Num className="text-text">#{run.me?.rank}</Num> of <Num>{run.stats?.players}</Num>
+            </span>
+          </p>
+          {run.stats && run.stats.players > 1 ? <Spread stats={run.stats} mine={run.me?.bestScore ?? score} /> : null}
         </div>
-      </div>
-
-      <div className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2 text-sm">
-        <span>
-          {(run.stats?.players ?? 0) > 1 ? (
-            <>
-              Beats <Num>{run.beatsPct}%</Num> of today’s players
-            </>
-          ) : (
-            held ? 'First to hold today’s line' : 'First to play today'
-          )}
-        </span>
-        <span className="text-text-muted">
-          rank <Num className="text-text">#{run.me?.rank}</Num> of <Num>{run.stats?.players}</Num>
-        </span>
       </div>
 
       <Milestone run={run} />
 
-      <Share scores={run.me?.runs.map((r) => r.score) ?? [score]} />
-
-      {run.stats ? <Spread stats={run.stats} mine={run.me?.bestScore ?? score} /> : null}
-
-      <ul className="flex flex-col gap-2">
-        {lines.map((l, i) => (
-          <li key={i} className="rounded-xl border border-border bg-surface px-3 py-2">
-            <p className={`text-sm font-semibold ${l.tone === 'good' ? 'text-ok' : l.tone === 'bad' ? 'text-fail' : 'text-text'}`}>
-              {l.symbol} {l.title}
-            </p>
-            <p className="text-sm text-text-muted">{l.body}</p>
-          </li>
-        ))}
-        {review?.tip ? <li className="px-1 text-sm text-text-muted">Next time: {tipText(review.tip)}</li> : null}
-      </ul>
-
-      {par > 0 ? (
-        <div className="rounded-xl border border-accent/60 bg-surface px-3 py-2 text-sm">
-          Today’s par is <Num className="text-accent">{par}</Num>. Your best: <Num>{run.me?.bestScore}</Num>
-          {run.me && run.me.bestScore >= par ? ' — you found it.' : ` — ${par - (run.me?.bestScore ?? 0)} to go.`}
+      {/* Why: the headline and the decision that mattered most, then one tip. */}
+      {lines.length ? (
+        <div className="flex flex-col gap-2 px-1">
+          {lines.slice(0, 2).map((l, i) => (
+            <div key={i}>
+              <p className={`text-sm font-semibold ${l.tone === 'good' ? 'text-ok' : l.tone === 'bad' ? 'text-fail' : 'text-text'}`}>
+                {l.symbol} {l.title}
+              </p>
+              <p className="text-sm text-text-muted">{l.body}</p>
+            </div>
+          ))}
+          {review?.tip ? <p className="text-sm text-text-muted">Next time: {tipText(review.tip)}</p> : null}
         </div>
-      ) : (
-        <p className="text-center text-xs text-text-muted">
-          <Num>{attemptsMax - used}</Num> {attemptsMax - used === 1 ? 'attempt' : 'attempts'} left today. Par is revealed after your last.
-        </p>
-      )}
+      ) : null}
+
+      <p className="px-1 text-xs text-text-muted">
+        {par > 0 ? (
+          <>
+            Par <Num className="text-accent">{par}</Num> · your best <Num className="text-text">{run.me?.bestScore}</Num>
+            {run.me && run.me.bestScore >= par ? ' — you found it.' : ` — ${par - (run.me?.bestScore ?? 0)} to go.`}
+          </>
+        ) : (
+          <>
+            <Num>{attemptsMax - used}</Num> {attemptsMax - used === 1 ? 'attempt' : 'attempts'} left today. Par is revealed after your last.
+          </>
+        )}
+      </p>
+
+      <Share scores={run.me?.runs.map((r) => r.score) ?? [score]} />
     </section>
   );
 }

@@ -93,7 +93,7 @@ function hintsDone(): boolean {
 }
 
 const HINTS = [
-  { title: 'Read today’s system', body: 'The traffic climbs to its peak and the chaos below will hit. Everyone faces the same day.' },
+  { title: 'Read today’s system', body: 'The traffic climbs to its peak and the chaos tagged under the title will hit. Everyone faces the same day; tap ? for the full story.' },
   { title: 'Build inside the budget', body: 'Drag parts from the tray onto the board, or tap them. Each part has a price; the bar shows what you have left.' },
   { title: 'Hold the line', body: 'The simulator runs your design and shows where it breaks. You get three tries and your best counts. Par shows after the last.' },
 ];

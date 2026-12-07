@@ -45,16 +45,26 @@ function useWide(): boolean {
   return wide;
 }
 
+type Coach = { text: string; parts: Part[]; done: (s: Slots) => boolean };
+
 /**
- * A first attempt's coaching: where the plain setup breaks under today's
- * traffic and chaos (the feed card's teaser run), and the parts that help there.
+ * Coaching from a run that went down: where it broke and the one move that
+ * helps there. `base` is the design that ran (the plain setup for the feed
+ * card's teaser, else the player's last attempt); the note stays until that
+ * move is made.
  */
-function coachFor(failure: SimResult['failure'], slots: Slots): { text: string; parts: Part[] } | undefined {
+function coachFor(failure: SimResult['failure'], base: Slots, who: string): Coach | undefined {
   if (!failure) return undefined;
-  const at = `The plain setup goes down at second ${failure.tick + 1}`;
-  if (failure.nodeId === 'db') return { text: `${at}: the database gives out. A cache in front of it, or a replica, takes load off it.`, parts: ['cache', slots.db] };
-  if (failure.nodeId === 'app') return { text: `${at}: the app server gives out. More app servers, with a load balancer to share the work, carry more.`, parts: ['app', 'lb'] };
-  return { text: `${at}. Build on it to hold the line.`, parts: [] };
+  const at = `${who} fell at ${failure.tick + 1}s`;
+  if (failure.nodeId === 'db') {
+    if (!base.cache) return { text: `${at}: the database. Try a cache.`, parts: ['cache'], done: (s) => s.cache };
+    return { text: `${at}: the database. Try a replica.`, parts: [base.db], done: (s) => s.dbReplicas > base.dbReplicas || s.db !== base.db };
+  }
+  if (failure.nodeId === 'app') {
+    if (!base.lb) return { text: `${at}: the app. Try a balancer.`, parts: ['lb'], done: (s) => s.lb };
+    return { text: `${at}: the app. Try another app server.`, parts: ['app'], done: (s) => s.appReplicas > base.appReplicas };
+  }
+  return { text: `${at}. Change a part and go again.`, parts: [], done: (s) => JSON.stringify(s) !== JSON.stringify(base) };
 }
 
 function Dots({ used, max }: { used: number; max: number }) {
@@ -108,7 +118,13 @@ function Game() {
   const [phase, setPhase] = useState<Phase>({ kind: 'build' });
   const [board, setBoard] = useState<HoldBoardResponse>();
   const [error, setError] = useState<string>();
-  const [briefOpen, setBriefOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
+  useEffect(() => {
+    if (!askOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setAskOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [askOpen]);
 
   const refresh = useCallback(async () => {
     const t = await getToday();
@@ -146,7 +162,10 @@ function Game() {
   useEffect(() => {
     getTeaser().then(setTeaser, () => undefined);
   }, []);
-  const coach = used === 0 && phase.kind === 'build' ? coachFor(teaser?.result?.failure, slots) : undefined;
+  // After an attempt, coach from that attempt instead (kept for this visit).
+  const [last, setLast] = useState<{ slots: Slots; failure: SimResult['failure'] }>();
+  const fromRun = last ? coachFor(last.failure, last.slots, 'Your last run') : used === 0 ? coachFor(teaser?.result?.failure, defaultSlots, 'Plain setup') : undefined;
+  const coach = phase.kind === 'build' && fromRun && !fromRun.done(slots) ? fromRun : undefined;
 
   // Size the board to the room between what sits above it and the pinned footer,
   // so the whole path is in view without scrolling.
@@ -183,6 +202,7 @@ function Game() {
     setPhase({ kind: 'running', slots });
     try {
       const run = await postRun(day.number, design);
+      setLast({ slots, failure: run.result?.failure });
       setPhase({ kind: 'replay', slots, run });
     } catch (e) {
       setPhase({ kind: 'build' });
@@ -200,8 +220,48 @@ function Game() {
     return <main className="flex h-full items-center justify-center p-6 text-sm text-text-muted">{error ? `✕ ${error}` : 'Loading today’s system…'}</main>;
   }
 
+  const stats = (
+    <p className="text-xs text-text-muted">
+      {tierLabel[day?.info?.tier ?? 0] ?? ''} · <Num className="text-text">{day?.scenario?.baseRps}</Num>→<Num className="text-text">{day?.scenario?.peakRps}</Num>/s · <Num className="text-text">{day?.scenario?.writePct}%</Num> writes
+    </p>
+  );
+  const chips = (
+    <ul className="flex flex-wrap gap-1" aria-label="Chaos you will face">
+      {day?.scenario?.chaos.map((c, i) => (
+        <li key={i} className="rounded-full border border-warn/50 px-2 py-0.5 text-xs text-warn">
+          ⚡ {chaosLabel[c]}
+        </li>
+      ))}
+    </ul>
+  );
+  // Phones: the chaos as one quiet line; tapping it opens the ? panel, which explains each event.
+  const chaosNames = day?.scenario?.chaos.map((c) => chaosLabel[c]) ?? [];
+  const chaosLine = chaosNames.length ? (
+    <button
+      type="button"
+      aria-label={`Chaos today: ${chaosNames.join(', ')}. Show what they do`}
+      aria-expanded={askOpen}
+      aria-controls="ask-panel"
+      className="hit-slop -mt-1.5 self-start text-left text-xs text-warn"
+      style={{ ['--slop' as string]: '10px' }}
+      onClick={() => setAskOpen(!askOpen)}>
+      ⚡ {chaosNames.join(' · ')}
+    </button>
+  ) : null;
+  const details = (
+    <>
+      {day?.scenario ? <TrafficChart scenario={day.scenario} className="!h-8" /> : null}
+      {day?.scenario?.chaos.map((c, i) => (
+        <p key={i} className="text-xs">
+          <span className="font-semibold text-warn">⚡ {chaosLabel[c]}</span>
+          <span className="text-text-muted"> — {chaosBlurb[c]}</span>
+        </p>
+      ))}
+    </>
+  );
+
   const header = (
-    <header className="flex items-center justify-between gap-2">
+    <header className="relative flex items-center justify-between gap-2">
       <div className="min-w-0">
         <p className="text-xs font-semibold uppercase tracking-widest text-accent">
           Hold the Line <Num>#{day?.number}</Num>
@@ -210,7 +270,14 @@ function Game() {
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1 text-xs text-text-muted">
         <span className="flex items-center gap-2">
-          <button type="button" aria-label="How to play" className="h-6 w-6 rounded-full border border-border text-xs leading-none text-text-muted" onClick={hints.open}>
+          <button
+            type="button"
+            aria-label="Today’s problem and how to play"
+            aria-expanded={askOpen}
+            aria-controls="ask-panel"
+            className={`hit-slop h-6 w-6 rounded-full border text-xs leading-none ${askOpen ? 'border-accent text-accent' : 'border-border text-text-muted'}`}
+            style={{ ['--slop' as string]: '10px' }}
+            onClick={() => setAskOpen(!askOpen)}>
             ?
           </button>
           <Dots used={used} max={max} />
@@ -221,47 +288,41 @@ function Game() {
           </span>
         ) : null}
       </div>
+      {askOpen ? (
+        <>
+          <div aria-hidden className="fixed inset-0 z-30" onClick={() => setAskOpen(false)} />
+          <div id="ask-panel" role="dialog" aria-label="Today’s problem" className="anim-rise absolute right-0 top-full z-40 mt-2 flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-xl border border-border bg-surface p-3 shadow-lg">
+            <p className="text-xs font-semibold uppercase tracking-widest text-text-muted">Today’s problem</p>
+            <p className="text-sm leading-snug text-text">{day?.info?.brief}</p>
+            {stats}
+            {details}
+            <button
+              type="button"
+              className="min-h-11 self-start rounded-lg border border-border px-3 text-sm text-text"
+              onClick={() => {
+                setAskOpen(false);
+                hints.open();
+              }}>
+              How to play
+            </button>
+          </div>
+        </>
+      ) : null}
     </header>
   );
 
-  // The brief: one line and the chaos on phones (tap for the rest); always open beside the board.
-  const open = briefOpen || split;
+  // Phones show only the chaos under the title; the rest is behind ?. Wide
+  // screens have room for all of it beside the board.
   const brief = (
-    <section className="rounded-xl border border-border bg-surface p-2.5">
-      <button type="button" disabled={split} className="flex w-full items-center gap-3 text-left" aria-expanded={open} onClick={() => setBriefOpen(!briefOpen)}>
-        <p className="min-w-0 flex-1 truncate text-xs text-text-muted">
-          {tierLabel[day?.info?.tier ?? 0] ?? ''} · <Num className="text-text">{day?.scenario?.baseRps}</Num>→<Num className="text-text">{day?.scenario?.peakRps}</Num>/s · <Num className="text-text">{day?.scenario?.writePct}%</Num> writes
-        </p>
-        {split ? null : (
-          <span aria-hidden className="shrink-0 rounded-md border border-border px-1.5 text-xs text-text-muted">
-            {open ? 'less' : 'brief'}
-          </span>
-        )}
-      </button>
-      <ul className="mt-1.5 flex flex-wrap gap-1" aria-label="Chaos you will face">
-        {day?.scenario?.chaos.map((c, i) => (
-          <li key={i} className="rounded-full border border-warn/50 bg-bg px-2 py-0.5 text-xs text-warn">
-            ⚡ {chaosLabel[c]}
-          </li>
-        ))}
-      </ul>
-      {open ? (
-        <div className={`mt-2 flex flex-col gap-1.5 ${split ? '' : 'anim-rise'}`}>
-          {day?.scenario ? <TrafficChart scenario={day.scenario} className="!h-8" /> : null}
-          <p className="text-sm text-text-muted">{day?.info?.brief}</p>
-          {day?.scenario?.chaos.map((c, i) => (
-            <p key={i} className="text-xs">
-              <span className="font-semibold text-warn">⚡ {chaosLabel[c]}</span>
-              <span className="text-text-muted"> — {chaosBlurb[c]}</span>
-            </p>
-          ))}
-        </div>
-      ) : null}
+    <section className="flex flex-col gap-1.5 rounded-xl border border-border bg-surface p-2.5">
+      {stats}
+      {chips}
+      {details}
     </section>
   );
 
   const budgetBar = (
-    <div className="flex items-center gap-3 text-sm">
+    <div className={`flex items-center gap-3 ${split ? 'text-sm' : 'text-xs'}`}>
       <span className="text-text-muted">Budget</span>
       <div className="flex-1">
         <Meter value={cost} max={budget} tone={over ? 'fail' : cost / Math.max(budget, 1) > 0.85 ? 'warn' : 'accent'} label="Budget used" />
@@ -291,7 +352,7 @@ function Game() {
       </div>
       <p className="min-h-[1.25rem] text-center text-xs text-text-muted" aria-live="polite">
         {ctl.note ||
-          (untouched && coach ? (
+          (coach ? (
             <span className="text-text">{coach.text}</span>
           ) : untouched ? (
             split ? 'Drag parts from the left onto the board. Click works too.' : 'Drag parts up onto the board. Tap works too.'
@@ -340,7 +401,6 @@ function Game() {
           <div className="flex">{action}</div>
           {errorNote}
           {left <= 0 ? <Board board={board} me={today.me?.username} /> : null}
-          {phase.kind === 'build' ? <Yesterday /> : null}
         </div>
         <div className="min-w-0 max-w-xl flex-1">{boardArea}</div>
       </main>
@@ -351,13 +411,8 @@ function Game() {
     <main className="mx-auto flex min-h-full max-w-md flex-col gap-3 p-3 md:max-w-2xl md:p-6" style={{ paddingBottom: footH + 12 }}>
       <div ref={aboveRef} className="flex flex-col gap-3">
         {header}
+        {building ? chaosLine : null}
         {phase.kind === 'build' ? <Hints step={hints.step} next={hints.next} close={hints.close} /> : null}
-        {building ? (
-          <>
-            {brief}
-            {budgetBar}
-          </>
-        ) : null}
       </div>
 
       {building ? boardArea : null}
@@ -367,11 +422,17 @@ function Game() {
 
       {errorNote}
 
-      {phase.kind === 'result' || (phase.kind === 'build' && left <= 0) ? <Board board={board} me={today.me?.username} /> : null}
-      {phase.kind === 'result' || phase.kind === 'build' ? <Yesterday /> : null}
+      {/* The boards and yesterday's reveal wait until the day's attempts are spent. */}
+      {(phase.kind === 'result' || phase.kind === 'build') && left <= 0 ? <Board board={board} me={today.me?.username} /> : null}
+      {(phase.kind === 'result' || phase.kind === 'build') && left <= 0 ? <Yesterday /> : null}
 
       <footer ref={footRef} className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-bg/95 p-3 backdrop-blur">
-        {building && left > 0 ? <div className="mx-auto mb-2 max-w-md">{tray('row')}</div> : null}
+        {building && left > 0 ? (
+          <div className="mx-auto mb-2 flex max-w-md flex-col gap-2">
+            {budgetBar}
+            {tray('row')}
+          </div>
+        ) : null}
         <div className="mx-auto flex max-w-md items-center gap-3 md:max-w-2xl">{action}</div>
       </footer>
     </main>

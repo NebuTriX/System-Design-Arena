@@ -146,7 +146,20 @@ export const nodeWords: Record<string, string> = { client: 'users', cdn: 'the CD
 
 const rowOfNode = (id: string): Row => (id === 'client' ? 'users' : (id as Row));
 const rowY = (g: Geo, r: Row) => g.top + ROWS.indexOf(r) * g.row;
-const shieldY = (g: Geo, i: number) => rowY(g, (['lb', 'app', 'cache'] as Row[])[i]!);
+// Shields spread evenly from the CDN row to just above the database row, so
+// each has room for its name underneath and the last name stays on the board.
+const shieldY = (g: Geo, i: number) => {
+  const first = rowY(g, 'cdn');
+  const last = rowY(g, 'db') - 16;
+  return first + (i * (last - first)) / 2;
+};
+
+/** What each shield does, in a few words. */
+export const shieldWhat: Record<string, string> = {
+  failover: 'a standby takes over when a part fails',
+  retryBackoff: 'failed calls are tried again, spaced out',
+  circuitBreaker: 'stops calling a failing part, so callers fail fast',
+};
 
 // ---------------------------------------------------------------- drag controller
 
@@ -193,7 +206,7 @@ export function useDragController(slots: Slots, onChange: (s: Slots) => void, di
     set(out.slots);
     setSelected(undefined);
     setLanded({ socket: socketOf(part), key: Date.now() });
-    setNote(`${partName[part]} ${out.verb === 'swapped' ? 'swapped in' : 'added'}.`);
+    setNote(shieldWhat[part] ? `${partName[part]} on: ${shieldWhat[part]}.` : `${partName[part]} ${out.verb === 'swapped' ? 'swapped in' : 'added'}.`);
     buzz(12);
   }, []);
 
@@ -347,7 +360,7 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, wr
 
   const design = useMemo(() => buildDesign(slots), [slots]);
   const cx = compact ? width / 2 : width / 2 + 6;
-  const railX = width - (compact ? 24 : 30);
+  const railX = width - (compact ? 24 : 34);
   const seconds = useSeconds(true);
 
   const tick = play ? play.result.ticks[Math.min(play.t, play.result.ticks.length - 1)] : undefined;
@@ -483,8 +496,8 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, wr
               w.rate !== undefined ? (
                 <span
                   key={`rate-${w.key}`}
-                  className={`pointer-events-none absolute font-mono text-[9px] leading-none ${w.style.dropped > 0 ? 'text-fail' : 'text-text-muted'}`}
-                  style={{ right: `calc(100% - ${w.span[0] - 6}px)`, top: w.mid - 5 }}>
+                  className={`pointer-events-none absolute font-mono text-[11px] leading-none ${w.style.dropped > 0 ? 'text-fail' : 'text-text-muted'}`}
+                  style={{ right: `calc(100% - ${w.span[0] - 6}px)`, top: w.mid - 6 }}>
                   {rateText(w.rate)}/s
                 </span>
               ) : null,
@@ -492,7 +505,7 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, wr
           : null}
         {bypass ? (
           <span
-            className="pointer-events-none absolute text-[9px] leading-tight text-text-muted"
+            className="pointer-events-none absolute text-[11px] leading-tight text-text-muted"
             style={{ left: bx + 5, top: rowY(g, 'cache') - (compact ? 6 : 12) }}>
             writes
             {!compact ? (
@@ -520,17 +533,20 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, wr
           const isTarget = target === socket;
           const y = rowY(g, row);
           if (n === 0) {
+            // An empty socket sits beside the wire as a small "+" chip, so the wire reads as one clean line.
+            const chip = compact ? 16 : 24;
+            const lit = isTarget && targetOk;
             return (
               <div key={socket}>
-                <Slot g={g} x={cx} y={y}>
-                  <div
-                    className={`flex h-full w-full items-center justify-center rounded-xl border-2 border-dashed text-lg transition-colors duration-fast ${
-                      isTarget && targetOk ? 'socket-target border-accent text-accent' : 'border-border text-border'
-                    }`}>
-                    +
-                  </div>
-                </Slot>
-                <Label g={g} x={cx - g.tile / 2} y={y} compact={compact} title={socketName[socket]} sub={compact ? undefined : `drop a ${partShort[socket as Part]}`} muted />
+                <div
+                  aria-hidden
+                  className={`absolute z-[1] flex items-center justify-center rounded-full border border-dashed bg-bg font-semibold leading-none transition-colors duration-fast ${
+                    lit ? 'socket-target border-accent text-accent' : 'border-border text-text-muted'
+                  } ${compact ? 'text-[11px]' : 'text-sm'}`}
+                  style={{ left: cx + (compact ? 8 : 10), top: y - chip / 2, width: chip, height: chip }}>
+                  +
+                </div>
+                <Label g={g} x={cx - (compact ? 6 : 8)} y={y} compact={compact} title={socketName[socket]} sub={compact ? undefined : `drop a ${partShort[socket as Part]}`} muted />
               </div>
             );
           }
@@ -561,8 +577,8 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, wr
                     onClick={(e) => {
                       if (e.detail === 0 && ctl) ctl.setSelected(sel ? undefined : socket);
                     }}
-                    style={{ touchAction: 'none' }}
-                    className={`flex h-full w-full items-center justify-center rounded-xl border bg-surface-2 transition-[box-shadow,border-color,color] duration-base focus-visible:shadow-glow focus-visible:outline-none disabled:cursor-default ${TILE_LOOK[tone]} ${
+                    style={{ touchAction: 'none', ['--slop' as string]: `${Math.max(0, (44 - st.s) / 2)}px` }}
+                    className={`hit-slop flex h-full w-full items-center justify-center rounded-xl border bg-surface-2 transition-[box-shadow,border-color,color] duration-base focus-visible:shadow-glow focus-visible:outline-none disabled:cursor-default ${TILE_LOOK[tone]} ${
                       sel ? 'socket-target' : ''
                     } ${tone === 'fail' && !reducedMotion() ? 'anim-throb' : ''}`}>
                     <PartGlyph part={part} size={icon} />
@@ -575,7 +591,7 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, wr
                 </span>
               ) : null}
               {culprit ? (
-                <span className="anim-pop absolute z-20 rounded-full bg-fail px-1.5 text-[10px] font-bold text-text" style={{ left: x0 + stackW - 8, top: y + st.s / 2 - 12 }}>
+                <span className="anim-pop absolute z-20 rounded-full bg-fail px-1.5 text-[11px] font-bold text-text" style={{ left: x0 + stackW - 8, top: y + st.s / 2 - 12 }}>
                   ✕
                 </span>
               ) : null}
@@ -618,14 +634,16 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, wr
         {/* resilience rail */}
         {!compact || SHIELDS.some((s) => filled(slots, s) > 0) ? (
           <>
-            <p className="absolute text-[9px] font-semibold uppercase tracking-widest text-text-muted" style={{ left: railX - 26, top: shieldY(g, 0) - g.tile / 2 - 18, width: 52, textAlign: 'center' }}>
+            <p
+              className="absolute text-[11px] font-semibold uppercase tracking-wider text-text-muted"
+              style={{ left: railX - 32, top: shieldY(g, 0) - (compact ? 15 : 20) - 18, width: 64, textAlign: 'center' }}>
               Shields
             </p>
             {SHIELDS.map((socket, i) => {
               const on = filled(slots, socket) > 0;
               const part = socket as Part;
               const y = shieldY(g, i);
-              const r = compact ? 15 : 20;
+              const r = compact ? 15 : 22;
               const isTarget = target === socket;
               const sel = ctl?.selected === socket;
               const popKey = ctl?.landed?.socket === socket ? ctl.landed.key : 0;
@@ -660,6 +678,12 @@ export function Board({ slots, prices, ctl, play, compact = false, usersNote, wr
                       onClick={() => ctl.remove(socket)}>
                       ✕ Remove
                     </button>
+                  ) : null}
+                  {!compact ? (
+                    <p
+                      className={`pointer-events-none absolute left-1/2 top-full mt-0.5 w-16 -translate-x-1/2 text-center text-[11px] leading-tight ${on ? 'text-accent' : 'text-text-muted'}`}>
+                      {partShort[part]}
+                    </p>
                   ) : null}
                 </div>
               );
@@ -773,8 +797,8 @@ export function Tray({
               ctl.drag?.part === part ? 'border-accent opacity-50' : can && suggest.includes(part) ? 'suggest-glow border-accent' : can ? 'border-border' : 'border-border opacity-45'
             }`}>
             <PartGlyph part={part} size={20} className={partKind[part] === undefined ? 'text-accent' : 'text-flow'} />
-            <span className="text-[10px] font-medium leading-none text-text">{partShort[part]}</span>
-            <Num className={`text-[10px] leading-none ${fits || !can ? 'text-text-muted' : 'text-fail'}`}>{can ? price : '✓'}</Num>
+            <span className="text-[11px] font-medium leading-none text-text">{partShort[part]}</span>
+            <Num className={`text-[11px] leading-none ${fits || !can ? 'text-text-muted' : 'text-fail'}`}>{can ? price : '✓'}</Num>
           </button>
         );
       })}
