@@ -4,8 +4,8 @@ Fill in the links once the app is uploaded and installed. Check the copy against
 
 ## Links
 - App: https://developers.reddit.com/apps/hold-the-line-game *(check after `devvit upload`)*
-- Demo subreddit: r/… *(public, fewer than 200 members)*
-- Demo video: …
+- Demo subreddit: https://www.reddit.com/r/HoldTheLineDaily/ *(public, fewer than 200 members)*
+- Demo video: https://youtu.be/nW0kMPV7Uk8 *(1:18, with voiceover)*
 - Code: https://github.com/NebuTriX/System-Design-Arena/tree/reddit/apps/reddit *(the repository must be public, or share access as the rules ask)*
 
 ## Tagline
