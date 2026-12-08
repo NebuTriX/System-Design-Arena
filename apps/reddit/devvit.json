@@ -42,7 +42,7 @@
     "tasks": {
       "daily-post": {
         "endpoint": "/internal/cron/daily-post",
-        "cron": "1 0 * * *"
+        "cron": "1,16,31,46 * * * *"
       }
     }
   },

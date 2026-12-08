@@ -140,11 +140,19 @@ function Game() {
   useEffect(() => {
     refresh().catch((e: Error) => setError(e.message));
   }, [refresh]);
+  // Re-render once a minute so the countdown to the next system moves.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((n) => n + 1), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const day = today?.day;
   const max = day?.attemptsMax ?? 3;
   const used = phase.kind === 'result' || phase.kind === 'replay' ? (phase.run.me?.runs.length ?? 0) : (today?.me?.runs.length ?? 0);
-  const left = max - used;
+  // An older day's post: that day's system as practice, with no attempt limit.
+  const practice = !!today?.practice;
+  const left = practice ? 1 : max - used;
   const budget = day?.scenario?.budget ?? 0;
   const cost = designCost(buildDesign(slots), day?.prices);
   const over = budget > 0 && cost > budget;
@@ -164,7 +172,8 @@ function Game() {
   }, []);
   // After an attempt, coach from that attempt instead (kept for this visit).
   const [last, setLast] = useState<{ slots: Slots; failure: SimResult['failure'] }>();
-  const fromRun = last ? coachFor(last.failure, last.slots, 'Your last run') : used === 0 ? coachFor(teaser?.result?.failure, defaultSlots, 'Plain setup') : undefined;
+  // (The teaser is today's run, so practice on an older day coaches only from its own runs.)
+  const fromRun = last ? coachFor(last.failure, last.slots, 'Your last run') : used === 0 && !practice ? coachFor(teaser?.result?.failure, defaultSlots, 'Plain setup') : undefined;
   const coach = phase.kind === 'build' && fromRun && !fromRun.done(slots) ? fromRun : undefined;
 
   // Size the board to the room between what sits above it and the pinned footer,
@@ -204,6 +213,14 @@ function Game() {
       const run = await postRun(day.number, design);
       setLast({ slots, failure: run.result?.failure });
       setPhase({ kind: 'replay', slots, run });
+      if (run.practice && !practice) {
+        // The day ended while the game was open: the run counted as practice.
+        setError('That day is over, so this run was practice. Today’s system is in the newest post.');
+        await refresh();
+      } else if (!run.practice) {
+        // Keep the attempt count and stats in step for the next build.
+        setToday((t) => t && { ...t, me: run.me, stats: run.stats });
+      }
     } catch (e) {
       setPhase({ kind: 'build' });
       setError(e instanceof Error ? e.message : String(e));
@@ -265,6 +282,7 @@ function Game() {
       <div className="min-w-0">
         <p className="text-xs font-semibold uppercase tracking-widest text-accent">
           Hold the Line <Num>#{day?.number}</Num>
+          {practice ? <span className="text-text-muted"> · practice</span> : null}
         </p>
         <h1 className="truncate text-lg font-semibold leading-tight">{day?.info?.title}</h1>
       </div>
@@ -280,9 +298,11 @@ function Game() {
             onClick={() => setAskOpen(!askOpen)}>
             ?
           </button>
-          <Dots used={used} max={max} />
+          {practice ? null : <Dots used={used} max={max} />}
         </span>
-        {closes ? (
+        {practice ? (
+          <span>Not ranked</span>
+        ) : closes ? (
           <span>
             New system in <Num>{timeLeft(closes, Date.now())}</Num>
           </span>
@@ -292,7 +312,7 @@ function Game() {
         <>
           <div aria-hidden className="fixed inset-0 z-30" onClick={() => setAskOpen(false)} />
           <div id="ask-panel" role="dialog" aria-label="Today’s problem" className="anim-rise absolute right-0 top-full z-40 mt-2 flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-xl border border-border bg-surface p-3 shadow-lg">
-            <p className="text-xs font-semibold uppercase tracking-widest text-text-muted">Today’s problem</p>
+            <p className="text-xs font-semibold uppercase tracking-widest text-text-muted">{practice ? `Day #${day?.number}’s problem` : 'Today’s problem'}</p>
             <p className="text-sm leading-snug text-text">{day?.info?.brief}</p>
             {stats}
             {details}
@@ -378,7 +398,13 @@ function Game() {
     </Button>
   ) : left > 0 ? (
     <Button className="flex-1" onClick={() => setPhase({ kind: 'build' })}>
-      Tweak and try again · <Num>{left}</Num> left
+      {practice ? (
+        'Tweak and try again'
+      ) : (
+        <>
+          Tweak and try again · <Num>{left}</Num> left
+        </>
+      )}
     </Button>
   ) : (
     <p className="flex-1 text-center text-sm text-text-muted">
@@ -401,6 +427,7 @@ function Game() {
           <div className="flex">{action}</div>
           {errorNote}
           {left <= 0 ? <Board board={board} me={today.me?.username} /> : null}
+          {left <= 0 ? <Yesterday /> : null}
         </div>
         <div className="min-w-0 max-w-xl flex-1">{boardArea}</div>
       </main>

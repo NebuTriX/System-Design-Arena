@@ -64,9 +64,11 @@ message HoldTodayResponse {
   HoldDay day = 1;
   HoldMe me = 2;
   HoldStats stats = 3;
-  // The day of the post the game was opened from; 0 when unknown. A post
-  // older than today's shows its own day's results and sends players to today.
+  // The day of the post the game was opened from; 0 when unknown.
   int32 post_day = 4;
+  // True when post_day is a finished day: `day`, `me` and `stats` are that
+  // day's (par revealed), and runs on it are practice, never stored or ranked.
+  bool practice = 5;
 }
 
 message HoldRunRequest {
@@ -88,6 +90,8 @@ message HoldRunResponse {
   int32 milestone = 5;
   string flair = 6;
   bool flair_set = 7;
+  // A practice run on a finished day: nothing was stored, ranked or counted.
+  bool practice = 8;
 }
 
 // The feed card's loop: the plainest design (one app server, one database)

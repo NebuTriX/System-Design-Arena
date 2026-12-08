@@ -109,43 +109,78 @@ async function stats(kv: Kv, day: CalendarDay, revealPar: boolean): Promise<Hold
   return create(HoldStatsSchema, { players, histogram, par: revealPar ? day.par : 0, best: top[0]?.score ?? 0 });
 }
 
+/** Competition rank of a score on day n: 1 + how many players scored strictly higher, so ties share a rank. */
+async function rankOf(kv: Kv, n: number, score: number): Promise<number> {
+  const all = await kv.zRange(keys.best(n), 0, -1, { by: 'rank' });
+  return 1 + all.filter((m) => m.score > score).length;
+}
+
+/** Ranks for rows sorted best first: equal scores share the earlier rank. */
+function sharedRanks(scores: number[]): number[] {
+  return scores.map((s, i, all) => {
+    let j = i;
+    while (j > 0 && all[j - 1] === s) j--;
+    return j + 1;
+  });
+}
+
 async function me(kv: Kv, day: CalendarDay, player: Player): Promise<HoldMe> {
   if (!player) return create(HoldMeSchema);
   const n = day.number;
-  const [runs, streak, best, rankAsc, players] = await Promise.all([
-    storedRuns(kv, n, player.userId),
-    storedStreak(kv, player.userId),
-    kv.zScore(keys.best(n), player.userId),
-    kv.zRank(keys.best(n), player.userId),
-    kv.zCard(keys.best(n)),
-  ]);
+  const [runs, streak, best] = await Promise.all([storedRuns(kv, n, player.userId), storedStreak(kv, player.userId), kv.zScore(keys.best(n), player.userId)]);
   return create(HoldMeSchema, {
     username: player.username,
     runs: runs.map((r) => ({ score: r.score, design: fromJsonString(DesignSchema, r.design), at: timestampFromMs(r.at) })),
     bestScore: best ?? 0,
-    rank: rankAsc === undefined ? 0 : players - rankAsc,
+    rank: best === undefined ? 0 : await rankOf(kv, n, best),
     streak: streakView(streak, n),
   });
 }
 
-/** Today's game. `postDay` is the day of the post it was opened from (0 if unknown). */
+/** A finished day that can still be practised: before today and in the calendar. */
+function finished(n: number, nowMs: number): CalendarDay | undefined {
+  // dayNumberAt, not currentDay: old posts stay playable after the calendar runs out.
+  return Number.isInteger(n) && n >= 1 && n < dayNumberAt(nowMs) ? calendarDay(n) : undefined;
+}
+
+/**
+ * The game for the post it was opened from: today's, or, from an older day's
+ * post (`postDay`), that day as practice with its par revealed.
+ */
 export async function today(kv: Kv, player: Player, nowMs: number, prices: Prices, postDay = 0): Promise<HoldTodayResponse> {
-  const day = currentDay(nowMs);
+  const past = finished(postDay, nowMs);
+  const day = past ?? currentDay(nowMs);
   const mine = await me(kv, day, player);
   return create(HoldTodayResponseSchema, {
     day: publicDay(day, prices),
     me: mine,
-    stats: await stats(kv, day, mine.runs.length >= ATTEMPTS_PER_DAY),
+    stats: await stats(kv, day, !!past || mine.runs.length >= ATTEMPTS_PER_DAY),
     postDay: Number.isInteger(postDay) && postDay > 0 ? postDay : 0,
+    practice: !!past,
   });
 }
 
 export async function run(kv: Kv, player: Player, req: HoldRunRequest, nowMs: number, simulate: Simulate, setFlair?: SetFlair): Promise<HoldRunResponse> {
+  if (!req.design || !slotsFromDesign(req.design)) throw new GameError(400, 'That is not a design this game can build.');
+  // A finished day is practice: run it, store nothing, rank nothing.
+  const past = finished(req.day, nowMs);
+  if (past) {
+    const result = await simulate(past, req.design);
+    const score = result.summary?.score ?? 0;
+    // Against everyone who played that day (the practice run is not among them).
+    const all = await kv.zRange(keys.best(past.number), 0, -1, { by: 'rank' });
+    return create(HoldRunResponseSchema, {
+      result,
+      me: await me(kv, past, player),
+      stats: await stats(kv, past, true),
+      beatsPct: all.length ? Math.round((all.filter((m) => m.score < score).length / all.length) * 100) : 100,
+      practice: true,
+    });
+  }
   if (!player) throw new GameError(401, 'Log in to Reddit to hold the line.');
   const day = currentDay(nowMs);
   const n = day.number;
   if (req.day !== n) throw new GameError(409, 'That day is over. Here is today’s system.');
-  if (!req.design || !slotsFromDesign(req.design)) throw new GameError(400, 'That is not a design this game can build.');
 
   // Count the attempt first, atomically, so two quick taps cannot both run.
   const used = await kv.hIncrBy(keys.attempts(n), player.userId, 1);
@@ -204,7 +239,8 @@ export async function run(kv: Kv, player: Player, req: HoldRunRequest, nowMs: nu
     result,
     me: mine,
     stats: dayStats,
-    beatsPct: await beatsPct(kv, n, score),
+    // Measured with the day's best, like the rank beside it.
+    beatsPct: await beatsPct(kv, n, Math.max(score, prevBest ?? score)),
     milestone,
     flair,
     flairSet,
@@ -225,18 +261,16 @@ export async function board(kv: Kv, player: Player, nowMs: number, size = 10): P
   const names = top.length ? await kv.hMGet(keys.names, top.map((t) => t.member)) : [];
   const longest = await kv.zRange(keys.longest, 0, size - 1, { by: 'rank', reverse: true });
   const longNames = longest.length ? await kv.hMGet(keys.names, longest.map((t) => t.member)) : [];
+  const topRanks = sharedRanks(top.map((t) => t.score));
+  const longRanks = sharedRanks(longest.map((t) => t.score));
   const out = create(HoldBoardResponseSchema, {
-    top: top.map((t, i) => ({ username: names[i] ?? 'someone', score: t.score, rank: i + 1 })),
-    streaks: longest.map((t, i) => ({ username: longNames[i] ?? 'someone', score: t.score, rank: i + 1 })),
+    top: top.map((t, i) => ({ username: names[i] ?? 'someone', score: t.score, rank: topRanks[i]! })),
+    streaks: longest.map((t, i) => ({ username: longNames[i] ?? 'someone', score: t.score, rank: longRanks[i]! })),
   });
   if (player) {
-    const [score, rankAsc, players] = await Promise.all([
-      kv.zScore(keys.best(n), player.userId),
-      kv.zRank(keys.best(n), player.userId),
-      kv.zCard(keys.best(n)),
-    ]);
-    if (score !== undefined && rankAsc !== undefined) {
-      out.me = create(HoldBoardEntrySchema, { username: player.username, score, rank: players - rankAsc });
+    const score = await kv.zScore(keys.best(n), player.userId);
+    if (score !== undefined) {
+      out.me = create(HoldBoardEntrySchema, { username: player.username, score, rank: await rankOf(kv, n, score) });
     }
   }
   return out;
@@ -266,12 +300,12 @@ export function teaser(nowMs: number, simulate: Simulate): Promise<HoldTeaserRes
  * worked out once and kept in the subreddit's store.
  */
 export function yesterday(kv: Kv, nowMs: number, simulate: Simulate): Promise<HoldYesterdayResponse> {
-  return finishedDay(kv, currentDay(nowMs).number - 1, nowMs, simulate);
+  return finishedDay(kv, dayNumberAt(nowMs) - 1, nowMs, simulate);
 }
 
 /** Any finished day's top three and par (the same reveal as yesterday's); empty for today or later. */
 export async function finishedDay(kv: Kv, n: number, nowMs: number, simulate: Simulate): Promise<HoldYesterdayResponse> {
-  if (!Number.isInteger(n) || n < 1 || n >= currentDay(nowMs).number) return create(HoldYesterdayResponseSchema);
+  if (!Number.isInteger(n) || n < 1 || n >= dayNumberAt(nowMs)) return create(HoldYesterdayResponseSchema);
   const day = calendarDay(n);
   if (!day) return create(HoldYesterdayResponseSchema);
   const cached = await kv.hGet(keys.reveals, String(n));
@@ -285,6 +319,7 @@ async function pastDay(kv: Kv, day: CalendarDay, simulate: Simulate): Promise<Ho
   const n = day.number;
   const [top, players] = await Promise.all([kv.zRange(keys.best(n), 0, 2, { by: 'rank', reverse: true }), kv.zCard(keys.best(n))]);
   const names = top.length ? await kv.hMGet(keys.names, top.map((t) => t.member)) : [];
+  const ranks = sharedRanks(top.map((t) => t.score));
   const entries = await Promise.all(
     top.map(async (t, i) => {
       // The run that set the best: the first one that reached it.
@@ -292,7 +327,7 @@ async function pastDay(kv: Kv, day: CalendarDay, simulate: Simulate): Promise<Ho
       const best = runs.find((r) => r.score === t.score);
       const design = best ? fromJsonString(DesignSchema, best.design) : undefined;
       const result = design ? await simulate(day, design) : undefined;
-      return { username: names[i] ?? 'someone', score: t.score, rank: i + 1, design, review: result?.review };
+      return { username: names[i] ?? 'someone', score: t.score, rank: ranks[i]!, design, review: result?.review };
     }),
   );
   return create(HoldYesterdayResponseSchema, { number: n, title: day.title, players, par: day.par, parDesign: day.parDesign, top: entries });

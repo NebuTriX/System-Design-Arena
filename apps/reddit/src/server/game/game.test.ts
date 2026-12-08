@@ -89,7 +89,8 @@ describe('run', () => {
   it('needs a logged-in player and today’s day number', async () => {
     const kv = new MemoryKv();
     await expectGameError(run(kv, undefined, req(1), day1, fakeSim), 401);
-    await expectGameError(run(kv, alice, req(1), day1 + DAY_MS, fakeSim), 409);
+    await expectGameError(run(kv, alice, req(3), day1 + DAY_MS, fakeSim), 409);
+    await expectGameError(run(kv, alice, req(0), day1 + DAY_MS, fakeSim), 409);
   });
 
   it('ranks players and says how many a run beats', async () => {
@@ -204,13 +205,65 @@ describe('yesterday', () => {
   });
 });
 
+describe('ties', () => {
+  it('share a rank and beats-% follows the day’s best', async () => {
+    const kv = new MemoryKv();
+    const zed = { userId: 't2_zed', username: 'zed' };
+    // Ties sort by user ID in Redis; ranks must not.
+    await run(kv, zed, req(1, design({ appReplicas: 5 })), day1, fakeSim);
+    await run(kv, alice, req(1, design({ appReplicas: 5 })), day1, fakeSim);
+    const b = await run(kv, bob, req(1, design({ appReplicas: 2 })), day1, fakeSim);
+    expect(b.me?.rank).toBe(3);
+    expect((await today(kv, zed, day1, prices)).me?.rank).toBe(1);
+    expect((await today(kv, alice, day1, prices)).me?.rank).toBe(1);
+    expect((await board(kv, zed, day1)).top.map((e) => e.rank)).toEqual([1, 1, 3]);
+
+    // A weaker later run is measured with the day's best, like the rank.
+    const worse = await run(kv, zed, req(1, design({ appReplicas: 1 })), day1, fakeSim);
+    expect(worse.me?.rank).toBe(1);
+    expect(worse.beatsPct).toBe(50);
+  });
+});
+
 describe('older posts', () => {
-  it('reports the post’s day and reveals any finished day, never today’s', async () => {
+  it('open their own day as practice, with par revealed', async () => {
     const kv = new MemoryKv();
     await run(kv, bob, req(1, design({ appReplicas: 3 })), day1, fakeSim);
     const day3 = day1 + 2 * DAY_MS;
-    expect((await today(kv, undefined, day3, prices, 1)).postDay).toBe(1);
-    expect((await today(kv, undefined, day3, prices)).postDay).toBe(0);
+    const old = await today(kv, alice, day3, prices, 1);
+    expect(old).toMatchObject({ postDay: 1, practice: true });
+    expect(old.day?.number).toBe(1);
+    expect(old.day?.info?.title).toBe(calendarDay(1)!.title);
+    expect(old.stats?.par).toBe(calendarDay(1)!.par);
+    // Today's own post, or no post at all, is today's game.
+    for (const t of [await today(kv, alice, day3, prices, 3), await today(kv, alice, day3, prices)]) {
+      expect(t.practice).toBe(false);
+      expect(t.day?.number).toBe(3);
+    }
+  });
+
+  it('runs practice without storing, ranking or counting attempts', async () => {
+    const kv = new MemoryKv();
+    await run(kv, bob, req(1, design({ appReplicas: 3 })), day1, fakeSim);
+    const day3 = day1 + 2 * DAY_MS;
+    for (let i = 0; i < ATTEMPTS_PER_DAY + 2; i++) {
+      const p = await run(kv, alice, req(1, design({ appReplicas: 5 })), day3, fakeSim);
+      expect(p.practice).toBe(true);
+      expect(p.result?.summary?.score).toBe(500);
+    }
+    // Logged out works too, and nothing changed day 1 or today.
+    expect((await run(kv, undefined, req(2), day3, fakeSim)).practice).toBe(true);
+    const d1 = await finishedDay(kv, 1, day3, fakeSim);
+    expect(d1.players).toBe(1);
+    expect(d1.top.map((e) => e.username)).toEqual(['bob']);
+    expect((await today(kv, alice, day3, prices)).me?.runs).toHaveLength(0);
+    expect((await today(kv, alice, day3, prices, 1)).me?.runs).toHaveLength(0);
+  });
+
+  it('reveal any finished day, never today’s', async () => {
+    const kv = new MemoryKv();
+    await run(kv, bob, req(1, design({ appReplicas: 3 })), day1, fakeSim);
+    const day3 = day1 + 2 * DAY_MS;
 
     const d1 = await finishedDay(kv, 1, day3, fakeSim);
     expect(d1).toMatchObject({ number: 1, title: calendarDay(1)!.title, players: 1, par: calendarDay(1)!.par });

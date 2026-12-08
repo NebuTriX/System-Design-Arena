@@ -10,7 +10,8 @@ internal.post('/menu/post-today', async (c) => {
     const { id, created } = await postToday();
     return c.json<UiResponse>({
       showToast: created ? 'Today’s Hold the Line is up.' : 'Today’s post already exists.',
-      navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${id}`,
+      // Post IDs come as t3_abc; the URL wants abc.
+      navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${id.replace(/^t3_/, '')}`,
     });
   } catch (err) {
     console.error('post-today failed', err);

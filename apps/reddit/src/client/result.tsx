@@ -81,7 +81,11 @@ export function Result({ run, attemptsMax }: { run: HoldRunResponse; attemptsMax
   const lines = [review?.headline, ...(review?.decisions ?? [])].filter((x) => x !== undefined).map(describeReview);
   // Earlier runs today, to tell a new personal best from a repeat.
   const earlier = (run.me?.runs ?? []).slice(0, -1).map((r) => r.score);
-  const newBest = earlier.length > 0 && score > Math.max(...earlier);
+  const practice = run.practice;
+  const newBest = !practice && earlier.length > 0 && score > Math.max(...earlier);
+  const players = run.stats?.players ?? 0;
+  // Practice is measured against this run; a real day against the player's best.
+  const best = practice ? score : (run.me?.bestScore ?? 0);
 
   return (
     <section aria-label="Result" className="flex flex-col gap-4">
@@ -99,7 +103,21 @@ export function Result({ run, attemptsMax }: { run: HoldRunResponse; attemptsMax
         <p className="mt-2 text-xs text-text-muted">
           Reliability <Num className="text-text">{s?.reliabilityPoints ?? 0}</Num> · Speed <Num className="text-text">{s?.latencyPoints ?? 0}</Num> · Thrift <Num className="text-text">{s?.efficiencyPoints ?? 0}</Num>
         </p>
-        {/* Where it stands today, inside the same card. */}
+        {/* Where it stands, inside the same card. */}
+        {practice ? (
+          <div className="mt-3 border-t border-border pt-3 text-left">
+            <p className="mb-2 text-sm">
+              {players > 0 ? (
+                <>
+                  Practice · would beat <Num>{run.beatsPct}%</Num> of that day’s <Num>{players}</Num> {players === 1 ? 'player' : 'players'}
+                </>
+              ) : (
+                'Practice · nobody played that day'
+              )}
+            </p>
+            {run.stats && players > 0 ? <Spread stats={run.stats} mine={score} /> : null}
+          </div>
+        ) : (
         <div className="mt-3 border-t border-border pt-3 text-left">
           <p className="mb-2 flex items-center justify-between text-sm">
             <span>
@@ -119,6 +137,7 @@ export function Result({ run, attemptsMax }: { run: HoldRunResponse; attemptsMax
           </p>
           {run.stats && run.stats.players > 1 ? <Spread stats={run.stats} mine={run.me?.bestScore ?? score} /> : null}
         </div>
+        )}
       </div>
 
       <Milestone run={run} />
@@ -141,8 +160,8 @@ export function Result({ run, attemptsMax }: { run: HoldRunResponse; attemptsMax
       <p className="px-1 text-xs text-text-muted">
         {par > 0 ? (
           <>
-            Par <Num className="text-accent">{par}</Num> · your best <Num className="text-text">{run.me?.bestScore}</Num>
-            {run.me && run.me.bestScore >= par ? ' — you found it.' : ` — ${par - (run.me?.bestScore ?? 0)} to go.`}
+            Par <Num className="text-accent">{par}</Num> · {practice ? 'this run' : 'your best'} <Num className="text-text">{best}</Num>
+            {best >= par ? ' — you found it.' : ` — ${par - best} to go.`}
           </>
         ) : (
           <>
@@ -151,7 +170,7 @@ export function Result({ run, attemptsMax }: { run: HoldRunResponse; attemptsMax
         )}
       </p>
 
-      <Share scores={run.me?.runs.map((r) => r.score) ?? [score]} />
+      {practice ? null : <Share scores={run.me?.runs.map((r) => r.score) ?? [score]} />}
     </section>
   );
 }
