@@ -1,0 +1,11 @@
+{
+  "id": "group-chat",
+  "title": "Group chat",
+  "brief": "A chat app on a busy evening. Traffic climbs quickly and stays high. Nearly half the requests send a message; the rest load recent ones. A lost message is annoying, but it is not money.",
+  "tier": "hard",
+  "slug": "chat-app",
+  "traffic": { "shape": "plateau", "ticks": 60, "base_rps": 250, "peak_rps": 700, "jitter_pct": 8, "write_pct": 45, "cdn_hit_pct": 5, "cache_hit_pct": 50 },
+  "budget": 24,
+  "chaos": { "pool": ["db_primary_failure", "slow_dependency", "node_crash"], "count": 2 },
+  "notes": "Writes dominate and a CDN cannot help. SQL funnels every write through one primary; NoSQL spreads them and is safe here because the data is not money. The chaos is all back end: a second NoSQL replica and failover are what hold, and a cache still takes the reads."
+}

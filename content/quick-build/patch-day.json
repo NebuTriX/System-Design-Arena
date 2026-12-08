@@ -1,0 +1,11 @@
+{
+  "id": "patch-day",
+  "title": "Game patch day",
+  "brief": "A popular game ships a big update. Players log in through the day to download it, and the crowd keeps growing. Nearly every request fetches the same files; a few save progress.",
+  "tier": "easy",
+  "slug": "game-patch",
+  "traffic": { "shape": "ramp", "ticks": 60, "base_rps": 300, "peak_rps": 1600, "jitter_pct": 8, "write_pct": 4, "cdn_hit_pct": 90, "cache_hit_pct": 75 },
+  "budget": 18,
+  "chaos": { "pool": ["node_crash", "traffic_spike", "cache_flush"], "count": 2 },
+  "notes": "The CDN serves nearly everything, so it is the one part you cannot skip. With it in place, the rest of the budget goes on spare app servers for a crash."
+}

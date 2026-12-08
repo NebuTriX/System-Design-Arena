@@ -1,6 +1,1172 @@
 {
   "ghosts": [
     {
+      "id": "dinner-rush-01",
+      "scenario": "dinner-rush",
+      "rating": 800,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "retry_backoff": true
+        }
+      }
+    },
+    {
+      "id": "dinner-rush-02",
+      "scenario": "dinner-rush",
+      "rating": 880,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "dinner-rush-03",
+      "scenario": "dinner-rush",
+      "rating": 961,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "dinner-rush-04",
+      "scenario": "dinner-rush",
+      "rating": 1038,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "dinner-rush-05",
+      "scenario": "dinner-rush",
+      "rating": 1126,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "circuit_breaker": true
+        }
+      }
+    },
+    {
+      "id": "dinner-rush-06",
+      "scenario": "dinner-rush",
+      "rating": 1205,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "dinner-rush-07",
+      "scenario": "dinner-rush",
+      "rating": 1287,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "dinner-rush-08",
+      "scenario": "dinner-rush",
+      "rating": 1366,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "circuit_breaker": true
+        }
+      }
+    },
+    {
+      "id": "dinner-rush-09",
+      "scenario": "dinner-rush",
+      "rating": 1447,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 3
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "circuit_breaker": true
+        }
+      }
+    },
+    {
+      "id": "dinner-rush-10",
+      "scenario": "dinner-rush",
+      "rating": 1529,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "dinner-rush-11",
+      "scenario": "dinner-rush",
+      "rating": 1612,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 3
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "circuit_breaker": true
+        }
+      }
+    },
+    {
+      "id": "dinner-rush-12",
+      "scenario": "dinner-rush",
+      "rating": 1692,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "exam-results-01",
+      "scenario": "exam-results",
+      "rating": 800,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "retry_backoff": true
+        }
+      }
+    },
+    {
+      "id": "exam-results-02",
+      "scenario": "exam-results",
+      "rating": 881,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "exam-results-03",
+      "scenario": "exam-results",
+      "rating": 962,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "circuit_breaker": true
+        }
+      }
+    },
+    {
+      "id": "exam-results-04",
+      "scenario": "exam-results",
+      "rating": 1046,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "circuit_breaker": true
+        }
+      }
+    },
+    {
+      "id": "exam-results-05",
+      "scenario": "exam-results",
+      "rating": 1128,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "exam-results-06",
+      "scenario": "exam-results",
+      "rating": 1209,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "circuit_breaker": true
+        }
+      }
+    },
+    {
+      "id": "exam-results-07",
+      "scenario": "exam-results",
+      "rating": 1290,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "exam-results-08",
+      "scenario": "exam-results",
+      "rating": 1370,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 3
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "exam-results-09",
+      "scenario": "exam-results",
+      "rating": 1452,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 3
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "exam-results-10",
+      "scenario": "exam-results",
+      "rating": 1538,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "retry_backoff": true
+        }
+      }
+    },
+    {
+      "id": "exam-results-11",
+      "scenario": "exam-results",
+      "rating": 1617,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 5
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "exam-results-12",
+      "scenario": "exam-results",
+      "rating": 1699,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 5
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
       "id": "flash-sale-01",
       "scenario": "flash-sale",
       "rating": 800,
@@ -606,6 +1772,564 @@
           }
         ],
         "resilience": {}
+      }
+    },
+    {
+      "id": "group-chat-01",
+      "scenario": "group-chat",
+      "rating": 800,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "retry_backoff": true
+        }
+      }
+    },
+    {
+      "id": "group-chat-02",
+      "scenario": "group-chat",
+      "rating": 888,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 5
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "group-chat-03",
+      "scenario": "group-chat",
+      "rating": 976,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "retry_backoff": true
+        }
+      }
+    },
+    {
+      "id": "group-chat-04",
+      "scenario": "group-chat",
+      "rating": 1065,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "circuit_breaker": true
+        }
+      }
+    },
+    {
+      "id": "group-chat-05",
+      "scenario": "group-chat",
+      "rating": 1153,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "group-chat-06",
+      "scenario": "group-chat",
+      "rating": 1241,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 3
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "group-chat-07",
+      "scenario": "group-chat",
+      "rating": 1333,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "group-chat-08",
+      "scenario": "group-chat",
+      "rating": 1419,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 5
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "retry_backoff": true
+        }
+      }
+    },
+    {
+      "id": "group-chat-09",
+      "scenario": "group-chat",
+      "rating": 1510,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "group-chat-10",
+      "scenario": "group-chat",
+      "rating": 1596,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "group-chat-11",
+      "scenario": "group-chat",
+      "rating": 1683,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 3
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "circuit_breaker": true
+        }
+      }
+    },
+    {
+      "id": "group-chat-12",
+      "scenario": "group-chat",
+      "rating": 1773,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
       }
     },
     {
@@ -1797,6 +3521,2102 @@
           "failover": true,
           "retry_backoff": true
         }
+      }
+    },
+    {
+      "id": "morning-headlines-01",
+      "scenario": "morning-headlines",
+      "rating": 800,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "morning-headlines-02",
+      "scenario": "morning-headlines",
+      "rating": 891,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "circuit_breaker": true
+        }
+      }
+    },
+    {
+      "id": "morning-headlines-03",
+      "scenario": "morning-headlines",
+      "rating": 979,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 3
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "morning-headlines-04",
+      "scenario": "morning-headlines",
+      "rating": 1068,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 3
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "morning-headlines-05",
+      "scenario": "morning-headlines",
+      "rating": 1183,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "morning-headlines-06",
+      "scenario": "morning-headlines",
+      "rating": 1194,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 3
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "morning-headlines-07",
+      "scenario": "morning-headlines",
+      "rating": 1351,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "morning-headlines-08",
+      "scenario": "morning-headlines",
+      "rating": 1571,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "morning-headlines-09",
+      "scenario": "morning-headlines",
+      "rating": 1619,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "morning-headlines-10",
+      "scenario": "morning-headlines",
+      "rating": 1705,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "morning-headlines-11",
+      "scenario": "morning-headlines",
+      "rating": 1792,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "patch-day-01",
+      "scenario": "patch-day",
+      "rating": 800,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "retry_backoff": true
+        }
+      }
+    },
+    {
+      "id": "patch-day-02",
+      "scenario": "patch-day",
+      "rating": 891,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "circuit_breaker": true
+        }
+      }
+    },
+    {
+      "id": "patch-day-03",
+      "scenario": "patch-day",
+      "rating": 959,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 5
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "patch-day-04",
+      "scenario": "patch-day",
+      "rating": 1091,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "patch-day-05",
+      "scenario": "patch-day",
+      "rating": 1700,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "patch-day-06",
+      "scenario": "patch-day",
+      "rating": 1716,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "patch-day-07",
+      "scenario": "patch-day",
+      "rating": 1807,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "payday-01",
+      "scenario": "payday",
+      "rating": 803,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "retry_backoff": true
+        }
+      }
+    },
+    {
+      "id": "payday-02",
+      "scenario": "payday",
+      "rating": 892,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "circuit_breaker": true
+        }
+      }
+    },
+    {
+      "id": "payday-03",
+      "scenario": "payday",
+      "rating": 980,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "retry_backoff": true
+        }
+      }
+    },
+    {
+      "id": "payday-04",
+      "scenario": "payday",
+      "rating": 1068,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 6
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "retry_backoff": true
+        }
+      }
+    },
+    {
+      "id": "payday-05",
+      "scenario": "payday",
+      "rating": 1160,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "payday-06",
+      "scenario": "payday",
+      "rating": 1254,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "payday-07",
+      "scenario": "payday",
+      "rating": 1334,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 3
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "payday-08",
+      "scenario": "payday",
+      "rating": 1420,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 6
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "payday-09",
+      "scenario": "payday",
+      "rating": 1511,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "retry_backoff": true
+        }
+      }
+    },
+    {
+      "id": "payday-10",
+      "scenario": "payday",
+      "rating": 1598,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "payday-11",
+      "scenario": "payday",
+      "rating": 1688,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 5
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "payday-12",
+      "scenario": "payday",
+      "rating": 1777,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "retry_backoff": true
+        }
+      }
+    },
+    {
+      "id": "seat-rush-01",
+      "scenario": "seat-rush",
+      "rating": 811,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 6
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "retry_backoff": true
+        }
+      }
+    },
+    {
+      "id": "seat-rush-02",
+      "scenario": "seat-rush",
+      "rating": 894,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "seat-rush-03",
+      "scenario": "seat-rush",
+      "rating": 979,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "retry_backoff": true
+        }
+      }
+    },
+    {
+      "id": "seat-rush-04",
+      "scenario": "seat-rush",
+      "rating": 1064,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 5
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "seat-rush-05",
+      "scenario": "seat-rush",
+      "rating": 1148,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "circuit_breaker": true
+        }
+      }
+    },
+    {
+      "id": "seat-rush-06",
+      "scenario": "seat-rush",
+      "rating": 1233,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 6
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "seat-rush-07",
+      "scenario": "seat-rush",
+      "rating": 1317,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true,
+          "circuit_breaker": true
+        }
+      }
+    },
+    {
+      "id": "seat-rush-08",
+      "scenario": "seat-rush",
+      "rating": 1401,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 2
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "seat-rush-09",
+      "scenario": "seat-rush",
+      "rating": 1486,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 5
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 1
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "seat-rush-10",
+      "scenario": "seat-rush",
+      "rating": 1570,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "cdn",
+            "kind": "cdn",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 3
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "sql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "cdn"
+          },
+          {
+            "from": "cdn",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {
+          "failover": true
+        }
+      }
+    },
+    {
+      "id": "seat-rush-11",
+      "scenario": "seat-rush",
+      "rating": 1654,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 4
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 3
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
+      }
+    },
+    {
+      "id": "seat-rush-12",
+      "scenario": "seat-rush",
+      "rating": 1740,
+      "design": {
+        "nodes": [
+          {
+            "id": "client",
+            "kind": "client",
+            "replicas": 1
+          },
+          {
+            "id": "lb",
+            "kind": "load_balancer",
+            "replicas": 1
+          },
+          {
+            "id": "app",
+            "kind": "app_server",
+            "replicas": 6
+          },
+          {
+            "id": "cache",
+            "kind": "cache",
+            "replicas": 1
+          },
+          {
+            "id": "db",
+            "kind": "nosql_db",
+            "replicas": 2
+          }
+        ],
+        "edges": [
+          {
+            "from": "client",
+            "to": "lb"
+          },
+          {
+            "from": "lb",
+            "to": "app"
+          },
+          {
+            "from": "app",
+            "to": "cache"
+          },
+          {
+            "from": "cache",
+            "to": "db"
+          }
+        ],
+        "resilience": {}
       }
     },
     {

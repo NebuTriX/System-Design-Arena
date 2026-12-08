@@ -18,3 +18,4 @@ export * from "./gen/arena/v1/profile_pb";
 export * from "./gen/arena/v1/clan_pb";
 export * from "./gen/arena/v1/showdown_pb";
 export * from "./gen/arena/v1/notify_pb";
+export * from "./gen/arena/v1/hold_pb";

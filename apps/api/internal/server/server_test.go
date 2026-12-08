@@ -107,14 +107,23 @@ func goodDesign() *arenav1.Design {
 
 func code(err error) connect.Code { return connect.CodeOf(err) }
 
+// fixtureScenario is the Quick Build scenario createMatch plays, so goodDesign
+// always fits its budget whatever the catalog holds.
+const fixtureScenario = "launch-day"
+
 func (e *env) createMatch(t *testing.T) *arenav1.Match {
 	t.Helper()
-	return e.createMatchFor(t, "player-1", arenav1.Format_FORMAT_QUICK_BUILD)
+	return e.createMatchIn(t, "player-1", arenav1.Format_FORMAT_QUICK_BUILD, fixtureScenario)
 }
 
 func (e *env) createMatchFor(t *testing.T, player string, f arenav1.Format) *arenav1.Match {
 	t.Helper()
-	req := connect.NewRequest(&arenav1.CreateMatchRequest{Format: f})
+	return e.createMatchIn(t, player, f, "")
+}
+
+func (e *env) createMatchIn(t *testing.T, player string, f arenav1.Format, scenario string) *arenav1.Match {
+	t.Helper()
+	req := connect.NewRequest(&arenav1.CreateMatchRequest{Format: f, ScenarioId: scenario})
 	req.Header().Set("X-Player-Id", player)
 	res, err := e.match.CreateMatch(context.Background(), req)
 	if err != nil {

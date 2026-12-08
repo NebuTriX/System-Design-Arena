@@ -1,0 +1,11 @@
+{
+  "id": "exam-results",
+  "title": "Exam results day",
+  "brief": "Results go live at ten. Students refresh a quiet page, then the whole country looks up its result at once and the rush fades over the morning. Everyone reads; nobody writes. Each student looks up a different roll number.",
+  "tier": "medium",
+  "slug": "results-portal",
+  "traffic": { "shape": "burst", "ticks": 60, "base_rps": 150, "peak_rps": 850, "jitter_pct": 10, "write_pct": 2, "cdn_hit_pct": 30, "cache_hit_pct": 75 },
+  "budget": 21,
+  "chaos": { "pool": ["hot_key", "cache_flush", "traffic_spike", "node_crash"], "count": 2 },
+  "notes": "Pure reads, but every student wants a different record, so the CDN helps less than usual. The burst is a sudden eightfold jump: a load balancer with four or five app servers and a cache carry it; the CDN is the part to skip on this budget."
+}

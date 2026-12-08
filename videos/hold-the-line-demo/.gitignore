@@ -1,0 +1,7 @@
+capture/
+renders/
+.hyperframes/
+.thumbnails/
+AGENTS.md
+CLAUDE.md
+assets/vo/test-*.wav

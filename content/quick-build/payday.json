@@ -1,0 +1,11 @@
+{
+  "id": "payday",
+  "title": "Payday",
+  "brief": "Salaries land at midnight. Traffic climbs fast and holds as everyone checks their balance and pays their bills. One in five requests moves money, and every rupee must be counted exactly once.",
+  "tier": "hard",
+  "slug": "banking-app",
+  "traffic": { "shape": "plateau", "ticks": 60, "base_rps": 200, "peak_rps": 650, "jitter_pct": 8, "write_pct": 20, "cdn_hit_pct": 5, "cache_hit_pct": 55, "strong_consistency": true },
+  "budget": 28,
+  "chaos": { "pool": ["db_primary_failure", "node_crash", "slow_dependency"], "count": 2 },
+  "notes": "Money must be exact, so writes belong in SQL. A bigger budget, but the back end takes all the chaos: SQL with replicas and failover, retries, spare app servers and a cache for the balance checks are what hold. A CDN is wasted money."
+}

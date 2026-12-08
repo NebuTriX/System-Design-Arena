@@ -1,7 +1,7 @@
 // Quick Build is a fixed path with slots: client, optional CDN, optional load balancer, app tier,
 // optional cache, database. This turns the slot choices into the wire Design the server simulates.
 // Shared by the mobile and web Quick Build screens.
-import { create } from '@bufbuild/protobuf';
+import { create, equals } from '@bufbuild/protobuf';
 import { ComponentKind, DesignSchema, type Design, type Prices } from './gen/arena/v1/sim_pb';
 
 export interface Slots {
@@ -80,6 +80,45 @@ export function buildDesign(input: Slots): Design {
       failover: s.failover,
       retryBackoff: s.retryBackoff,
       circuitBreaker: s.circuitBreaker,
+    },
+  });
+}
+
+/**
+ * The slots a design was built from, or undefined when it is not exactly what
+ * buildDesign makes from some slots (extra parts, other wiring, out-of-range
+ * replicas). Servers use it to accept only Quick Build designs. Layout
+ * (node positions) is ignored.
+ */
+export function slotsFromDesign(d: Design): Slots | undefined {
+  const node = (id: string) => d.nodes.find((n) => n.id === id);
+  const app = node('app');
+  const db = node('db');
+  if (!app || !db) return undefined;
+  if (db.kind !== ComponentKind.SQL_DB && db.kind !== ComponentKind.NOSQL_DB) return undefined;
+  const slots: Slots = {
+    cdn: node('cdn') !== undefined,
+    lb: node('lb') !== undefined,
+    appReplicas: app.replicas,
+    cache: node('cache') !== undefined,
+    db: db.kind === ComponentKind.SQL_DB ? 'sql' : 'nosql',
+    dbReplicas: db.replicas,
+    failover: d.resilience?.failover ?? false,
+    retryBackoff: d.resilience?.retryBackoff ?? false,
+    circuitBreaker: d.resilience?.circuitBreaker ?? false,
+  };
+  // buildDesign clamps replicas, so an out-of-range count cannot match.
+  return equals(DesignSchema, buildDesign(slots), withoutLayout(d)) ? slots : undefined;
+}
+
+function withoutLayout(d: Design): Design {
+  return create(DesignSchema, {
+    nodes: d.nodes.map((n) => ({ id: n.id, kind: n.kind, replicas: n.replicas })),
+    edges: d.edges.map((e) => ({ from: e.from, to: e.to })),
+    resilience: {
+      failover: d.resilience?.failover ?? false,
+      retryBackoff: d.resilience?.retryBackoff ?? false,
+      circuitBreaker: d.resilience?.circuitBreaker ?? false,
     },
   });
 }

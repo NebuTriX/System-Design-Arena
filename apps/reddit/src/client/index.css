@@ -1,0 +1,128 @@
+@import '@arena/config/fonts.css';
+@import '@arena/config/tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-bg font-sans text-text antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The board: a faint grid like a whiteboard, glow on live sockets. */
+.board-grid {
+  background-color: var(--color-bg);
+  background-image: radial-gradient(color-mix(in srgb, var(--color-border) 90%, transparent) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+
+.socket-target {
+  box-shadow: 0 0 0 2px var(--color-accent), 0 0 24px 4px color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+
+.tile-glow-flow {
+  box-shadow: 0 0 18px 0 color-mix(in srgb, var(--color-flow) 22%, transparent);
+}
+
+.tile-glow-warn {
+  box-shadow: 0 0 20px 2px color-mix(in srgb, var(--color-warn) 45%, transparent);
+}
+
+.tile-glow-fail {
+  box-shadow: 0 0 26px 4px color-mix(in srgb, var(--color-fail) 60%, transparent);
+}
+
+/*
+ * Light mode (Reddit's light theme): the shared tokens keep status colours as
+ * they are, and cyan and amber are faint on white. Here they are mixed with the
+ * theme's text colour so wires, icons and chaos chips keep their contrast.
+ */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    --flow-ink: color-mix(in srgb, var(--color-flow) 55%, var(--color-text));
+    --warn-ink: color-mix(in srgb, var(--color-warn) 60%, var(--color-text));
+    --ok-ink: color-mix(in srgb, var(--color-ok) 70%, var(--color-text));
+  }
+  :root:not([data-theme='dark']) .text-flow { color: var(--flow-ink); }
+  :root:not([data-theme='dark']) .stroke-flow { stroke: var(--flow-ink); }
+  :root:not([data-theme='dark']) .fill-flow { fill: var(--flow-ink); }
+  :root:not([data-theme='dark']) .text-warn { color: var(--warn-ink); }
+  :root:not([data-theme='dark']) .text-ok { color: var(--ok-ink); }
+}
+
+/* Small tiles keep a 44px touch area: --slop is how far it reaches past the tile. */
+.hit-slop {
+  position: relative;
+}
+.hit-slop::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--slop, 0px));
+}
+
+/* A run that held to the end, and parts suggested for a first attempt. */
+.board-held {
+  box-shadow: 0 0 0 1px var(--color-ok), 0 0 32px 2px color-mix(in srgb, var(--color-ok) 35%, transparent);
+}
+
+.suggest-glow {
+  box-shadow: 0 0 0 1px var(--color-accent), 0 0 16px 2px color-mix(in srgb, var(--color-accent) 40%, transparent);
+}
+
+.hero-glow-ok {
+  background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--color-ok) 20%, transparent), transparent 70%);
+}
+
+.hero-glow {
+  background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--color-accent) 18%, transparent), transparent 70%);
+}
+
+@keyframes pop {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.anim-pop { animation: pop 240ms cubic-bezier(0.2, 0.8, 0.3, 1.2) both; }
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+.anim-shake { animation: shake 360ms ease-out both; }
+
+@keyframes throb {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+.anim-throb { animation: throb 700ms ease-in-out infinite; }
+
+@keyframes banner-in {
+  0% { transform: translateY(-14px) scale(0.96); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+.anim-banner { animation: banner-in 220ms cubic-bezier(0.2, 0.8, 0.3, 1.1) both; }
+
+@keyframes rise {
+  0% { transform: translateY(8px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+.anim-rise { animation: rise 250ms ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

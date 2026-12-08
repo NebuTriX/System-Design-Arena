@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: 'Geist';
+        src: url('assets/fonts/geist-latin-wght-normal.woff2') format('woff2');
+        font-weight: 100 900;
+      }
+      @font-face {
+        font-family: 'Geist Mono';
+        src: url('assets/fonts/geist-mono-latin-wght-normal.woff2') format('woff2');
+        font-weight: 100 900;
+      }
+      /* The game's own tokens (packages/config/tokens/tokens.json). */
+      :root {
+        --bg: #0b0d12;
+        --surface: #13161d;
+        --surface-2: #1b1f28;
+        --border: #272c37;
+        --text: #e7e9ee;
+        --muted: #9aa3b2;
+        --accent: #8b5cf6;
+        --ok: #22c55e;
+        --warn: #f59e0b;
+        --fail: #ef4444;
+        --flow: #22d3ee;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+      #root {
+        position: relative; width: 100%; height: 100%; overflow: hidden;
+        font-family: 'Geist', sans-serif; color: var(--text); background: var(--bg);
+      }
+      .ground {
+        position: absolute; inset: 0;
+        background-image: radial-gradient(circle, var(--border) 1.6px, transparent 1.8px);
+        background-size: 44px 44px;
+      }
+      .glow {
+        position: absolute; width: 1100px; height: 1100px; right: -120px; top: -10px; border-radius: 50%;
+        background: radial-gradient(circle, rgba(139, 92, 246, 0.22), rgba(139, 92, 246, 0) 62%);
+      }
+
+      /* Captions on the left. */
+      .cap { position: absolute; left: 150px; top: 0; bottom: 0; width: 780px; display: flex; flex-direction: column; justify-content: center; gap: 26px; }
+      .kicker { font-family: 'Geist Mono', monospace; font-size: 26px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+      .head { font-size: 76px; line-height: 1.04; font-weight: 700; letter-spacing: -0.03em; }
+      .body { font-size: 34px; line-height: 1.38; color: var(--muted); max-width: 720px; }
+      .body b { color: var(--text); font-weight: 600; }
+      .num { font-family: 'Geist Mono', monospace; }
+      .fail { color: var(--fail); }
+      .ok { color: var(--ok); }
+      .acc { color: var(--accent); }
+
+      /* The phone. Screen content is laid out in the game's 390 x 844 CSS pixels. */
+      .phone {
+        position: absolute; left: 1222px; top: 72px; width: 436px; height: 936px; border-radius: 58px;
+        background: #05060a; border: 2px solid var(--border);
+        box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6), 0 0 0 10px rgba(255, 255, 255, 0.02);
+      }
+      .screen {
+        position: absolute; left: 13px; top: 13px; width: 390px; height: 844px; transform-origin: 0 0; transform: scale(1.0444);
+        border-radius: 40px; overflow: hidden; background: var(--bg);
+      }
+      .shot { position: absolute; left: 0; top: 0; width: 390px; height: 844px; object-fit: cover; object-position: top; }
+      .feed { position: absolute; inset: 0; background: var(--bg); }
+      .feed .bar { position: absolute; left: 0; right: 0; top: 0; height: 74px; padding: 14px 18px; border-bottom: 1px solid var(--border); background: var(--surface); }
+      .feed .sub { font-size: 13px; color: var(--muted); font-weight: 600; }
+      .feed .ttl { font-size: 17px; font-weight: 600; margin-top: 4px; }
+      .feed .card { position: absolute; left: 0; top: 74px; width: 390px; height: 600px; }
+      .feed .row { position: absolute; left: 18px; height: 12px; border-radius: 6px; background: var(--surface-2); }
+
+      .tap { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 3px solid var(--text); background: rgba(231, 233, 238, 0.18); opacity: 0; }
+      .ring { position: absolute; border-radius: 14px; border: 3px solid var(--accent); box-shadow: 0 0 24px rgba(139, 92, 246, 0.6); opacity: 0; }
+
+      /* Title and end cards. */
+      .card-full { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; text-align: center; }
+      .big { font-size: 150px; font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
+      .line { width: 520px; height: 6px; border-radius: 3px; background: var(--flow); box-shadow: 0 0 30px rgba(34, 211, 238, 0.7); }
+      .tag { font-size: 42px; color: var(--muted); }
+      .tag b { color: var(--text); font-weight: 600; }
+      .credit { position: absolute; bottom: 64px; left: 0; right: 0; text-align: center; font-size: 22px; color: var(--muted); opacity: 0.7; }
+      .pill { font-family: 'Geist Mono', monospace; font-size: 30px; padding: 14px 28px; border: 2px solid var(--accent); border-radius: 999px; color: var(--text); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="78" data-width="1920" data-height="1080">
+      <div class="ground clip" data-start="0" data-duration="78" data-track-index="0"></div>
+      <div class="glow clip" data-start="0" data-duration="78" data-track-index="0"></div>
+
+      <!-- 0-4.5 title -->
+      <div id="intro" class="card-full clip" data-start="0" data-duration="4.5" data-track-index="1">
+        <div id="intro-k" class="kicker">A daily game on Reddit</div>
+        <div id="intro-t" class="big">Hold the Line</div>
+        <div id="intro-l" class="line"></div>
+        <div id="intro-s" class="tag">Every day a system goes down. <b>Build one that holds.</b></div>
+      </div>
+
+      <!-- Phone (4 - 72) -->
+      <div id="phone" class="phone">
+        <div class="screen">
+          <div id="feed" class="feed clip" data-start="4" data-duration="8" data-track-index="3">
+            <div class="bar"><div class="sub">r/HoldTheLineDaily</div><div class="ttl">Hold the Line #12: Dinner rush</div></div>
+            <div class="row" style="top: 704px; width: 220px"></div>
+            <div class="row" style="top: 730px; width: 330px"></div>
+            <div class="row" style="top: 756px; width: 280px"></div>
+            <div class="row" style="top: 796px; width: 180px"></div>
+          </div>
+          <video id="v-splash" class="clip" src="assets/clips/01-splash-loop.mp4" muted playsinline data-start="4" data-duration="7" data-media-start="0" data-track-index="4" style="position:absolute;left:0;top:74px;width:390px;height:600px;object-fit:cover"></video>
+          <img id="s-splash-end" class="clip" src="assets/shots/01-splash.png" data-start="11" data-duration="1" data-track-index="4" style="position:absolute;left:0;top:74px;width:390px;height:600px" />
+
+          <img id="s-start" class="shot clip" src="assets/shots/02-build-start.png" data-start="12" data-duration="2" data-track-index="5" />
+          <img id="s-chal" class="shot clip" src="assets/shots/03-challenge.png" data-start="14" data-duration="4" data-track-index="5" />
+          <img id="s-start2" class="shot clip" src="assets/shots/02-build-start.png" data-start="18" data-duration="2.5" data-track-index="5" />
+          <img id="s-built1" class="shot clip" src="assets/shots/04-run1-built.png" data-start="20.5" data-duration="3" data-track-index="5" />
+          <video id="v-run1" class="shot clip" src="assets/clips/05-run1-replay.mp4" muted playsinline data-start="23.5" data-duration="8" data-media-start="0.6" data-track-index="5"></video>
+          <img id="s-res1" class="shot clip" src="assets/shots/06-run1-result.png" data-start="31.5" data-duration="5.5" data-track-index="5" />
+          <img id="s-built2" class="shot clip" src="assets/shots/04-run2-built.png" data-start="37" data-duration="3" data-track-index="5" />
+          <img id="s-res2" class="shot clip" src="assets/shots/06-run2-result.png" data-start="40" data-duration="4" data-track-index="5" />
+          <img id="s-built3" class="shot clip" src="assets/shots/04-run3-built.png" data-start="44" data-duration="2.5" data-track-index="5" />
+          <video id="v-run3" class="shot clip" src="assets/clips/05-run3-replay.mp4" muted playsinline data-start="46.5" data-duration="6.5" data-media-start="2" data-track-index="5"></video>
+          <img id="s-res3" class="shot clip" src="assets/shots/06-run3-result.png" data-start="53" data-duration="5" data-track-index="5" />
+          <img id="s-bottom" class="shot clip" src="assets/shots/06-run3-result-bottom.png" data-start="58" data-duration="8" data-track-index="5" />
+          <div id="s-old" class="feed clip" data-start="66" data-duration="6" data-track-index="5">
+            <div class="bar"><div class="sub">r/HoldTheLineDaily</div><div class="ttl">Hold the Line #11: Viral post</div></div>
+            <img class="card" src="assets/shots/08-old-post-card.png" />
+            <div class="row" style="top: 704px; width: 240px"></div>
+            <div class="row" style="top: 730px; width: 310px"></div>
+          </div>
+
+          <div id="tap1" class="tap" style="left: 324px; top: 640px"></div>
+          <div id="tap2" class="tap" style="left: 259px; top: 24px"></div>
+          <div id="tap3" class="tap" style="left: 202px; top: 355px"></div>
+          <div id="tap4" class="tap" style="left: 240px; top: 752px"></div>
+          <div id="tap5" class="tap" style="left: 195px; top: 810px"></div>
+          <div id="ring-coach" class="ring" style="left: 52px; top: 538px; width: 286px; height: 32px"></div>
+          <div id="ring-budget" class="ring" style="left: 6px; top: 694px; width: 378px; height: 32px"></div>
+          <div id="ring-why" class="ring" style="left: 8px; top: 350px; width: 374px; height: 156px"></div>
+          <div id="ring-par" class="ring" style="left: 8px; top: 550px; width: 230px; height: 30px"></div>
+          <div id="ring-share" class="ring" style="left: 10px; top: 470px; width: 370px; height: 42px"></div>
+          <div id="ring-board" class="ring" style="left: 8px; top: 540px; width: 374px; height: 192px"></div>
+          <div id="ring-yday" class="ring" style="left: 10px; top: 740px; width: 370px; height: 48px"></div>
+          <div id="ring-practise" class="ring" style="left: 270px; top: 616px; width: 108px; height: 50px"></div>
+        </div>
+      </div>
+
+      <!-- Captions -->
+      <div id="c1" class="cap clip" data-start="4.3" data-duration="7.6" data-track-index="6">
+        <div class="kicker">In the feed</div>
+        <div class="head">A system under pressure, every day.</div>
+        <div class="body">Each post shows the day's problem and plays the plain setup going down. <b>Can you hold it?</b></div>
+      </div>
+      <div id="c2" class="cap clip" data-start="12.2" data-duration="7.6" data-track-index="6">
+        <div class="kicker">The challenge</div>
+        <div class="head">Same day, same chaos, for everyone.</div>
+        <div class="body">A short story, the traffic curve, how many requests are writes, a budget, and the chaos that will hit. One tap on <b>Challenge</b>.</div>
+      </div>
+      <div id="c3" class="cap clip" data-start="20" data-duration="11.3" data-track-index="6">
+        <div class="kicker">Build</div>
+        <div class="head">Drag real parts onto the board.</div>
+        <div class="body">CDN, load balancer, app servers, cache, SQL or NoSQL, and shields. Every part costs budget. A <b>coach</b> says where it broke.</div>
+      </div>
+      <div id="c4" class="cap clip" data-start="31.4" data-duration="5.5" data-track-index="6">
+        <div class="kicker">Run it</div>
+        <div class="head">A real simulator. A score with a reason.</div>
+        <div class="body">The same seeded simulator runs on Reddit's server for every player. You get <b>out of 1000</b>, what broke, and a tip.</div>
+      </div>
+      <div id="c5" class="cap clip" data-start="37" data-duration="16" data-track-index="6">
+        <div class="kicker">Three attempts</div>
+        <div class="head">Tweak and try again.</div>
+        <div class="body">Your best of three counts. <span class="num fail">62</span> → <span class="num">532</span> → <span class="num acc">870</span>. Par, the best possible score, appears after your last attempt.</div>
+      </div>
+      <div id="c6" class="cap clip" data-start="53" data-duration="12.8" data-track-index="6">
+        <div class="kicker">Made for Reddit</div>
+        <div class="head">Squares, boards and streaks.</div>
+        <div class="body">Share a spoiler-free result as a comment. Climb today's board, keep a streak, and see <b>yesterday's top designs</b> pinned on each new post.</div>
+      </div>
+      <div id="c7" class="cap clip" data-start="66" data-duration="6" data-track-index="6">
+        <div class="kicker">Every post stays alive</div>
+        <div class="head">Old days become practice.</div>
+        <div class="body">Older posts show their winners and par, and anyone can practise that day's system, unranked.</div>
+      </div>
+
+      <!-- 72-78 end card -->
+      <div id="outro" class="card-full clip" data-start="72" data-duration="6" data-track-index="1">
+        <div id="out-t" class="big">Hold the Line</div>
+        <div id="out-l" class="line"></div>
+        <div id="out-s" class="tag">A new system every day at <b class="num">00:00 UTC</b>.</div>
+        <div id="out-p" class="pill">r/HoldTheLineDaily</div>
+        <div class="credit">Simulator from System Design Arena</div>
+      </div>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const ease = 'power3.out';
+
+      // Title
+      tl.fromTo('#intro-k', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease }, 0.2);
+      tl.fromTo('#intro-t', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.7, ease }, 0.35);
+      tl.fromTo('#intro-l', { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: 'power2.inOut' }, 0.8);
+      tl.fromTo('#intro-s', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease }, 1.2);
+      tl.to(['#intro-k', '#intro-t', '#intro-l', '#intro-s'], { opacity: 0, y: -20, duration: 0.4, ease: 'power2.in' }, 3.95);
+
+      // Phone in and out
+      tl.fromTo('#phone', { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease }, 4);
+      tl.to('#phone', { y: 40, opacity: 0, duration: 0.5, ease: 'power2.in' }, 71.4);
+
+      // Captions: rise in, fade out
+      [['#c1', 4.3, 11.9], ['#c2', 12.2, 19.8], ['#c3', 20, 31.3], ['#c4', 31.4, 36.9], ['#c5', 37, 53], ['#c6', 53, 65.8], ['#c7', 66, 72]].forEach(([id, a, b]) => {
+        tl.fromTo(`${id} > *`, { opacity: 0, y: 28 }, { opacity: 1, y: 0, duration: 0.55, stagger: 0.12, ease }, a + 0.05);
+        tl.to(`${id} > *`, { opacity: 0, duration: 0.3, ease: 'power1.in' }, b - 0.35);
+      });
+
+      // Screen crossfades
+      ['#s-start', '#s-chal', '#s-built1', '#s-res1', '#s-built2', '#s-res2', '#s-built3', '#s-res3', '#s-bottom', '#s-old'].forEach((id) => {
+        const el = document.querySelector(id);
+        tl.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.25, ease: 'none' }, Number(el.dataset.start));
+      });
+
+      const tap = (id, at, later) => {
+        tl.fromTo(id, { opacity: 0, scale: 1.5 }, { opacity: 1, scale: 1, duration: 0.25, ease: 'power2.out', immediateRender: !later }, at);
+        tl.to(id, { opacity: 0, scale: 0.8, duration: 0.25, ease: 'power2.in' }, at + 0.45);
+      };
+      const ring = (id, at, hold) => {
+        tl.fromTo(id, { opacity: 0, scale: 1.08 }, { opacity: 1, scale: 1, duration: 0.3, ease }, at);
+        tl.to(id, { opacity: 0, duration: 0.3 }, at + hold);
+      };
+
+      tap('#tap1', 11.3);           // Hold the line on the feed card
+      tap('#tap2', 13.4);           // Challenge
+      tap('#tap3', 17.3);           // Got it
+      ring('#ring-coach', 18.4, 1.9);
+      tap('#tap4', 19.8);           // Cache in the tray
+      ring('#ring-budget', 21, 2);
+      tap('#tap5', 23);             // Hold the line
+      ring('#ring-why', 32.6, 3.8);
+      tap('#tap5', 36.4, true);           // Tweak and try again
+      ring('#ring-par', 55.2, 2.4);
+      ring('#ring-share', 59, 2.2);
+      ring('#ring-board', 61.4, 2.2);
+      ring('#ring-yday', 63.8, 2);
+      ring('#ring-practise', 68.4, 2.6);
+
+      // End card
+      tl.fromTo('#out-t', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.7, ease }, 72.3);
+      tl.fromTo('#out-l', { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: 'power2.inOut' }, 72.7);
+      tl.fromTo('#out-s', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease }, 73.1);
+      tl.fromTo('#out-p', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease }, 73.5);
+
+      window.__timelines['main'] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

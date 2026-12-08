@@ -1,0 +1,40 @@
+{
+  "seed": "42",
+  "scenario": {
+    "ticks": 60,
+    "baseRps": 800,
+    "peakRps": 2000,
+    "jitterPct": 8,
+    "writePct": 15,
+    "budget": 60,
+    "chaos": [
+      "CHAOS_KIND_TRAFFIC_SPIKE",
+      "CHAOS_KIND_NODE_CRASH",
+      "CHAOS_KIND_DB_PRIMARY_FAILURE",
+      "CHAOS_KIND_CACHE_FLUSH",
+      "CHAOS_KIND_HOT_KEY",
+      "CHAOS_KIND_SLOW_DEPENDENCY"
+    ]
+  },
+  "design": {
+    "nodes": [
+      { "id": "client", "kind": "COMPONENT_KIND_CLIENT", "replicas": 1 },
+      { "id": "cdn", "kind": "COMPONENT_KIND_CDN", "replicas": 1 },
+      { "id": "lb", "kind": "COMPONENT_KIND_LOAD_BALANCER", "replicas": 1 },
+      { "id": "app1", "kind": "COMPONENT_KIND_APP_SERVER", "replicas": 2 },
+      { "id": "app2", "kind": "COMPONENT_KIND_APP_SERVER", "replicas": 2 },
+      { "id": "cache", "kind": "COMPONENT_KIND_CACHE", "replicas": 1 },
+      { "id": "db", "kind": "COMPONENT_KIND_SQL_DB", "replicas": 2 }
+    ],
+    "edges": [
+      { "from": "client", "to": "cdn" },
+      { "from": "cdn", "to": "lb" },
+      { "from": "lb", "to": "app1" },
+      { "from": "lb", "to": "app2" },
+      { "from": "app1", "to": "cache" },
+      { "from": "app2", "to": "cache" },
+      { "from": "cache", "to": "db" }
+    ],
+    "resilience": { "failover": true, "retryBackoff": true, "circuitBreaker": true }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  // Server and shared code. The webview has its own config (tsconfig.client.json)
+  // because Devvit's client packages only expose their types under "browser".
+  "extends": "@arena/config/tsconfig.base.json",
+  "compilerOptions": {
+    // Vite builds the client and server; tsc only type-checks.
+    "noEmit": true,
+    "declaration": false,
+    // DOM for the WebAssembly types (Node has the same globals).
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["src/server", "src/shared", "vite.config.ts"]
+}
