@@ -32,7 +32,6 @@ import { Button, Meter, Num, TrafficChart, timeLeft } from './ui';
 type Phase = { kind: 'build' } | { kind: 'running'; slots: Slots } | { kind: 'replay'; slots: Slots; run: HoldRunResponse } | { kind: 'result'; slots: Slots; run: HoldRunResponse };
 
 const WIDE = '(min-width: 768px)';
-
 /** True on tablet and desktop widths. */
 function useWide(): boolean {
   const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia(WIDE).matches);
@@ -161,9 +160,13 @@ function Game() {
   const ctl = useDragController(slots, setSlots, phase.kind !== 'build' || left <= 0);
   const untouched = used === 0 && JSON.stringify(slots) === JSON.stringify(defaultSlots);
   // Never played here: no run today and no streak ever.
-  const hints = useHints(!!today && (today.me?.runs.length ?? 0) === 0 && (today.me?.streak?.best ?? 0) === 0);
+  const firstVisit = !!today && (today.me?.runs.length ?? 0) === 0 && (today.me?.streak?.best ?? 0) === 0;
+  const hints = useHints(firstVisit);
   const wide = useWide();
   const split = wide && building;
+
+  // The challenge panel only opens when asked; changing screens closes it.
+  useEffect(() => setAskOpen(false), [phase.kind]);
 
   // Before the first attempt, point at where the plain setup breaks today.
   const [teaser, setTeaser] = useState<HoldTeaserResponse>();
@@ -251,7 +254,8 @@ function Game() {
       ))}
     </ul>
   );
-  // Phones: the chaos as one quiet line; tapping it opens the ? panel, which explains each event.
+  // Phones: the chaos as one quiet line; tapping it opens the challenge panel,
+  // which explains each event.
   const chaosNames = day?.scenario?.chaos.map((c) => chaosLabel[c]) ?? [];
   const chaosLine = chaosNames.length ? (
     <button
@@ -288,14 +292,25 @@ function Game() {
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1 text-xs text-text-muted">
         <span className="flex items-center gap-2">
+          {/* The day's problem, traffic and chaos. */}
           <button
             type="button"
-            aria-label="Today’s problem and how to play"
             aria-expanded={askOpen}
             aria-controls="ask-panel"
-            className={`hit-slop h-6 w-6 rounded-full border text-xs leading-none ${askOpen ? 'border-accent text-accent' : 'border-border text-text-muted'}`}
+            className={`hit-slop h-6 rounded-full border px-2.5 text-xs font-semibold leading-none ${askOpen ? 'border-accent bg-accent text-bg' : 'border-accent/60 text-accent'}`}
             style={{ ['--slop' as string]: '10px' }}
             onClick={() => setAskOpen(!askOpen)}>
+            Challenge {askOpen ? '▴' : '▾'}
+          </button>
+          <button
+            type="button"
+            aria-label="How to play"
+            className="hit-slop h-6 w-6 rounded-full border border-border text-xs leading-none text-text-muted"
+            style={{ ['--slop' as string]: '10px' }}
+            onClick={() => {
+              setAskOpen(false);
+              hints.open();
+            }}>
             ?
           </button>
           {practice ? null : <Dots used={used} max={max} />}
@@ -312,19 +327,13 @@ function Game() {
         <>
           <div aria-hidden className="fixed inset-0 z-30" onClick={() => setAskOpen(false)} />
           <div id="ask-panel" role="dialog" aria-label="Today’s problem" className="anim-rise absolute right-0 top-full z-40 mt-2 flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2 rounded-xl border border-border bg-surface p-3 shadow-lg">
-            <p className="text-xs font-semibold uppercase tracking-widest text-text-muted">{practice ? `Day #${day?.number}’s problem` : 'Today’s problem'}</p>
+            <p className="text-xs font-semibold uppercase tracking-widest text-text-muted">{practice ? `Day #${day?.number}’s challenge` : 'Today’s challenge'}</p>
             <p className="text-sm leading-snug text-text">{day?.info?.brief}</p>
             {stats}
             {details}
-            <button
-              type="button"
-              className="min-h-11 self-start rounded-lg border border-border px-3 text-sm text-text"
-              onClick={() => {
-                setAskOpen(false);
-                hints.open();
-              }}>
-              How to play
-            </button>
+            <Button className="!h-11 w-full" onClick={() => setAskOpen(false)}>
+              Got it
+            </Button>
           </div>
         </>
       ) : null}
@@ -335,6 +344,7 @@ function Game() {
   // screens have room for all of it beside the board.
   const brief = (
     <section className="flex flex-col gap-1.5 rounded-xl border border-border bg-surface p-2.5">
+      <p className="text-sm leading-snug text-text">{day?.info?.brief}</p>
       {stats}
       {chips}
       {details}

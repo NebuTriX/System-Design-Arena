@@ -17,7 +17,7 @@ Every engineer has a story about the day the site went down: a sale, a launch, a
 ## What it does
 - A new post every day at 00:00 UTC with a system under pressure: a short story (a viral post, a ticket drop, exam results), a traffic curve, how many requests are writes, a budget and the chaos it will face.
 - The feed card shows the day's problem and plays the plainest design going down on loop, which is the hook: "This setup goes down at second 2. Can you hold it?"
-- You drag real parts onto a board: CDN, load balancer, app servers, cache, SQL or NoSQL with replicas, and failover, retry and circuit-breaker shields. A budget bar keeps every part a trade-off, and the full problem, traffic and what each chaos event does are one tap away under "?".
+- You drag real parts onto a board: CDN, load balancer, app servers, cache, SQL or NoSQL with replicas, and failover, retry and circuit-breaker shields. A budget bar keeps every part a trade-off, and the full problem, traffic and what each chaos event does are one tap away under "Challenge".
 - The server runs a deterministic simulator on the day's seed. You watch the replay (traffic flowing, chaos banners, the first part to break) and get a score out of 1000 with plain-language reasons and a tip.
 - Three attempts a day, and your best one counts. A one-line coach tells you where your last attempt broke and which part helps there. Par, the best possible score, is revealed after your last attempt.
 - Reddit-native: a spoiler-free result posted as a comment (one square per attempt), today's board, a longest-streak board, streak flair at 3, 7 and 30 days, and each new post pins yesterday's top three designs.
@@ -59,7 +59,7 @@ Hold the Line is a Reddit-native port of our own work (the System Design Arena s
 Record at phone size (a phone, or desktop Chrome at about 390 px wide). Use a fresh account or `?as=` locally so the how-to-play tips and the coach note show.
 
 1. **0–8 s:** the feed card in the subreddit: today's title and problem, the chaos, and the plain design going down on loop. "This setup goes down at second N. Can you hold it?"
-2. **8–18 s:** tap Hold the line. The title with the chaos line under it; tap "?" to show the full problem, the traffic curve and what each chaos event does. Close it.
+2. **8–18 s:** tap Hold the line. Tap Challenge beside "?": the full problem, the traffic curve and what each chaos event does. Tap Got it.
 3. **18–35 s:** build. The coach line says where the plain setup breaks and the suggested part glows in the tray. Drag it in, add a load balancer and app servers; the budget bar fills. Tap Hold the line.
 4. **35–50 s:** the replay: traffic flows, a chaos banner appears, a part turns red. Then the result: the score counts up, rank and "beats X%", the reason and a tip.
 5. **50–62 s:** "Tweak and try again". The coach now points at where that run broke; fix it and score higher (ideally hold: the green banner). Par shows after the third attempt.
